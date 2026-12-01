@@ -11,7 +11,7 @@
 [![License GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-2f855a?style=flat-square)](LICENSE)
 </div>
 
-![Domus UI on desktop and phone](https://raw.githubusercontent.com/Mattia2399/DomusUI/main/docs/images/hero.png)
+![Domus UI on desktop and phone](https://raw.githubusercontent.com/Mattia2399/DomusUI/main/docs/images/hero.jpg)
 
 Domus UI replaces the default Home Assistant dashboard with an interface built around your home: a dashboard you arrange by hand, one page per room, the house functions in one place, and settings that say clearly who they apply to. It runs inside Home Assistant, uses your Home Assistant account, and Home Assistant stays in charge of every command.
 
@@ -35,37 +35,37 @@ The full list of changes since 1.5.0 is in the [1.6.0 release notes](https://git
 
 Your main page. Cards for lights, climate, cameras, media, sensors, and more, arranged on a grid that you design separately for desktop, tablet, and phone. At the top, **Needs attention** collects what is open, low, or not responding. Tap a card to open its panel: the main controls first, everything else one tap away.
 
-![Dashboard](https://raw.githubusercontent.com/Mattia2399/DomusUI/main/docs/images/dashboard.png)
+![Dashboard](https://raw.githubusercontent.com/Mattia2399/DomusUI/main/docs/images/dashboard.jpg)
 
 ### Edit mode
 
 Arrange the dashboard without YAML. Add cards from the catalog, drag them, resize them, choose the device behind each one, undo and redo. Every save is kept as a version, so you can go back. The layout is stored in Home Assistant and shared by all your devices; only Owners and Administrators can change it.
 
-![Edit mode](https://raw.githubusercontent.com/Mattia2399/DomusUI/main/docs/images/edit-mode.png)
+![Edit mode](https://raw.githubusercontent.com/Mattia2399/DomusUI/main/docs/images/edit-mode.jpg)
 
 ### Rooms
 
 One page per room, built from the floors and areas of Home Assistant. At the top, the room in one line: temperature, humidity, what is on. Below, the scenes, climate, lights, and devices of that room, with a button to turn all the lights off.
 
-![Rooms](https://raw.githubusercontent.com/Mattia2399/DomusUI/main/docs/images/rooms.png)
+![Rooms](https://raw.githubusercontent.com/Mattia2399/DomusUI/main/docs/images/rooms.jpg)
 
 ### House
 
 Everything Domus can do in your home, on one page. **Functions** shows the active ones with their status, such as security, irrigation, and waste collection. **All functions** also lists what you can add with your devices and role, and what is coming soon.
 
-![House](https://raw.githubusercontent.com/Mattia2399/DomusUI/main/docs/images/house.png)
+![House](https://raw.githubusercontent.com/Mattia2399/DomusUI/main/docs/images/house.jpg)
 
 ### Security
 
 The alarm, doors and windows, locks, cameras, and recent activity on one page. Arming and disarming ask for the code where Home Assistant requires it, and the code is never saved in layouts or backups.
 
-![Security](https://raw.githubusercontent.com/Mattia2399/DomusUI/main/docs/images/security.png)
+![Security](https://raw.githubusercontent.com/Mattia2399/DomusUI/main/docs/images/security.jpg)
 
 ### Irrigation (beta)
 
 Garden zones and programmes, today's watering, water use, and settings. Cycles run in Home Assistant, not in the browser, with confirmation from the valves and a safe stop after a restart. Irrigation is a beta: commission it on a safe installation before relying on unattended schedules.
 
-![Irrigation](https://raw.githubusercontent.com/Mattia2399/DomusUI/main/docs/images/irrigation.png)
+![Irrigation](https://raw.githubusercontent.com/Mattia2399/DomusUI/main/docs/images/irrigation.jpg)
 
 ### Waste collection and calendar
 
@@ -77,7 +77,7 @@ Set the collection days once, as fixed days or from a Home Assistant calendar, a
 
 | Profile | Settings |
 | --- | --- |
-| ![Profile](https://raw.githubusercontent.com/Mattia2399/DomusUI/main/docs/images/profile.png) | ![Settings](https://raw.githubusercontent.com/Mattia2399/DomusUI/main/docs/images/settings.png) |
+| ![Profile](https://raw.githubusercontent.com/Mattia2399/DomusUI/main/docs/images/profile.jpg) | ![Settings](https://raw.githubusercontent.com/Mattia2399/DomusUI/main/docs/images/settings.jpg) |
 
 ### People and access
 
