@@ -30,6 +30,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from enum import StrEnum
+from typing import Any
 
 from homeassistant.components.notify import NotifyEntityFeature
 from homeassistant.const import ATTR_SUPPORTED_FEATURES, STATE_UNAVAILABLE
@@ -37,6 +38,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError, ServiceNotFound
 
 from ..profile.targets import NOTIFY_DOMAIN, EntityTarget, LegacyServiceTarget
+from .models import NotificationAppearance
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -54,10 +56,27 @@ class DeliveryOutcome(StrEnum):
     TARGET_UNAVAILABLE = "target_unavailable"
 
 
-def _service_data(message: str, title: str | None) -> dict[str, str]:
+def _service_data(message: str, title: str | None) -> dict[str, Any]:
     data = {"message": message}
     if title:
         data["title"] = title
+    return data
+
+
+def legacy_service_data(
+    service: str, message: str, title: str | None, appearance: NotificationAppearance | None = None
+) -> dict[str, Any]:
+    """Translate portable appearance only for Companion App legacy services."""
+    data = _service_data(message, title)
+    if not service.startswith("mobile_app_") or appearance is None:
+        return data
+    visual: dict[str, str] = {}
+    if appearance.icon:
+        visual["notification_icon"] = appearance.icon
+    if appearance.color:
+        visual["color"] = appearance.color
+    if visual:
+        data["data"] = visual
     return data
 
 
@@ -67,6 +86,7 @@ async def async_send_target(
     message: str,
     title: str | None = None,
     *,
+    appearance: NotificationAppearance | None = None,
     timeout: float = DELIVERY_TIMEOUT,
 ) -> DeliveryOutcome:
     """Send to one target and report the outcome; never raises except on cancellation."""
@@ -83,7 +103,7 @@ async def async_send_target(
     else:
         if not hass.services.has_service(target.domain, target.service):
             return DeliveryOutcome.TARGET_UNAVAILABLE
-        data = _service_data(message, title)
+        data = legacy_service_data(target.service, message, title, appearance)
         service, call_target = target.service, None
         kind = "legacy notify service"
     try:

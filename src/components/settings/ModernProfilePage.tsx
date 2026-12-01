@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import {
   BadgeCheck,
   Bell,
@@ -7,10 +7,8 @@ import {
   Clock3,
   Fingerprint,
   KeyRound,
-  LifeBuoy,
   Mail,
   MapPin,
-  Route,
   ShieldCheck,
   Trash2,
   UserRound,
@@ -25,21 +23,20 @@ import { useDeviceAuth } from '../../hooks/useDeviceAuth';
 import { usePersonalDevices } from '../../hooks/usePersonalDevices';
 import { appendSecurityAuditEvent } from '../../services/securityAuth';
 import { PROFILE_ROUTE } from '../../navigation/settingsRoutes';
-import NestedPageHeader from '../ui/NestedPageHeader';
+import { SubPage } from '../ui/SubPage';
+import { GlassList } from '../ui/GlassList';
+import { GlassListRow } from '../ui/GlassListRow';
+import { GlassSkeleton } from '../ui/GlassSkeleton';
 import ProfileGroup from './ProfileGroup';
 import ProfileStartupPanelPreference from './ProfileStartupPanelPreference';
+import { SignOutListAction } from './SignOutListAction';
 import type { PersonalDevicesAvailability } from './profileDevices/PersonalDevicesView';
-import PersonalDevicesSkeleton from './profileDevices/PersonalDevicesSkeleton';
 import type {
   ProfileMovementMapPoint,
   ProfileMovementTimelineEntry,
   ProfileSectionId,
 } from './profileModels';
 import type { ProfileHouseMember } from './settingsHouseAccessModel';
-import { PUSH_PAGE_ATTRIBUTE, playPagePush, usePagePushTransition } from '../ui/usePagePushTransition';
-
-// The overview, then each profile page one level below.
-const profileViewDepth = (view: string) => (view === 'overview' ? 1 : 2);
 
 // Only users who open My devices download its screens and dialogs.
 const PersonalDevicesView = lazy(() => import('./profileDevices/PersonalDevicesView'));
@@ -72,6 +69,7 @@ type ModernProfilePageProps = {
   runtimeMode?: DashboardRuntimeMode;
   onCallApi?: HaFrontendPreferencesCallApi;
   onNotify?: (type: 'info' | 'warning' | 'alert', message: string) => unknown;
+  onSignOut?: () => void;
 };
 
 type ProfileRowProps = {
@@ -175,6 +173,7 @@ export function ModernProfilePage({
   initialSection,
   currentUserId,
   haUserId,
+  userAvatarUrl,
   userAvatarAlt,
   userEmail,
   userRoleLabel,
@@ -190,13 +189,14 @@ export function ModernProfilePage({
   runtimeMode = 'demo',
   onCallApi,
   onNotify,
+  onSignOut,
 }: ModernProfilePageProps) {
   const { t } = useI18n();
   const [view, setView] = useState<ProfileView>(
     () => resolveProfileViewFromRoute(navigationRoute) ?? resolveInitialView(initialSection),
   );
-  const scrollContainerRef = useRef<HTMLDivElement>(null);
   const [securityBusy, setSecurityBusy] = useState(false);
+  const [avatarFailed, setAvatarFailed] = useState(false);
   const [securityAvailable, setSecurityAvailable] = useState(false);
   const [securityFeedback, setSecurityFeedback] = useState<{
     tone: 'success' | 'error';
@@ -216,7 +216,6 @@ export function ModernProfilePage({
   const displayEmail = accountEmail || t('profile.fallback.account');
   const displayRole = userRoleLabel?.trim() || currentMember?.roleLabel?.trim() || t('profile.fallback.role');
   const isConnected = haStatus === 'connected';
-  const latestMovement = movementTimeline[0];
   // The person and its tracker report the same move: show it once, keeping the first (the person).
   const historyEntries = movementTimeline
     .filter((entry, index, all) =>
@@ -339,110 +338,99 @@ export function ModernProfilePage({
     });
   };
 
-  usePagePushTransition('profile', view, profileViewDepth);
-  // Opening the profile from Settings is itself a push from the page below.
-  useLayoutEffect(() => {
-    playPagePush('profile-root', 'forward');
-  }, []);
-
+  const viewTitle =
+    view === 'overview'
+      ? t('profile.title')
+      : view === 'personal'
+        ? t('profile.view.personal')
+        : view === 'activity'
+          ? t('profile.view.activity')
+          : view === 'devices'
+            ? t('profile.view.devices')
+            // The page is called as the row that opens it, Codice e conferme (impostazioni.html).
+            : t('profile.overview.security');
+  // A page of the list of Settings (impostazioni.html): over the list on a phone, in its column on a
+  // wide screen. Its views take turns inside it, each with ‹ back to the Profile; the focus goes to each title.
   return (
-    <div
-      ref={scrollContainerRef}
-      {...{ [PUSH_PAGE_ATTRIBUTE]: 'profile-root' }}
-      data-testid="modern-profile-scroll"
-      className="dashboard-page-scroll !p-0 text-[color:var(--ui-text-primary)]"
+    <SubPage
+      title={viewTitle}
+      detail={view === 'overview' ? t('profile.overview.detail') : displayName}
+      backLabel={t('profile.back')}
+      onClose={handleBack}
+      className="modern-profile-page"
     >
-      <NestedPageHeader
-        title={
-          view === 'overview'
-            ? t('profile.title')
-            : view === 'personal'
-              ? t('profile.view.personal')
-              : view === 'activity'
-                ? t('profile.view.activity')
-                : view === 'devices'
-                  ? t('profile.view.devices')
-                  : t('profile.view.security')
-        }
-        subtitle={displayName}
-        backLabel={view === 'overview' ? t('settings.back') : t('profile.title')}
-        backAriaLabel={t('profile.back')}
-        onBack={handleBack}
-        scrollContainerRef={scrollContainerRef}
-        maxWidthClassName="max-w-[48rem]"
-      />
-
-      <main
-        {...{ [PUSH_PAGE_ATTRIBUTE]: 'profile' }}
-        className="mx-auto w-full max-w-[48rem] px-4 pb-[calc(env(safe-area-inset-bottom)+2.5rem)] pt-5 sm:px-6 sm:pt-7 lg:px-8"
-      >
         {view === 'overview' ? (
-          <div className="space-y-6">
-            <ProfileGroup title={t('profile.account.group')}>
-              <ProfileRow
-                icon={UserRound}
-                title={t('profile.personal.title')}
-                subtitle={t('profile.personal.subtitle')}
-                onClick={() => openView('personal')}
-              />
-              <ProfileRow
-                icon={Route}
-                title={t('profile.activity.title')}
-                subtitle={latestMovement?.title ?? t('profile.activity.emptyRecent')}
-                onClick={() => openView('activity')}
-              />
-              <ProfileRow
-                icon={Bell}
-                title={t('profile.devices.title')}
-                subtitle={t('profile.devices.subtitle')}
-                value={
-                  devicesAvailability === 'unsupported'
-                    ? t('profile.devices.countUnavailable')
-                    : personalDeviceCount === undefined
-                      ? undefined
-                      : `${personalDeviceCount}`
-                }
-                onClick={() => openView('devices')}
-              />
-              <ProfileRow
-                icon={ShieldCheck}
-                title={t('profile.security.title')}
-                subtitle={
-                  deviceAuth.isEnrolled
-                    ? t('profile.security.configured')
-                    : t('profile.security.protect')
-                }
-                value={deviceAuth.isEnrolled ? t('profile.security.active') : undefined}
-                onClick={() => openView('security')}
-                tone={deviceAuth.isEnrolled ? 'success' : 'default'}
-              />
-            </ProfileGroup>
+          <div className="page-stack">
+            <section className="page-glass flex flex-col items-center rounded-3xl p-5 text-center" aria-label={displayName}>
+              <span className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-full bg-[color:var(--ui-accent)] text-2xl font-bold text-[color:var(--ui-accent-contrast)]">
+                {userAvatarUrl && !avatarFailed
+                  ? <img src={userAvatarUrl} alt="" className="h-full w-full object-cover" onError={() => setAvatarFailed(true)} />
+                  : displayName.slice(0, 1).toUpperCase()}
+              </span>
+              <strong className="mt-2 text-xl">{displayName}</strong>
+              <span className="text-sm text-[color:var(--ui-text-secondary)]">
+                {[displayRole, accountEmail].filter(Boolean).join(' · ')}
+              </span>
+            </section>
 
-            {/* The startup panel is a Home Assistant preference of the person, so it needs Home Assistant. */}
-            {runtimeMode === 'real' ? (
-              <ProfileGroup title={t('profile.group.preferences')}>
+            <GlassList caption={t('profile.account.group')} ariaLabel={t('profile.account.group')}>
+              <GlassListRow
+                title={t('profile.personal.title')}
+                note={t('profile.personal.subtitle')}
+                icon={<UserRound size={17} />}
+                iconShape="square"
+                tone="tool"
+                opens
+                onPress={() => openView('personal')}
+              />
+              <GlassListRow
+                title={t('profile.overview.security')}
+                note={t('profile.overview.securityDetail')}
+                icon={<KeyRound size={17} />}
+                iconShape="square"
+                tone="security"
+                opens
+                onPress={() => openView('security')}
+              />
+            </GlassList>
+
+            <GlassList caption={t('profile.group.preferences')} ariaLabel={t('profile.group.preferences')}>
+              <GlassListRow
+                title={t('profile.overview.notifications')}
+                note={t('profile.overview.notificationsDetail')}
+                icon={<Bell size={17} />}
+                iconShape="square"
+                tone="danger"
+                opens
+                onPress={() => openView('devices')}
+              />
+              {runtimeMode === 'real' ? (
                 <ProfileStartupPanelPreference
                   runtimeMode={runtimeMode}
                   haStatus={haStatus}
                   haUserId={haUserId}
                   onCallApi={onCallApi}
                   onNotify={onNotify}
+                  inGlassList
                 />
-              </ProfileGroup>
-            ) : null}
+              ) : null}
+            </GlassList>
 
-            <ProfileGroup title={t('profile.group.help')}>
-              <ProfileRow
-                icon={LifeBuoy}
-                title={t('profile.support.title')}
-                subtitle={t('profile.support.subtitle')}
-                onClick={() => onNavigate?.('/support')}
+            <GlassList ariaLabel={t('profile.activity.title')}>
+              <GlassListRow
+                title={t('profile.activity.title')}
+                note={t('profile.overview.activityDetail')}
+                icon={<MapPin size={17} />}
+                iconShape="square"
+                tone="waste"
+                opens
+                onPress={() => openView('activity')}
               />
-            </ProfileGroup>
+            </GlassList>
 
+            {onSignOut ? <SignOutListAction onSignOut={onSignOut} /> : null}
           </div>
         ) : null}
-
         {view === 'personal' ? (
           <div className="space-y-6">
             <ProfileGroup title={t('profile.account.group')}>
@@ -526,7 +514,7 @@ export function ModernProfilePage({
         ) : null}
 
         {view === 'devices' ? (
-          <Suspense fallback={<PersonalDevicesSkeleton label={t('profile.devices.loading')} />}>
+          <Suspense fallback={<GlassSkeleton shape="rows" label={t('profile.devices.loading')} />}>
             <PersonalDevicesView
               controller={personalDevices}
               availability={devicesAvailability}
@@ -623,8 +611,7 @@ export function ModernProfilePage({
             </ProfileGroup>
           </div>
         ) : null}
-      </main>
-    </div>
+    </SubPage>
   );
 }
 

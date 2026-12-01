@@ -1,6 +1,6 @@
 # Security and privacy
 
-Updated: 2026-09-02
+Updated for 1.6.0: 2026-12-01
 
 Domus UI is a client interface for Home Assistant. It is not a certified alarm system, does not replace Home Assistant, and is not an independent server-side security boundary.
 
@@ -10,7 +10,11 @@ Domus UI is a client interface for Home Assistant. It is not a certified alarm s
 - Owner and Admin users can modify the dashboard structure.
 - Limited users can use only the features allowed by the centralized policy and Home Assistant.
 - If identity or connection cannot be verified, real mode becomes read-only and blocks commands and autosave.
-- Domus Access Control uses roles and capabilities on top of Home Assistant, never above it. Check the feature status for the current rollout state.
+- Domus Access Control adds roles and capabilities on top of Home Assistant,
+  never above it. Enforcement is incremental: see
+  [access-control-architecture.md](access-control-architecture.md) and the feature
+  status page for each operation. A hidden frontend control is not a server-side
+  authorization boundary.
 
 ## Data stored in the browser
 
@@ -55,6 +59,18 @@ Restore also sanitizes legacy or manipulated backups before writing any data.
 Image, media, iframe, and Home Assistant server URLs pass through shared validation. Production builds apply a Content Security Policy without `unsafe-eval`; production server headers must preserve an equivalent policy.
 
 Cameras, media, and maps may still display personal data supplied by the home. Domus UI does not send product telemetry by default.
+
+### External map and image providers
+
+Older releases used `tiles.basemaps.cartocdn.com` for member-map tiles. Those
+requests disclosed the device's IP address and requested map area to CARTO's
+tile provider. Version 1.6.0 no longer contains that tile client: the
+member panel uses a local position diagram, with no external map tiles.
+
+Demo media artwork is bundled with Domus UI. Unused Unsplash photo references
+have been removed; the Content Security Policy has not been relaxed to allow
+Unsplash. Images and camera/media URLs configured in Home Assistant remain
+subject to the installed integration, the selected source and the app's CSP.
 
 ## Support diagnostics
 

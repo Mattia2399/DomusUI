@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import clsx from 'clsx';
 import GlassModal from './GlassModal';
+import { GlassLoader } from './GlassLoader';
 
 /*
  * A question to confirm, as on the Rooms board: a round mark, the question,
@@ -65,6 +66,7 @@ export function GlassConfirmDialog({
             {cancelLabel}
           </button>
           <button type="button" className={clsx('glass-button min-h-11 flex-1', CONFIRM_CLASS[confirmTone])} disabled={busy} onClick={onConfirm}>
+            {busy ? <GlassLoader size="sm" /> : null}
             {confirmLabel}
           </button>
         </>

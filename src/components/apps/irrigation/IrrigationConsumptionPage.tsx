@@ -4,13 +4,14 @@ import {
   CircleGauge,
   Droplets,
   Gauge,
-  RefreshCw,
   Settings2,
   Sprout,
   TrendingDown,
   TrendingUp,
 } from 'lucide-react';
 import GlassSegmentSelect from '../../ui/GlassSegmentSelect';
+import { GlassSkeleton } from '../../ui/GlassSkeleton';
+import { GlassLoader } from '../../ui/GlassLoader';
 import type { IrrigationConsumptionPeriod, IrrigationConsumptionPoint } from './irrigationConsumptionModel';
 import { useI18n } from '../../../i18n/I18nProvider';
 
@@ -66,10 +67,7 @@ function SummaryCard({ icon: Icon, eyebrow, value, detail, tone = 'lime', loadin
         <p className="text-[10px] font-semibold uppercase tracking-[0.15em] text-[color:var(--ui-text-tertiary)]">{eyebrow}</p>
       </div>
       {loading ? (
-        <>
-          <span className="mt-4 block h-7 w-24 animate-pulse rounded-full bg-[color:var(--ui-fill-secondary)]" aria-label={t('irrigation.consumption.loadingValue')} />
-          <span className="mt-2 block h-3 w-32 animate-pulse rounded-full bg-[color:var(--ui-fill-tertiary)]" />
-        </>
+        <GlassSkeleton shape="rows" count={1} className="mt-4" label={t('irrigation.consumption.loadingValue')} />
       ) : (
         <>
           <p className="mt-4 text-2xl font-semibold tracking-[-0.045em] text-[color:var(--ui-text-primary)]">{value}</p>
@@ -84,11 +82,7 @@ function EmptyConsumption({ status, onOpenSettings }: Pick<IrrigationConsumption
   const { t } = useI18n();
   if (status === 'loading') {
     return (
-      <div className="flex min-h-[17rem] items-end gap-2 rounded-[1.4rem] bg-[color:var(--ui-fill-tertiary)] px-5 pb-5 pt-12" aria-label={t('irrigation.consumption.loadingChart')}>
-        {[38, 64, 48, 82, 56, 72, 44, 68].map((height, index) => (
-          <span key={`${height}-${index}`} className="min-w-0 flex-1 animate-pulse rounded-t-xl bg-[color:var(--ui-fill-secondary)]" style={{ height: `${height}%`, animationDelay: `${index * 55}ms` }} />
-        ))}
-      </div>
+      <GlassSkeleton shape="chart" className="min-h-[17rem]" label={t('irrigation.consumption.loadingChart')} />
     );
   }
   const title = status === 'insufficient'
@@ -157,7 +151,7 @@ export default function IrrigationConsumptionPage({
     <div className="mx-auto w-full max-w-[92rem] pb-[calc(env(safe-area-inset-bottom)+5rem)] md:pb-1">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-h-5 items-center gap-2 text-xs text-[color:var(--ui-text-secondary)]">
-          {isRefreshing ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : null}
+          {isRefreshing ? <GlassLoader size="sm" /> : null}
           <span>{isRefreshing ? t('irrigation.consumption.updatingBackground') : isStale ? t('irrigation.consumption.latest', { time: updatedLabel ? ` · ${updatedLabel}` : '' }) : t('irrigation.consumption.selectPeriod')}</span>
         </div>
         <GlassSegmentSelect
@@ -183,7 +177,7 @@ export default function IrrigationConsumptionPage({
               <p className="text-[10px] font-semibold uppercase tracking-[0.15em] text-[color:var(--ui-text-tertiary)]">{t('irrigation.consumption.trend')}</p>
               <h2 className="mt-1 text-lg font-semibold tracking-[-0.03em]">{t('irrigation.consumption.distribution')}</h2>
             </div>
-            {status === 'available' ? <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-semibold ${isStale ? 'bg-amber-500/12 text-amber-700 dark:text-amber-300' : 'bg-lime-500/12 text-lime-700 dark:text-lime-300'}`}>{isRefreshing ? <RefreshCw className="h-3 w-3 animate-spin" /> : null}{isRefreshing ? t('irrigation.consumption.updating') : isStale ? t('irrigation.consumption.cache') : t('irrigation.consumption.haData')}</span> : null}
+            {status === 'available' ? <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-semibold ${isStale ? 'bg-amber-500/12 text-amber-700 dark:text-amber-300' : 'bg-lime-500/12 text-lime-700 dark:text-lime-300'}`}>{isRefreshing ? <GlassLoader size="sm" /> : null}{isRefreshing ? t('irrigation.consumption.updating') : isStale ? t('irrigation.consumption.cache') : t('irrigation.consumption.haData')}</span> : null}
           </div>
           {status !== 'available' || points.length === 0 ? (
             <div className="mt-4"><EmptyConsumption status={status} onOpenSettings={onOpenSettings} /></div>

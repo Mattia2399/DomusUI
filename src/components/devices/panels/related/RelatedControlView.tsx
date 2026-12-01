@@ -4,6 +4,7 @@ import type { GlassControlSize } from '../../../ui/glassControl';
 import type { RelatedControl } from '../../../../types/relatedControl';
 import type { RelatedWords } from '../../../../i18n/relatedTranslations';
 import { PanelStates } from '../shell/PanelStates';
+import { GlassSkeleton } from '../../../ui/GlassSkeleton';
 import { RELATED_LOOKS } from './relatedControlRegistry';
 import { familyOfLook, RELATED_FAMILY_LOADERS } from './relatedLooks';
 import type { RelatedActs, RelatedLookProps } from './relatedLookTypes';
@@ -67,7 +68,7 @@ export function RelatedControlView({ control, model, form, acts, history, locale
       </div>
     );
   }
-  if (!Looks) return <div className={clsx(classes, 'is-waiting')} style={style} aria-busy="true" data-testid="related-placeholder" />;
+  if (!Looks) return <div className={classes} style={style} data-testid="related-placeholder"><GlassSkeleton shape="card" /></div>;
   const commit = control.look === 'bar' || control.look === 'bar-value' ? control.options?.commit ?? 'release' : 'release';
   return (
     <div className={classes} style={style}>

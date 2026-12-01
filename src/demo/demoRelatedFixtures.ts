@@ -43,6 +43,9 @@ export const DEMO_RELATED_STATES: MockEntityStateMap = {
   'switch.demo_bell': entity('Campanello', 'off'),
   'number.demo_water_setpoint': entity('Setpoint acqua', '65', { min: 50, max: 75, step: 0.5, unit_of_measurement: '°C' }),
   'switch.demo_micro_plug': entity('Presa con micro widget', 'on'),
+  // The sensors of the demo Home (DEMO_ENTITY_OPTIONS.sensor): their panels read the state, like a real one.
+  'sensor.living_room_humidity': entity('Umidità soggiorno', '48', { device_class: 'humidity', unit_of_measurement: '%', state_class: 'measurement' }),
+  'sensor.nest_wifi_download': entity('Velocità download', '312', { device_class: 'data_rate', unit_of_measurement: 'Mbit/s', state_class: 'measurement' }),
 };
 
 const microWidgets: MicroWidget[] = [

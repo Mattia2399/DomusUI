@@ -39,6 +39,8 @@ import { buildSetupEntityGroupCounts, buildSetupEntityGroupCountsFromRegistry } 
 import { useI18n } from '../../i18n/I18nProvider';
 import type { OnboardingTranslationKey } from '../../i18n/onboardingTranslations';
 import { Actions, Circle, Head, Note, rich, Row, type Translate } from './setupWizardParts';
+import GlassLoader from '../ui/GlassLoader';
+import { GlassSkeleton } from '../ui/GlassSkeleton';
 
 /*
  * The steps of setup after the sign-in: reading the home, its summary, what a
@@ -398,7 +400,7 @@ export function SetupHomeSteps({
           ) : (
             <>
               <Head title={usesPanelConnection ? ot('scan.titlePanel') : ot('scan.titleDirect')}>{ot('scan.description')}</Head>
-              <span className="sw-status" role="status"><span className="sw-spin" aria-hidden="true" />{ot('scan.wait')}</span>
+              <GlassSkeleton shape="rows" count={1} label={ot('scan.wait')} />
             </>
           )}
         </div>
@@ -585,12 +587,13 @@ export function SetupHomeSteps({
               className="sw-btn sw-btn-p"
               aria-disabled={opening || (start === 'recommended' && !statesReady)}
               aria-busy={opening}
+              disabled={opening}
               onClick={() => {
                 if (start === 'recommended' && !statesReady) return;
                 void openHome();
               }}
             >
-              {opening ? <span className="sw-spin" aria-hidden="true" /> : null}
+              {opening ? <GlassLoader size="sm" /> : null}
               {ot('compose.open')}
               <ArrowRight size={18} aria-hidden="true" />
             </button>

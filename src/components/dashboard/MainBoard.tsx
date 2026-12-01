@@ -5,8 +5,12 @@ import type { LockActivityEntry, LockActivityKind } from '../settings/lockPanelT
 import { useLocation, useNavigate } from 'react-router';
 import { useDashboardState } from '../../hooks/useDashboardState';
 import DeferredGlassLoader from '../ui/DeferredGlassLoader';
+import { GlassSheetSkeleton } from '../ui/GlassSheetSkeleton';
+import type { GlassLoaderFunction } from '../ui/GlassLoader';
+import { loaderFunctionOfRoute } from '../../navigation/functionRoutes';
 import LazyLoadBoundary from '../common/LazyLoadBoundary';
 import GlassModal from '../ui/GlassModal';
+import { GlassButton } from '../ui/GlassButton';
 import { LeftSidebar } from './LeftSidebar';
 import { BottomBarNav } from './BottomBarNav';
 import { XsNotificationBell } from './XsNotificationBell';
@@ -30,7 +34,6 @@ import {
 } from './GridCanvas';
 import { HomeAssistantRecoveryBanner } from './HomeAssistantRecoveryBanner';
 import { DashboardEditToolbar } from './DashboardEditToolbar';
-import { DashboardViewportPreviewBar } from './DashboardViewportPreviewBar';
 import HomeAttentionCenter from '../homeAttention/HomeAttentionCenter';
 import type { HomeAttentionItem } from '../homeAttention/homeAttentionEngine';
 import {
@@ -343,6 +346,7 @@ import { AccessControlProvider } from '../../security/AccessControlProvider';
 import { useAccessProfile } from '../../hooks/useAccessProfile';
 import { filterNavigation, resolveRouteAccessState } from '../../navigation/routeAccess';
 import { AccessLockedBanner, AccessNotice } from '../access/AccessScreens';
+import { DomusUpdateNotice } from '../updates/DomusUpdateNotice';
 import { useAccessCopy } from '../../i18n/accessCopy';
 
 /** Connection states after which Domus has no account until Home Assistant answers again. */
@@ -379,14 +383,7 @@ import {
   acknowledgeAuthoritativeDashboardReset,
   invalidateLocalDashboardAfterAuthoritativeReset,
 } from '../../services/dashboardResetClient';
-import {
-  INITIAL_AUTH_ATTEMPT_STATE,
-  appendSecurityAuditEvent,
-  formatAuthRateLimitMessage,
-  getAuthRateLimitStatus,
-  recordAuthFailure,
-  recordAuthSuccess,
-} from '../../services/securityAuth';
+import { appendSecurityAuditEvent } from '../../services/securityAuth';
 import { isOnboardingCompleted, markOnboardingCompleted } from '../../services/onboardingStorage';
 import { useDeviceAuth } from '../../hooks/useDeviceAuth';
 import {
@@ -407,13 +404,11 @@ import {
   resolveAlarmNextState,
   resolveAlarmSupportedFeatures,
 } from '../../utils/alarmUtils';
-import {
-  resolveAlarmManualCodeSubmission,
-  resolveAlarmSecurityRequirement,
-  type AlarmActionAuthOptions,
-  type AlarmCredentialKind,
-  type AlarmSecurityActionKind,
-} from '../../utils/alarmSecurityPolicy';
+import { type AlarmActionAuthOptions } from '../../utils/alarmSecurityPolicy';
+import { buildLockSecurityProfiles } from '../../services/lockSecurityProfiles';
+import { useAlarmAuthorization, type AlarmAuthTarget } from '../security/useAlarmAuthorization';
+import { ALARM_SERVICE_BY_STATE } from '../security/alarmCommandModel';
+import { useLockCodeGate } from '../security/useLockCodeGate';
 import {
   clampPercent,
   COVER_FEATURE_CLOSE,
@@ -461,7 +456,6 @@ import {
   isNestedDashboardNavigationTarget,
   isNavigationPathnameAllowed,
   isRoomsNavigationTarget,
-  isSecurityCamerasNavigationTarget,
   isSecurityNavigationTarget,
   isSettingsNavigationTarget,
   normalizeNavigationPathname,
@@ -471,7 +465,6 @@ import {
   resolveConsumptionFromLocation,
   resolveEditAvailabilityFromLocation,
   resolveRoomsFromLocation,
-  resolveSecurityCamerasFromLocation,
   resolveSecurityFromLocation,
   resolveSettingsFromLocation,
   shouldUseBrowserRouteNavigation,
@@ -481,7 +474,8 @@ const loadConsumptionDashboard = () => import('../../pages/Consumi');
 const loadAutomationsBuilder = () => import('../../pages/AutomationsBuilder');
 const loadAppGallery = () => import('../../pages/AppGallery');
 const loadRoomsDashboard = () => import('../../pages/rooms/RoomsPage');
-const loadSecurityDashboard = () => import('../../pages/SecurityDashboard');
+const loadCasaPage = () => import('../../pages/casa/CasaPage');
+const loadSecurityPage = () => import('../../pages/security/SecurityPage');
 const loadSettingsDashboard = () => import('../../pages/SettingsDashboard');
 const rightSidebarManagerOnce = onceLoaded(() =>
   import('./RightSidebarManager').then((module) => ({ default: module.RightSidebarManager, preload: module.preloadDeviceContext })),
@@ -496,7 +490,8 @@ const loadSettingsManagementPanel = () =>
   }));
 const loadFirstRunGuide = () => import('../onboarding/FirstRunGuide');
 const loadStarterLayoutChoiceModal = () => import('../onboarding/StarterLayoutChoiceModal');
-const loadSecurityAuthModal = () => import('../security/SecurityAuthModal');
+const loadAlarmCodeSheet = () => import('../security/AlarmCodeSheet');
+const loadGlassCodeSheet = () => import('../ui/GlassCodeSheet');
 const loadDashboardRecoveryModal = () => import('./DashboardRecoveryModal');
 const loadGridEditorPreviewDialog = () => import('./gridEngine2/GridEditorPreviewDialog');
 // Edit Mode only: fetched with the Builder when editing is about to start.
@@ -508,16 +503,22 @@ const ConsumptionDashboardPage = React.lazy(loadConsumptionDashboard);
 const AutomationsBuilder = React.lazy(loadAutomationsBuilder);
 const AppGallery = React.lazy(loadAppGallery);
 const RoomsDashboard = React.lazy(loadRoomsDashboard);
-const SecurityDashboard = React.lazy(loadSecurityDashboard);
+const CasaPage = React.lazy(loadCasaPage);
+const SecurityPage = React.lazy(loadSecurityPage);
 const SettingsDashboard = React.lazy(loadSettingsDashboard);
 const RightSidebarManager = React.lazy(loadRightSidebarManager);
 const ModernProfilePage = React.lazy(loadModernProfilePage);
 const SettingsManagementPanel = React.lazy(loadSettingsManagementPanel);
 const FirstRunGuide = React.lazy(loadFirstRunGuide);
 const StarterLayoutChoiceModal = React.lazy(loadStarterLayoutChoiceModal);
-const SecurityAuthModal = React.lazy(loadSecurityAuthModal);
+const AlarmCodeSheet = React.lazy(loadAlarmCodeSheet);
+const GlassCodeSheet = React.lazy(loadGlassCodeSheet);
 const DashboardRecoveryModal = React.lazy(loadDashboardRecoveryModal);
 const DashboardEditDraftRecoveryModal = React.lazy(loadDashboardEditDraftRecoveryModal);
+const loadDashboardEditTools = () => import('./DashboardCatalogModal');
+const DashboardViewportPreviewBar = React.lazy(() =>
+  loadDashboardEditTools().then(({ DashboardViewportPreviewBar }) => ({ default: DashboardViewportPreviewBar })),
+);
 const GRID_ENGINE_2_PREVIEW_DIAGNOSTIC_ENABLED = import.meta.env.DEV
   && import.meta.env.VITE_GRID_ENGINE_2_PREVIEW_DIAGNOSTIC === 'true';
 const GridEditorPreviewDialog = GRID_ENGINE_2_PREVIEW_DIAGNOSTIC_ENABLED
@@ -528,10 +529,11 @@ function prefetchDashboardWorkspace(path: string) {
   const normalizedPath = path.trim().toLowerCase().split(/[?#]/, 1)[0].replace(/\/+$/, '') || '/';
 
   if (normalizedPath === '/rooms') return void loadRoomsDashboard();
-  if (normalizedPath.startsWith('/security')) return void loadSecurityDashboard();
+  if (normalizedPath === '/casa') return void loadCasaPage();
+  if (normalizedPath.startsWith('/security')) return void loadSecurityPage();
   if (normalizedPath.startsWith('/consumi')) return void loadConsumptionDashboard();
   if (normalizedPath.startsWith('/automations')) return void loadAutomationsBuilder();
-  if (normalizedPath.startsWith('/appgallery')) return void loadAppGallery();
+  if (normalizedPath.startsWith('/irrigation')) return void loadAppGallery();
   if (normalizedPath.startsWith('/settings/profile')) return void loadModernProfilePage();
   if (normalizedPath.startsWith('/settings')) return void loadSettingsDashboard();
   if (normalizedPath === '/support') return void loadSettingsDashboard();
@@ -546,21 +548,8 @@ function preloadDashboardDeviceContext() {
   void Promise.all([loadRightSidebarManager(), loadContextSidebar()]).then(([sidebar]) => sidebar.preload()).catch(() => undefined);
 }
 
-function SecondaryWorkspaceLoading({
-  label,
-  overlay = false,
-}: {
-  label?: string;
-  overlay?: boolean;
-}) {
-  const { t } = useI18n();
-  return (
-    <DeferredGlassLoader
-      label={label ?? t('home.loading.section')}
-      description={t('home.loading.tools')}
-      overlay={overlay}
-    />
-  );
+function SecondaryWorkspaceLoading({ fn, overlay = false }: { fn?: GlassLoaderFunction; overlay?: boolean }) {
+  return <DeferredGlassLoader fn={fn} overlay={overlay} />;
 }
 
 type DashboardEditorSnapshot = Omit<DashboardLayoutConfiguration, 'storageVersion'>;
@@ -701,39 +690,14 @@ type AlarmPendingState = {
   expiresAt: number;
 };
 
-type AlarmQuickAuthAction = {
-  widget: Widget;
-  service: AlarmServiceName;
-  state: string;
-  requiresCode: boolean;
-  requiresBiometric: boolean;
-  unlockCode: string;
-  localExtraCode: string;
-  credentialKind: AlarmCredentialKind;
-  numericCodeMode: boolean;
+/** The mode an Alarm card arms, in the words of the Security page (the title of its code sheet). */
+const ALARM_CARD_MODE_KEYS: Record<string, 'securityPage.mode.away' | 'securityPage.mode.home' | 'securityPage.mode.night' | 'securityPage.mode.vacation' | 'securityPage.mode.custom'> = {
+  armed_away: 'securityPage.mode.away',
+  armed_home: 'securityPage.mode.home',
+  armed_night: 'securityPage.mode.night',
+  armed_vacation: 'securityPage.mode.vacation',
+  armed_custom_bypass: 'securityPage.mode.custom',
 };
-
-function resolveAlarmSecurityActionKind(service: AlarmServiceName): AlarmSecurityActionKind {
-  if (service === 'alarm_arm_home') {
-    return 'arm_home';
-  }
-  if (service === 'alarm_arm_away') {
-    return 'arm_away';
-  }
-  if (service === 'alarm_arm_night') {
-    return 'arm_night';
-  }
-  if (service === 'alarm_arm_vacation') {
-    return 'arm_vacation';
-  }
-  if (service === 'alarm_arm_custom_bypass') {
-    return 'arm_custom_bypass';
-  }
-  if (service === 'alarm_trigger') {
-    return 'trigger';
-  }
-  return 'disarm';
-}
 
 type ActivityTimelineEntry = {
   id: string;
@@ -744,13 +708,6 @@ type ActivityTimelineEntry = {
 } & Partial<Pick<LockActivityEntry, 'kind' | 'userActor' | 'source'>>;
 
 type ActivityTimelineStatus = 'idle' | 'loading' | 'available' | 'empty' | 'unavailable' | 'offline';
-
-type LockQuickAuthAction = {
-  widget: Widget;
-  action: 'unlock' | 'open';
-  unlockCode: string;
-  numericCodeMode: boolean;
-};
 
 type MainGuidedSetupKind = keyof typeof MAIN_GUIDED_SETUP_STORAGE_KEYS;
 
@@ -1689,8 +1646,6 @@ export function MainBoard() {
     haRememberToken,
     setHaRememberToken,
     sidebarPaths,
-    updateSidebarPath,
-    removeSidebarPath,
   } = useProfileSettings();
   const { config: consumptionConfig } = useConsumptionConfig();
   const webSocketHaConnection =
@@ -2504,14 +2459,6 @@ export function MainBoard() {
     callApi: callHaApi,
     subscribeApi: subscribeHaApi,
   });
-  const [pendingQuickAlarmAction, setPendingQuickAlarmAction] = useState<AlarmQuickAuthAction | null>(null);
-  const [pendingQuickLockAction, setPendingQuickLockAction] = useState<LockQuickAuthAction | null>(null);
-  const [hasMountedQuickSecurityAuth, setHasMountedQuickSecurityAuth] = useState(false);
-  const [quickAlarmAuthCode, setQuickAlarmAuthCode] = useState('');
-  const [quickAlarmSubmissionError, setQuickAlarmSubmissionError] = useState('');
-  const [quickAlarmAuthAttemptState, setQuickAlarmAuthAttemptState] = useState(INITIAL_AUTH_ATTEMPT_STATE);
-  const [quickLockAuthAttemptState, setQuickLockAuthAttemptState] = useState(INITIAL_AUTH_ATTEMPT_STATE);
-  const [isQuickAlarmAuthBusy, setIsQuickAlarmAuthBusy] = useState(false);
   const [isLockAuthBusy, setIsLockAuthBusy] = useState(false);
   const deviceAuthUser = useMemo(
     () => ({
@@ -2590,7 +2537,6 @@ export function MainBoard() {
   useEffect(() => {
     if (!isEditMode || (!selectedWidgetId && !selectedSectionId)) setCompactEditSheet('auto');
   }, [isEditMode, selectedSectionId, selectedWidgetId]);
-  const [selectedSidebarPathId, setSelectedSidebarPathId] = useState<string | null>(null);
   const [runningSceneBySectionId, setRunningSceneBySectionId] = useState<Partial<Record<string, SceneRunState>>>({});
   const [isCatalogOpen, setIsCatalogOpen] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(
@@ -2605,7 +2551,6 @@ export function MainBoard() {
   const [isAppGalleryView, setIsAppGalleryView] = useState(resolveAppGalleryFromLocation);
   const [isRoomsView, setIsRoomsView] = useState(resolveRoomsFromLocation);
   const [isSecurityView, setIsSecurityView] = useState(resolveSecurityFromLocation);
-  const [isSecurityCamerasView, setIsSecurityCamerasView] = useState(resolveSecurityCamerasFromLocation);
   const [isSettingsView, setIsSettingsView] = useState(resolveSettingsFromLocation);
   const [isEditAvailableForRoute, setIsEditAvailableForRoute] = useState(resolveEditAvailabilityFromLocation);
   const [internalNavigationRoute, setInternalNavigationRoute] = useState(() =>
@@ -2884,10 +2829,6 @@ export function MainBoard() {
     };
   }, [pendingStackRemovalId, sections, widgets]);
 
-  const selectedSidebarPath = useMemo(
-    () => sidebarPaths.find((entry) => entry.id === selectedSidebarPathId) ?? null,
-    [selectedSidebarPathId, sidebarPaths],
-  );
   const LIGHT_WIDGET_HEIGHT_OFF = 1;
   const LIGHT_WIDGET_HEIGHT_ON = 2;
   const CLIMATE_WIDGET_WIDTH = 2;
@@ -6226,15 +6167,6 @@ export function MainBoard() {
   }, [selectedSectionId, sections]);
 
   useEffect(() => {
-    if (
-      selectedSidebarPathId &&
-      !sidebarPaths.some((entry) => entry.id === selectedSidebarPathId)
-    ) {
-      setSelectedSidebarPathId(null);
-    }
-  }, [selectedSidebarPathId, sidebarPaths]);
-
-  useEffect(() => {
     const currentRoute = canUseBrowserRouteNavigation
       ? `${routerLocation.pathname}${routerLocation.search}${routerLocation.hash}`
       : internalNavigationRoute;
@@ -6244,7 +6176,6 @@ export function MainBoard() {
     const nextIsAppGallery = isAppGalleryNavigationTarget(currentRoute);
     const nextIsRooms = isRoomsNavigationTarget(currentRoute);
     const nextIsSecurity = isSecurityNavigationTarget(currentRoute);
-    const nextIsSecurityCameras = isSecurityCamerasNavigationTarget(currentRoute);
     const nextIsProfile = isProfileSettingsRoute(currentRoute);
     const nextIsSettings = isSettingsNavigationTarget(currentRoute);
     const nextIsKnownRoute =
@@ -6258,8 +6189,6 @@ export function MainBoard() {
       nextIsSettings;
     const nextEditAvailability =
       isHomeNavigationTarget(currentRoute) ||
-      nextIsAppGallery ||
-      nextIsSecurity ||
       (!canUseBrowserRouteNavigation && !nextIsKnownRoute);
     setIsConsumptionView(nextIsConsumption);
     setIsConsumptionDetailView(nextIsConsumptionDetail);
@@ -6267,7 +6196,6 @@ export function MainBoard() {
     setIsAppGalleryView(nextIsAppGallery);
     setIsRoomsView(nextIsRooms);
     setIsSecurityView(nextIsSecurity);
-    setIsSecurityCamerasView(nextIsSecurityCameras);
     setIsSettingsView(nextIsSettings);
     setIsProfileOpen(nextIsProfile);
     setIsEditAvailableForRoute(nextEditAvailability);
@@ -6300,7 +6228,6 @@ export function MainBoard() {
     setIsCatalogOpen(false);
     setSelectedWidgetId(null);
     setSelectedSectionId(null);
-    setSelectedSidebarPathId(null);
     if (isEditMode) {
       setIsEditMode(false);
       addNotification(
@@ -6508,15 +6435,22 @@ export function MainBoard() {
     setLayoutEngine(layout.layoutEngine);
     setGridMetricsVersion(layout.gridMetricsVersion);
   }, [effectiveRuntimeMode]);
+  // A reset made on another device: no automatic reload any more. A dialog that cannot be dismissed says
+  // so, and the local copies are invalidated only when the person presses Ricarica (release 1.6.0).
+  const [remoteDashboardReset, setRemoteDashboardReset] = useState<DashboardResetMarker | null>(null);
   const handleAuthoritativeDashboardReset = useCallback((marker: DashboardResetMarker) => {
     if (typeof window === 'undefined') return;
+    setRemoteDashboardReset(marker);
+  }, []);
+  const reloadAfterRemoteDashboardReset = useCallback(() => {
+    if (typeof window === 'undefined' || !remoteDashboardReset) return;
     invalidateLocalDashboardAfterAuthoritativeReset(
       window.localStorage,
       window.sessionStorage,
-      marker,
+      remoteDashboardReset,
     );
     window.location.reload();
-  }, []);
+  }, [remoteDashboardReset]);
   const handleCanvasGridGeometryChange = useCallback((breakpoint: DashboardGridBreakpoint, gridWidth: number) => {
     setCanvasGridBreakpoint(breakpoint);
     setCanvasGridWidth((current) => (Math.abs(current - gridWidth) <= 1 ? current : gridWidth));
@@ -6875,7 +6809,6 @@ export function MainBoard() {
     setIsCatalogOpen(false);
     setSelectedWidgetId(null);
     setSelectedSectionId(null);
-    setSelectedSidebarPathId(null);
     setIsEditMode(false);
     setEditConfirm(null);
     setStarterLayoutChoiceError(null);
@@ -7795,6 +7728,7 @@ export function MainBoard() {
   const deviceExtras = useHomeDeviceExtras({
     runtimeMode: effectiveRuntimeMode,
     demo: isDemoRuntime,
+    connected: isHaConnected,
     canManage: dashboardSecurity.can('manage_rooms'),
     states: haStatesForUi,
     deviceIdOf: deviceIdOfEntity,
@@ -8341,54 +8275,30 @@ export function MainBoard() {
     };
   };
 
-  const buildAlarmQuickAuthAction = (service: AlarmServiceName, widget: Widget): AlarmQuickAuthAction | null => {
-    if (widget.kind !== 'alarm') {
-      return null;
-    }
-    const liveEntity = widget.entityId ? haStatesForUi[widget.entityId] : undefined;
-    const rawAttributes = liveEntity?.rawAttributes;
-    const codeArmRequired = typeof rawAttributes?.code_arm_required === 'boolean' ? rawAttributes.code_arm_required : false;
-    const widgetSecrets = getWidgetSecrets(widget.id);
-    const unlockCode = widgetSecrets.alarmUnlockCode?.trim() ?? '';
-    const localExtraCode = widgetSecrets.alarmLocalExtraCode?.trim() ?? '';
-    const codeFormat = typeof rawAttributes?.code_format === 'string'
-      ? rawAttributes.code_format.toLowerCase()
-      : undefined;
-    const securityRequirement = resolveAlarmSecurityRequirement({
-      action: resolveAlarmSecurityActionKind(service),
-      codeArmRequired,
-      codeFormat,
-      storedHaPinConfigured: unlockCode.length > 0,
-      localExtraPinConfigured: localExtraCode.length > 0,
-      deviceAuthEnabled: widget.alarmRequireAuthToDisarm ?? false,
-    });
-
+  /** The alarm of an Alarm card, for useAlarmAuthorization: its entity, its attributes, its saved codes. */
+  const alarmCardTarget = (widget: Widget): AlarmAuthTarget => {
+    const secrets = getWidgetSecrets(widget.id);
     return {
-      widget,
-      service,
-      state: resolveAlarmNextState(service),
-      requiresCode: securityRequirement.needsCodeInput,
-      requiresBiometric: securityRequirement.allowsDeviceAuth,
-      unlockCode,
-      localExtraCode,
-      credentialKind: securityRequirement.credentialKind,
-      numericCodeMode: securityRequirement.codeFormat !== 'text',
+      entityId: widget.entityId || widget.id,
+      attributes: widget.entityId ? haStatesForUi[widget.entityId]?.rawAttributes : undefined,
+      profile: {
+        widgetId: widget.id,
+        entityId: widget.entityId,
+        unlockCode: secrets.alarmUnlockCode ?? '',
+        localExtraCode: secrets.alarmLocalExtraCode ?? '',
+        requireDeviceConfirmation: widget.alarmRequireAuthToDisarm ?? false,
+      },
+      auditContext: widget.entityId || widget.title,
     };
   };
 
+  /** The command of an Alarm card: it asks what the one flow asks (a code, the passkey, nothing), then sends. */
   const requestAlarmQuickAction = async (service: AlarmServiceName, widget: Widget) => {
-    const quickAction = buildAlarmQuickAuthAction(service, widget);
-    if (!quickAction) {
+    if (widget.kind !== 'alarm') {
       return false;
     }
-    if (quickAction.requiresBiometric || quickAction.requiresCode) {
-      void loadSecurityAuthModal();
-      setPendingQuickAlarmAction(quickAction);
-      setQuickAlarmAuthCode('');
-      setQuickAlarmSubmissionError('');
-      return false;
-    }
-    return callProtectedAlarmAction(service, undefined, widget);
+    alarmCardAuthorization.request(resolveAlarmNextState(service), alarmCardTarget(widget));
+    return false;
   };
 
   const callAlarmAction = async (service: AlarmServiceName, code?: string, widget?: Widget) => {
@@ -8443,24 +8353,14 @@ export function MainBoard() {
     return true;
   };
 
-  const requestAuthenticatedAlarmAction = async (service: AlarmServiceName, widget: Widget, code?: string) => {
-    if (isLockAuthBusy || isQuickAlarmAuthBusy) {
-      return false;
-    }
-
+  /** A disarm the card wants confirmed, from a path that did not ask: the one flow asks it now. */
+  const requestAuthenticatedAlarmAction = async (service: AlarmServiceName, widget: Widget) => {
     const targetWidget = widget.kind === 'alarm' ? widget : undefined;
     if (!targetWidget) {
       addNotification('alert', t('home.security.alarmMissing'));
       return false;
     }
-
-    const quickAction = buildAlarmQuickAuthAction(service, targetWidget);
-    if (!quickAction) return false;
-    void loadSecurityAuthModal();
-    setPendingQuickAlarmAction(quickAction);
-    setPendingQuickLockAction(null);
-    setQuickAlarmAuthCode('');
-    setQuickAlarmSubmissionError('');
+    alarmCardAuthorization.request(resolveAlarmNextState(service), alarmCardTarget(targetWidget));
     return false;
   };
 
@@ -8493,113 +8393,9 @@ export function MainBoard() {
       if (options?.deviceAuthVerified || options?.manualCodeVerified) {
         return callAlarmAction(service, code, widget);
       }
-      return requestAuthenticatedAlarmAction(service, targetWidget, code);
+      return requestAuthenticatedAlarmAction(service, targetWidget);
     }
     return callAlarmAction(service, code, widget);
-  };
-
-  const closeQuickAlarmAuth = () => {
-    if (isQuickAlarmAuthBusy || isLockAuthBusy) {
-      return;
-    }
-    setPendingQuickAlarmAction(null);
-    setPendingQuickLockAction(null);
-    setQuickAlarmAuthCode('');
-    setQuickAlarmSubmissionError('');
-  };
-
-  const confirmQuickAlarmAuth = async (useBiometric = false) => {
-    const quickAction = pendingQuickAlarmAction;
-    if (!quickAction || isQuickAlarmAuthBusy) {
-      return;
-    }
-
-    const rateLimitStatus = getAuthRateLimitStatus(quickAlarmAuthAttemptState);
-    if (!useBiometric && rateLimitStatus.isLocked) {
-      appendSecurityAuditEvent({
-        tone: 'warning',
-        message: 'PIN allarme bloccato temporaneamente.',
-        context: quickAction.widget.entityId || quickAction.widget.title,
-      });
-      return;
-    }
-
-    const needsManualCode = quickAction.requiresCode && !useBiometric;
-    const manualCodeSubmission = resolveAlarmManualCodeSubmission({
-      inputCode: quickAlarmAuthCode,
-      localExtraCode: quickAction.localExtraCode,
-      storedHaCode: quickAction.unlockCode,
-      requiresCode: needsManualCode,
-    });
-    if (needsManualCode) {
-      if (manualCodeSubmission.ok === false && manualCodeSubmission.reason === 'missing') {
-        setQuickAlarmSubmissionError(t('home.security.enterCode'));
-        return;
-      }
-      if (manualCodeSubmission.ok === false) {
-      setQuickAlarmSubmissionError(t('home.security.authFailed'));
-        setQuickAlarmAuthAttemptState(recordAuthFailure(quickAlarmAuthAttemptState));
-        appendSecurityAuditEvent({
-          tone: 'warning',
-          message: 'Tentativo PIN allarme non valido.',
-          context: quickAction.widget.entityId || quickAction.widget.title,
-        });
-        return;
-      }
-    }
-    setQuickAlarmSubmissionError('');
-
-    setIsQuickAlarmAuthBusy(true);
-    try {
-      const manualCode = manualCodeSubmission.ok ? manualCodeSubmission.haCode : undefined;
-      let didRun: boolean | void;
-      if (useBiometric) {
-        const verified = await authorizeAlarmDeviceAuth(getAlarmStateLabel(quickAction.state));
-        if (!verified) {
-          return false;
-        }
-        if (quickAction.requiresCode && !quickAction.unlockCode) {
-          return false;
-        }
-        didRun = await callProtectedAlarmAction(
-          quickAction.service,
-          quickAction.requiresCode ? quickAction.unlockCode : undefined,
-          quickAction.widget,
-          { deviceAuthVerified: true },
-        );
-      } else {
-        didRun = await callProtectedAlarmAction(
-          quickAction.service,
-          manualCode,
-          quickAction.widget,
-          { manualCodeVerified: true },
-        );
-      }
-      if (didRun === false) {
-        setQuickAlarmSubmissionError('Comando non autorizzato o non completato.');
-        setQuickAlarmAuthAttemptState(recordAuthFailure(quickAlarmAuthAttemptState));
-        appendSecurityAuditEvent({
-          tone: 'warning',
-          message: 'Comando allarme non autorizzato o non completato.',
-          context: quickAction.widget.entityId || quickAction.widget.title,
-        });
-        return false;
-      }
-      setQuickAlarmAuthAttemptState(recordAuthSuccess());
-      if (needsManualCode) {
-        appendSecurityAuditEvent({
-          tone: 'success',
-          message: 'PIN allarme verificato.',
-          context: quickAction.widget.entityId || quickAction.widget.title,
-        });
-      }
-      setPendingQuickAlarmAction(null);
-      setQuickAlarmAuthCode('');
-      setQuickAlarmSubmissionError('');
-      return true;
-    } finally {
-      setIsQuickAlarmAuthBusy(false);
-    }
   };
 
   const disarmAlarm = (code?: string, widget?: Widget, options?: AlarmActionAuthOptions) => {
@@ -8751,79 +8547,19 @@ export function MainBoard() {
     void callLockAction('open', code, widget);
   };
 
-  const requestAuthenticatedLockAction = async (
-    widget: Widget,
-    action: 'unlock' | 'open',
-    code?: string,
-  ) => {
-    if (isLockAuthBusy) {
-      return false;
-    }
-
+  /**
+   * Opening a lock asks first, as in Rooms and Security (useLockCodeGate): the passkey when its card
+   * asks for it, the code when Home Assistant or the card asks one, else a confirmation. The code a
+   * caller might give is not used: what is asked is asked here.
+   */
+  const requestAuthenticatedLockAction = async (widget: Widget, action: 'unlock' | 'open', _code?: string) => {
     const targetWidget = widget.kind === 'lock' ? widget : undefined;
     if (!targetWidget) {
       addNotification('alert', t('home.security.lockMissing'));
       return false;
     }
-
-    const configuredCode = code?.trim() || getWidgetSecrets(targetWidget.id).lockCode?.trim() || '';
-    const showCodeFallback = () => {
-      if (!configuredCode) {
-        addNotification('warning', t('home.command.lockConfirmationUnavailable'));
-        return false;
-      }
-      void loadSecurityAuthModal();
-      setPendingQuickLockAction({
-        widget: targetWidget,
-        action,
-        unlockCode: configuredCode,
-        numericCodeMode: /^\d+$/.test(configuredCode),
-      });
-      setPendingQuickAlarmAction(null);
-      setQuickAlarmAuthCode('');
-      setQuickAlarmSubmissionError('');
-      return false;
-    };
-
-    if (!targetWidget.lockRequireAuthToUnlock) {
-      return showCodeFallback();
-    }
-
-    const available = await deviceAuth.isBiometricAvailable();
-    if (!available || !deviceAuth.isEnrolled) {
-      appendSecurityAuditEvent({
-        tone: 'warning',
-        message: t('home.command.lockFallbackRequired'),
-        context: targetWidget.entityId || targetWidget.title,
-      });
-      return showCodeFallback();
-    }
-
-    setIsLockAuthBusy(true);
-    try {
-      const verified = await deviceAuth.authenticate(t('home.lock'));
-      if (!verified) {
-        appendSecurityAuditEvent({
-          tone: 'warning',
-          message: t('home.command.lockConfirmationCancelled'),
-          context: targetWidget.entityId || targetWidget.title,
-        });
-        return showCodeFallback();
-      }
-      appendSecurityAuditEvent({
-        tone: 'success',
-        message: 'Sblocco serratura autorizzato con biometria.',
-        context: targetWidget.entityId || targetWidget.title,
-      });
-      if (action === 'open') {
-        openDoor(configuredCode || undefined, targetWidget);
-      } else {
-        unlockDoor(configuredCode || undefined, targetWidget);
-      }
-      return true;
-    } finally {
-      setIsLockAuthBusy(false);
-    }
+    lockCardGate.request(targetWidget.entityId, targetWidget.title || targetWidget.entityId, action);
+    return false;
   };
 
   const toggleLockDoor = (widget?: Widget) => {
@@ -8840,14 +8576,14 @@ export function MainBoard() {
       return true;
     }
     if (isLocked) {
+      // Opening always asks (resolveLockSecurityRequirement): a code, the passkey or a confirmation.
       const targetWidget = widget?.kind === 'lock' ? widget : activeWidget?.kind === 'lock' ? activeWidget : undefined;
-      const configuredCode = targetWidget ? getWidgetSecrets(targetWidget.id).lockCode?.trim() : '';
-      if (targetWidget && (targetWidget.lockRequireAuthToUnlock || configuredCode)) {
-        void requestAuthenticatedLockAction(targetWidget, 'unlock');
+      if (!targetWidget) {
+        addNotification('alert', t('home.security.lockMissing'));
         return false;
       }
-      unlockDoor(undefined, widget);
-      return true;
+      void requestAuthenticatedLockAction(targetWidget, 'unlock');
+      return false;
     }
     lockDoor(undefined, widget);
     return true;
@@ -8855,24 +8591,22 @@ export function MainBoard() {
 
   const unlockDoorFromContext = (code?: string) => {
     const targetWidget = activeWidget?.kind === 'lock' ? activeWidget : undefined;
-    const configuredCode = code?.trim() || (targetWidget ? getWidgetSecrets(targetWidget.id).lockCode?.trim() : '');
-    if (targetWidget && (targetWidget.lockRequireAuthToUnlock || configuredCode)) {
-      void requestAuthenticatedLockAction(targetWidget, 'unlock', code);
+    if (!targetWidget) {
+      addNotification('alert', t('home.security.lockMissing'));
       return false;
     }
-    unlockDoor(code, targetWidget);
-    return true;
+    void requestAuthenticatedLockAction(targetWidget, 'unlock', code);
+    return false;
   };
 
   const openDoorFromContext = (code?: string) => {
     const targetWidget = activeWidget?.kind === 'lock' ? activeWidget : undefined;
-    const configuredCode = code?.trim() || (targetWidget ? getWidgetSecrets(targetWidget.id).lockCode?.trim() : '');
-    if (targetWidget && (targetWidget.lockRequireAuthToUnlock || configuredCode)) {
-      void requestAuthenticatedLockAction(targetWidget, 'open', code);
+    if (!targetWidget) {
+      addNotification('alert', t('home.security.lockMissing'));
       return false;
     }
-    openDoor(code, targetWidget);
-    return true;
+    void requestAuthenticatedLockAction(targetWidget, 'open', code);
+    return false;
   };
 
   const resolveCoverTargetContext = (widget?: Widget) => {
@@ -9190,42 +8924,6 @@ export function MainBoard() {
       coverTiltPosition: safePosition,
     }));
     patchLocalCoverEntity(entityId, { tiltPosition: safePosition });
-  };
-
-  const confirmQuickLockAuth = () => {
-    const quickAction = pendingQuickLockAction;
-    if (!quickAction || isLockAuthBusy) {
-      return false;
-    }
-    const rateLimitStatus = getAuthRateLimitStatus(quickLockAuthAttemptState);
-    if (rateLimitStatus.isLocked) {
-      return false;
-    }
-    const submittedCode = quickAlarmAuthCode.trim();
-    if (!submittedCode) {
-      setQuickAlarmSubmissionError(t('home.security.enterCode'));
-      return false;
-    }
-    if (submittedCode !== quickAction.unlockCode) {
-      setQuickAlarmSubmissionError(t('home.security.unauthorized'));
-      setQuickLockAuthAttemptState(recordAuthFailure(quickLockAuthAttemptState));
-      appendSecurityAuditEvent({
-        tone: 'warning',
-        message: 'Autorizzazione locale serratura non completata.',
-        context: quickAction.widget.entityId || quickAction.widget.title,
-      });
-      return false;
-    }
-    setQuickLockAuthAttemptState(recordAuthSuccess());
-    if (quickAction.action === 'open') {
-      openDoor(quickAction.unlockCode, quickAction.widget);
-    } else {
-      unlockDoor(quickAction.unlockCode, quickAction.widget);
-    }
-    setPendingQuickLockAction(null);
-    setQuickAlarmAuthCode('');
-    setQuickAlarmSubmissionError('');
-    return true;
   };
 
   const runHaCoordinatedCommand = ({
@@ -10323,14 +10021,12 @@ export function MainBoard() {
     setActiveDevice(null);
     setSelectedWidgetId(null);
     setSelectedSectionId(null);
-    setSelectedSidebarPathId(null);
   };
 
   const openWeatherControls = () => {
     preloadDashboardDeviceContext();
     setSelectedWidgetId(null);
     setSelectedSectionId(null);
-    setSelectedSidebarPathId(null);
     setActiveDevice({
       id: 'weather.home',
       type: 'weather',
@@ -10534,19 +10230,16 @@ export function MainBoard() {
       }
       setSelectedWidgetId(widget.id);
       setSelectedSectionId(null);
-      setSelectedSidebarPathId(null);
       return;
     }
     setSelectedWidgetId(widget.id);
     setSelectedSectionId(null);
-    setSelectedSidebarPathId(null);
     openLiveControls(widget);
   };
 
   const handleWidgetLongPress = (widget: Widget) => {
     setSelectedWidgetId(widget.id);
     setSelectedSectionId(null);
-    setSelectedSidebarPathId(null);
     openLiveControls(widget, { performPrimaryAction: false });
   };
 
@@ -11152,7 +10845,6 @@ export function MainBoard() {
     setIsCatalogOpen(false);
     setSelectedWidgetId(null);
     setSelectedSectionId(null);
-    setSelectedSidebarPathId(null);
     setIsEditMode(false);
     setEditConfirm(null);
   }, [applyDashboardEditorSnapshot, clearGridEngine2SaveSession, effectiveRuntimeMode]);
@@ -11193,7 +10885,6 @@ export function MainBoard() {
     setIsCatalogOpen(false);
     setSelectedWidgetId(null);
     setSelectedSectionId(null);
-    setSelectedSidebarPathId(null);
     setIsEditMode(false);
     setEditConfirm(null);
   }, [
@@ -11293,7 +10984,6 @@ export function MainBoard() {
     setIsCatalogOpen(false);
     setSelectedWidgetId(null);
     setSelectedSectionId(null);
-    setSelectedSidebarPathId(null);
     setEditConfirm(null);
     setIsDashboardConflictOpen(false);
     setIsEditMode(false);
@@ -11430,7 +11120,6 @@ export function MainBoard() {
       setIsCatalogOpen(false);
       setSelectedWidgetId(null);
       setSelectedSectionId(null);
-      setSelectedSidebarPathId(null);
     }
     setIsEditMode((prev) => !prev);
     setEditConfirm(null);
@@ -11443,14 +11132,10 @@ export function MainBoard() {
     }
     const normalized = target;
 
+    // While the Dashboard is being edited, the bar does not leave it.
     if (isEditMode) {
-      setSelectedSidebarPathId(entry.id);
-      setSelectedWidgetId(null);
-      setSelectedSectionId(null);
       return;
     }
-
-    setSelectedSidebarPathId(null);
 
     if (!isExternalNavigationTarget(normalized)) {
       const currentRoute = `${routerLocation.pathname}${routerLocation.search}${routerLocation.hash}`;
@@ -11474,7 +11159,6 @@ export function MainBoard() {
       const nextIsAppGallery = isAppGalleryNavigationTarget(normalizedRouteForNavigate);
       const nextIsRooms = isRoomsNavigationTarget(normalizedRouteForNavigate);
       const nextIsSecurity = isSecurityNavigationTarget(normalizedRouteForNavigate);
-      const nextIsSecurityCameras = isSecurityCamerasNavigationTarget(normalizedRouteForNavigate);
       const nextIsProfile = isProfileSettingsRoute(normalizedRouteForNavigate);
       const nextIsSettings = isSettingsNavigationTarget(normalizedRouteForNavigate);
       const nextIsKnownRoute =
@@ -11488,8 +11172,6 @@ export function MainBoard() {
         nextIsSettings;
       const nextEditAvailability =
         isHomeNavigationTarget(normalizedRouteForNavigate) ||
-        nextIsAppGallery ||
-        nextIsSecurity ||
         (!canUseBrowserRouteNavigation && !nextIsKnownRoute);
       setIsConsumptionView(nextIsConsumption);
       setIsConsumptionDetailView(nextIsConsumptionDetail);
@@ -11497,14 +11179,12 @@ export function MainBoard() {
       setIsAppGalleryView(nextIsAppGallery);
       setIsRoomsView(nextIsRooms);
       setIsSecurityView(nextIsSecurity);
-      setIsSecurityCamerasView(nextIsSecurityCameras);
       setIsSettingsView(nextIsSettings);
       setIsProfileOpen(nextIsProfile);
       setIsEditAvailableForRoute(nextEditAvailability);
       setActiveDevice(null);
       setSelectedWidgetId(null);
       setSelectedSectionId(null);
-      setSelectedSidebarPathId(null);
 
       if (!nextEditAvailability) {
         setIsEditMode(false);
@@ -11562,6 +11242,62 @@ export function MainBoard() {
         }),
     [activeWidgetSecrets.values, widgets],
   );
+  const securityLockProfiles = useMemo(
+    () => buildLockSecurityProfiles(widgets, getWidgetSecrets),
+    [activeWidgetSecrets.values, widgets],
+  );
+  // The Alarm card asks what /security and the Alarm panel ask (useAlarmAuthorization); the command
+  // stays the one of the Dashboard, told how it was authorised so that it does not ask again.
+  const alarmCardAuthorization = useAlarmAuthorization({
+    target: null,
+    deviceAuth,
+    run: async (nextState, haCode, how, target) => {
+      const widget = widgets.find((candidate) => candidate.kind === 'alarm' && candidate.id === target.profile?.widgetId);
+      const service = ALARM_SERVICE_BY_STATE[nextState] as AlarmServiceName | undefined;
+      if (!widget || !service) return false;
+      const done = await callProtectedAlarmAction(
+        service,
+        haCode,
+        widget,
+        how === 'code' ? { manualCodeVerified: true } : how === 'device' ? { deviceAuthVerified: true } : undefined,
+      );
+      return done !== false;
+    },
+    available: true,
+    onNotice: (message) => addNotification('warning', message),
+  });
+  const alarmCardSheetTitle = (() => {
+    const asked = alarmCardAuthorization.auth.pendingAlarmState ?? '';
+    if (asked === 'disarmed') return t('securityPage.action.disarm');
+    if (asked === 'triggered') return t('securityPage.sheet.triggerTitle');
+    const mode = ALARM_CARD_MODE_KEYS[asked];
+    return mode ? t('securityPage.sheet.armAction', { mode: t(mode) }) : t('securityPage.action.arm');
+  })();
+  // A lock of a card the Home knows only as a card (the demo): its state comes from the card.
+  const lockGateStates = useMemo(() => {
+    const standIns = widgets.filter((widget) => widget.kind === 'lock' && widget.entityId && !haStatesForUi[widget.entityId]);
+    if (standIns.length === 0) return haStatesForUi;
+    return {
+      ...haStatesForUi,
+      ...Object.fromEntries(standIns.map((widget) => [widget.entityId, { state: widget.status ?? 'locked', rawAttributes: { friendly_name: widget.title } }])),
+    } as typeof haStatesForUi;
+  }, [haStatesForUi, widgets]);
+  const lockCardGate = useLockCodeGate({
+    states: lockGateStates,
+    profiles: securityLockProfiles,
+    deviceAuthUser,
+    // In the Dashboard holding the ring is not the confirmation: the sheet asks it (as before).
+    confirmedByGesture: false,
+    run: async (entityId, command, code) => {
+      const widget = widgets.find((candidate) => candidate.kind === 'lock' && candidate.entityId === entityId);
+      if (!widget) return false;
+      if (command === 'open') openDoor(code, widget);
+      else if (command === 'unlock') unlockDoor(code, widget);
+      else lockDoor(code, widget);
+      return true;
+    },
+    onBlocked: (message) => addNotification('warning', message),
+  });
   const handleDeveloperModeChange = (nextValue: boolean) => {
     if (!dashboardSecurity.can('developer_mode')) {
       return;
@@ -11573,9 +11309,6 @@ export function MainBoard() {
   // bridge must also declare them.
   const profileDevicesSupported =
     !isHaManagedByParent || panelHaBridgeConnection.supportsProfileDevices;
-  // Choosing people as notification recipients, inside the panel only with the bridge capability.
-  const profileRecipientsSupported =
-    !isHaManagedByParent || panelHaBridgeConnection.supportsProfileRecipients;
   const devicePowerSupported = !isHaManagedByParent || panelHaBridgeConnection.supportsDevicePower;
   // Home Assistant's own words for entity states; inside the panel only with the bridge capability.
   const stateTranslationsSupported =
@@ -11587,28 +11320,26 @@ export function MainBoard() {
         : undefined,
     [callHaApi, stateTranslationsSupported],
   );
-  const resolveSettingsAssetUrl = useCallback(
-    (url: string) => resolveHaAssetUrl(url, haUrl) ?? url,
-    [haUrl],
-  );
   const currentNavigationRoute = canUseBrowserRouteNavigation
     ? `${routerLocation.pathname}${routerLocation.search}${routerLocation.hash}`
     : internalNavigationRoute;
-  const isSecurityImmersiveView = isSecurityView && isSecurityCamerasView;
   const isConsumptionImmersiveView = isConsumptionView && isConsumptionDetailView;
+  const isIrrigationPage =
+    isAppGalleryView && /(?:^|#)\/?irrigation(?:[/?#]|$)/i.test(currentNavigationRoute);
   const isAppGalleryImmersiveView =
-    isAppGalleryView && isNestedDashboardNavigationTarget(currentNavigationRoute);
+    isAppGalleryView && !isIrrigationPage && isNestedDashboardNavigationTarget(currentNavigationRoute);
   const isImmersiveView =
-    isSecurityImmersiveView || isConsumptionImmersiveView || isAppGalleryImmersiveView;
+    isConsumptionImmersiveView || isAppGalleryImmersiveView;
+  const isCasaView = currentNavigationRoute.split(/[?#]/, 1)[0].replace(/\/+$/, '').toLowerCase() === '/casa';
   const isDashboardCanvasView =
-    !isConsumptionView && !isAutomationView && !isAppGalleryView && !isRoomsView && !isSecurityView && !isSettingsView;
+    !isConsumptionView && !isAutomationView && !isAppGalleryView && !isRoomsView && !isSecurityView && !isSettingsView && !isCasaView;
   const viewportPreviewGridWidth = resolveDashboardViewportPreviewWidth(viewportPreviewMode);
   const availableViewportPreviewModes: readonly DashboardViewportPreviewMode[] = isDesktopViewport
     ? ['auto', 'desktop', 'tablet', 'compact', 'mobile']
     : ['auto', 'tablet', 'compact', 'mobile'];
   const shouldShowMobileSidebarShell =
     !isImmersiveView && isCompactViewport && !isCatalogOpen && isDashboardCanvasView && !isProfileOpen && !isKioskChrome;
-  const isNestedDashboardPage = isNestedDashboardNavigationTarget(currentNavigationRoute);
+  const isNestedDashboardPage = !isIrrigationPage && isNestedDashboardNavigationTarget(currentNavigationRoute);
   const shouldShowBottomBar =
     !isImmersiveView &&
     isXsViewport &&
@@ -11651,7 +11382,6 @@ export function MainBoard() {
   // Keep the Settings push animation across pages rendered by different modules.
   useSettingsPageTransition(settingsPath.startsWith('/settings') ? settingsPath : '');
   const houseAccessView = resolveHouseAccessView(settingsPath);
-  // The Dashboard page shows the layout part of Data and backup.
   const settingsManagementSection: SettingsManagementSectionId | null =
     houseAccessView
       ? 'members'
@@ -11660,7 +11390,6 @@ export function MainBoard() {
         : settingsPath === '/settings/data' || settingsPath === '/settings/dashboard'
           ? 'config'
           : null;
-  const settingsDataScope = settingsPath === '/settings/dashboard' ? 'layout' : 'data';
 
   const navigateWithinDashboard = (path: string, options?: { replace?: boolean }) => {
     prefetchDashboardWorkspace(path);
@@ -11693,9 +11422,6 @@ export function MainBoard() {
     setIsProfileOpen(false);
     navigateWithinDashboard('/settings');
   };
-  const quickAlarmRequiresCode = Boolean(pendingQuickAlarmAction?.requiresCode);
-  const quickLockRequiresCode = Boolean(pendingQuickLockAction);
-  const isQuickSecurityAuthOpen = Boolean(pendingQuickAlarmAction || pendingQuickLockAction);
   const visibleDashboardRecovery =
     pendingDashboardRecovery &&
     (runtimeMode === 'demo' || dashboardSecurity.can('edit_dashboard'))
@@ -11716,22 +11442,40 @@ export function MainBoard() {
     haDashboardLayoutPersistence.serverRevision !== null &&
     visibleDashboardEditDraft.baseRevision !== haDashboardLayoutPersistence.serverRevision,
   );
-  const quickAlarmCodeTypeLabel =
-    pendingQuickAlarmAction?.credentialKind === 'combined_code'
-      ? t('home.security.combinedCode')
-      : t('home.security.alarmCode');
-  const quickAlarmRateLimitStatus = getAuthRateLimitStatus(quickAlarmAuthAttemptState);
-  const quickAlarmRateLimitMessage = formatAuthRateLimitMessage(quickAlarmRateLimitStatus);
-  const quickAlarmAuthError = quickAlarmRateLimitMessage || quickAlarmSubmissionError;
-
-  useEffect(() => {
-    if (isQuickSecurityAuthOpen) {
-      setHasMountedQuickSecurityAuth(true);
-    }
-  }, [isQuickSecurityAuthOpen]);
-  const quickLockRateLimitMessage = formatAuthRateLimitMessage(getAuthRateLimitStatus(quickLockAuthAttemptState));
-  const quickSecurityAuthError = quickLockRateLimitMessage || quickAlarmAuthError;
-
+  const renderDashboardEditToolbar = (embedded = false) => (
+    <DashboardEditToolbar
+      embedded={embedded}
+      saveStatus={dashboardLayoutSaveStatus}
+      canUndo={canUndoDashboardEdit}
+      canRedo={canRedoDashboardEdit}
+      onUndo={undoDashboardEdit}
+      onRedo={redoDashboardEdit}
+      remoteRevision={haDashboardLayoutPersistence.pendingRemoteUpdate?.revision}
+      onRemoteUpdateClick={() => setIsDashboardConflictOpen(true)}
+    />
+  );
+  // Stanze, and Impostazioni › Piani e stanze, which opens in the column of Settings (impostazioni.html).
+  const roomsDashboard = (
+    <RoomsDashboard
+      navigationRoute={activeNavigationRoute}
+      onAreasChanged={handleRoomsAreasChanged}
+      runtimeMode={effectiveRuntimeMode}
+      isLoading={haStatus === 'connecting'}
+      haConnected={isHaConnected}
+      canManageRooms={canManageRooms}
+      haAreas={haAreas}
+      haStates={haStatesForUi}
+      onCallService={callHaService}
+      onCallApi={callHaApi}
+      onSubscribeApi={subscribeHaApi}
+      cameraPtzEntityIds={cameraPtzEntityIds}
+      onCameraPtzMove={(entityId, direction) => moveCameraPtz(direction, entityId)}
+      onCameraPtzStop={(entityId) => stopCameraPtz(entityId)}
+      onNavigate={navigateWithinDashboard}
+      lockSecurityProfiles={securityLockProfiles}
+      deviceAuthUser={deviceAuthUser}
+    />
+  );
   return (
     <AccessControlProvider access={access} refresh={refreshAccess}>
     <AmbientProvider enabled={background === 'dynamic'} resolveAssetUrl={(value) => resolveRelativeHaUrl(value, haUrl)}>
@@ -11774,53 +11518,48 @@ export function MainBoard() {
           </div>
         </div>
       ) : null}
+      <DomusUpdateNotice
+        haStates={haStatesForUi}
+        entityRegistry={haEntityRegistry}
+        canManageSystem={access.can('system.manage')}
+        onOpenUpdates={() => navigateWithinDashboard('/settings/system')}
+      />
 
       {canPersistDashboardLayout && !isCompactViewport ? (
         <div className="fixed left-1/2 top-[calc(env(safe-area-inset-top)+0.75rem)] z-[215] -translate-x-1/2 md:top-6 lg:hidden">
-          <DashboardEditToolbar
-            saveStatus={dashboardLayoutSaveStatus}
-            canUndo={canUndoDashboardEdit}
-            canRedo={canRedoDashboardEdit}
-            onUndo={undoDashboardEdit}
-            onRedo={redoDashboardEdit}
-            remoteRevision={haDashboardLayoutPersistence.pendingRemoteUpdate?.revision}
-            onRemoteUpdateClick={() => setIsDashboardConflictOpen(true)}
-          />
+          {renderDashboardEditToolbar()}
         </div>
       ) : null}
 
       {canPersistDashboardLayout && isDashboardCanvasView && !isCatalogOpen && !isXsViewport ? (
         <div className="pointer-events-none fixed inset-x-2 bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] z-[215] flex justify-center md:bottom-5">
           <div className="pointer-events-auto max-w-full">
-            <DashboardViewportPreviewBar
-              previewMode={viewportPreviewMode}
-              canvasBreakpoint={canvasGridBreakpoint}
-              onPreviewModeChange={setViewportPreviewMode}
-              availableModes={availableViewportPreviewModes}
-              primaryAction={
-                <button
-                  type="button"
-                  onClick={() => setIsCatalogOpen(true)}
-                  className="flex min-h-9 items-center gap-1.5 rounded-full px-2.5 text-[color:var(--ui-accent)] transition-colors hover:bg-[color:var(--ui-fill-tertiary)]"
-                  aria-label={t('dashboard.catalog.open')}
-                >
-                  <Plus size={15} aria-hidden />
-                  <span className="hidden text-xs font-semibold sm:inline">{t('dashboard.catalog')}</span>
-                </button>
-              }
-              desktopActions={
-                <DashboardEditToolbar
-                  embedded
-                  saveStatus={dashboardLayoutSaveStatus}
-                  canUndo={canUndoDashboardEdit}
-                  canRedo={canRedoDashboardEdit}
-                  onUndo={undoDashboardEdit}
-                  onRedo={redoDashboardEdit}
-                  remoteRevision={haDashboardLayoutPersistence.pendingRemoteUpdate?.revision}
-                  onRemoteUpdateClick={() => setIsDashboardConflictOpen(true)}
-                />
-              }
-            />
+            <React.Suspense fallback={
+              <div className="liquid-glass-navigation rounded-full p-1.5">
+                {renderDashboardEditToolbar(true)}
+              </div>
+            }>
+              <DashboardViewportPreviewBar
+                previewMode={viewportPreviewMode}
+                canvasBreakpoint={canvasGridBreakpoint}
+                onPreviewModeChange={setViewportPreviewMode}
+                availableModes={availableViewportPreviewModes}
+                primaryAction={
+                  <button
+                    type="button"
+                    onClick={() => setIsCatalogOpen(true)}
+                    className="flex min-h-9 items-center gap-1.5 rounded-full px-2.5 text-[color:var(--ui-accent)] transition-colors hover:bg-[color:var(--ui-fill-tertiary)]"
+                    aria-label={t('dashboard.catalog.open')}
+                  >
+                    <Plus size={15} aria-hidden />
+                    <span className="hidden text-xs font-semibold sm:inline">{t('dashboard.catalog')}</span>
+                  </button>
+                }
+                desktopActions={
+                  renderDashboardEditToolbar(true)
+                }
+              />
+            </React.Suspense>
           </div>
         </div>
       ) : null}
@@ -11856,7 +11595,7 @@ export function MainBoard() {
             className={`mobile-drawer-push fixed top-0 z-[174] md:hidden ${
             isEditMode
               ? 'liquid-glass-navigation left-3 right-3 mt-[calc(env(safe-area-inset-top)+0.5rem)] flex items-center gap-1 p-1'
-              : 'inset-x-0 flex items-center justify-between px-4 pt-[calc(env(safe-area-inset-top)+0.65rem)]'
+              : 'inset-x-0 flex items-center justify-between px-[18px] pt-[calc(env(safe-area-inset-top)+20px)]'
           }`}
           >
             {isEditMode ? (
@@ -11871,16 +11610,7 @@ export function MainBoard() {
                   <span className="text-xs font-semibold">{t('dashboard.catalog')}</span>
                 </button>
                 <div className="flex min-w-0 flex-1 justify-center overflow-hidden">
-                  <DashboardEditToolbar
-                    embedded
-                    saveStatus={dashboardLayoutSaveStatus}
-                    canUndo={canUndoDashboardEdit}
-                    canRedo={canRedoDashboardEdit}
-                    onUndo={undoDashboardEdit}
-                    onRedo={redoDashboardEdit}
-                    remoteRevision={haDashboardLayoutPersistence.pendingRemoteUpdate?.revision}
-                    onRemoteUpdateClick={() => setIsDashboardConflictOpen(true)}
-                  />
+                  {renderDashboardEditToolbar(true)}
                 </div>
                 <button
                   type="button"
@@ -11893,18 +11623,18 @@ export function MainBoard() {
               </>
             ) : (
               <>
-                {/* The same Liquid Glass as the tab bar; the person is in the tab bar, not here. */}
+                {/* The same round glass button of every page header (pageHeader.css, REGOLE-app.md §2). */}
                 <button
                   type="button"
                   onClick={() => setIsMobileSidebarOpen(true)}
                   onPointerEnter={preloadMobileSidebarDrawer}
                   onPointerDown={preloadMobileSidebarDrawer}
                   onFocus={preloadMobileSidebarDrawer}
-                  className="liquid-glass-navigation liquid-glass-chrome inline-flex h-11 w-11 items-center justify-center text-[color:var(--ui-text-primary)] transition-transform active:scale-95"
+                  className="page-round-button liquid-glass-control"
                   aria-label={t('dashboard.menu.open')}
                   aria-expanded={isMobileSidebarOpen}
                 >
-                  <Menu size={18} />
+                  <Menu />
                 </button>
                 <XsNotificationBell />
               </>
@@ -11915,7 +11645,6 @@ export function MainBoard() {
             isEditMode={isEditMode}
             canToggleEditMode={canToggleEditMode}
             quickPaths={visibleSidebarPaths}
-            selectedPathId={selectedSidebarPathId}
             activeRoute={activeNavigationRoute}
             isSettingsActive={isSettingsView}
             userAvatarUrl={currentUserAvatarUrl}
@@ -11960,7 +11689,6 @@ export function MainBoard() {
           userAvatarAlt={stateWithConnectedUser.userName}
           haStatus={haStatus}
           quickPaths={visibleSidebarPaths}
-          selectedPathId={selectedSidebarPathId}
           activeRoute={activeNavigationRoute}
           canToggleEditMode={canToggleEditMode}
           onPathClick={handleSidebarPathClick}
@@ -11984,12 +11712,12 @@ export function MainBoard() {
         className={`mobile-drawer-push ${isImmersiveView ? 'h-full min-h-0 flex-1 min-w-0 flex overflow-hidden outline-none' : 'h-full min-h-0 flex-1 min-w-0 flex gap-1.5 overflow-hidden outline-none sm:gap-2 md:gap-2.5 lg:gap-4 xl:gap-6'}`}
       >
         <LazyLoadBoundary
-          fallback={<SecondaryWorkspaceLoading />}
+          fallback={<SecondaryWorkspaceLoading fn={loaderFunctionOfRoute(activeNavigationRoute)} />}
           mode="section"
           resetKey={activeNavigationRoute}
         >
         {routeAccessState === 'checking' ? (
-          <SecondaryWorkspaceLoading label={accessCopy('checking')} />
+          <SecondaryWorkspaceLoading fn={loaderFunctionOfRoute(activeNavigationRoute)} />
         ) : routeAccessState !== 'open' ? (
           <AccessNotice
             kind={routeAccessState}
@@ -12010,6 +11738,7 @@ export function MainBoard() {
               config={consumptionConfig}
               energy={energyPageContext}
               onDetailViewChange={setIsConsumptionDetailView}
+              onNavigate={navigateWithinDashboard}
             />
           </div>
         ) : isAutomationView ? (
@@ -12021,6 +11750,7 @@ export function MainBoard() {
               haToken={haToken}
               onCallService={callHaService}
               onCallApi={callHaApi}
+              onNavigate={navigateWithinDashboard}
             />
           </div>
         ) : isAppGalleryView ? (
@@ -12043,72 +11773,41 @@ export function MainBoard() {
               onNotify={addNotification}
             />
           </div>
-        ) : isRoomsView || settingsPath === '/settings/floors' ? (
+        ) : isRoomsView ? (
           <div className="h-full min-h-0 flex-1 overflow-hidden">
-            <RoomsDashboard
-              navigationRoute={activeNavigationRoute}
-              onAreasChanged={handleRoomsAreasChanged}
+            {roomsDashboard}
+          </div>
+        ) : isCasaView ? (
+          <div className="h-full min-h-0 flex-1 overflow-hidden">
+            <React.Suspense fallback={<SecondaryWorkspaceLoading fn="casa" />}>
+            <CasaPage
               runtimeMode={effectiveRuntimeMode}
-              isLoading={haStatus === 'connecting'}
               haConnected={isHaConnected}
-              canManageRooms={canManageRooms}
-              haAreas={haAreas}
               haStates={haStatesForUi}
-              onCallService={callHaService}
               onCallApi={callHaApi}
-              onSubscribeApi={subscribeHaApi}
-              cameraPtzEntityIds={cameraPtzEntityIds}
-              onCameraPtzMove={(entityId, direction) => moveCameraPtz(direction, entityId)}
-              onCameraPtzStop={(entityId) => stopCameraPtz(entityId)}
               onNavigate={navigateWithinDashboard}
+              navigationRoute={activeNavigationRoute}
             />
+            </React.Suspense>
           </div>
         ) : isSecurityView ? (
           <div className="h-full min-h-0 flex-1 overflow-hidden">
-            <SecurityDashboard
-              isEditMode={isEditMode}
-              canManageSecurity={dashboardSecurity.can('manage_security_config')}
+            <React.Suspense fallback={<SecondaryWorkspaceLoading fn="security" />}>
+            <SecurityPage
+              navigationRoute={activeNavigationRoute}
               runtimeMode={effectiveRuntimeMode}
-              suppressBrowserNavigation={!canUseBrowserRouteNavigation}
-              navigationRoute={internalNavigationRoute}
               haConnected={isHaConnected}
               haStates={haStatesForUi}
-              alarmEntityOptions={haEntityIds.filter((entityId) => entityId.startsWith('alarm_control_panel.'))}
               alarmSecurityProfiles={securityAlarmProfiles}
-              sensorEntityOptions={knownHaEntityIds.filter((entityId) => entityId.startsWith('binary_sensor.'))}
-              cameraEntityOptions={knownHaEntityIds.filter((entityId) => entityId.startsWith('camera.'))}
               cameraPtzEntityIds={cameraPtzEntityIds}
               deviceAuthUser={deviceAuthUser}
               onCallService={callHaService}
               onCameraPtzMove={(entityId, direction) => moveCameraPtz(direction, entityId)}
               onCameraPtzStop={(entityId) => stopCameraPtz(entityId)}
+              lockSecurityProfiles={securityLockProfiles}
+              onCallApi={callHaApi}
+              onNavigate={navigateWithinDashboard}
             />
-          </div>
-        ) : isSettingsView && isProfileRoute ? (
-          <div className="h-full min-h-0 flex-1 overflow-hidden">
-            <React.Suspense fallback={<SecondaryWorkspaceLoading label="Apertura profilo…" />}>
-              <ModernProfilePage
-                isOpen
-                onClose={openSettingsRoute}
-                currentUserId={deviceAuthUser.id}
-                haUserId={haCurrentUser?.id}
-                userAvatarUrl={currentUserAvatarUrl}
-                userAvatarAlt={stateWithConnectedUser.userName}
-                userEmail={profileUserEmail}
-                userRoleLabel={profileUserRoleLabel}
-                houseMembers={profileHouseMembers}
-                presenceTrackerCount={profilePresenceTrackerCount}
-                profileDevicesSupported={profileDevicesSupported}
-                movementTimeline={profileMovementTimeline}
-                movementPoints={profileMovementPoints}
-                movementUpdatedLabel={profileMovementUpdatedLabel}
-                haStatus={haStatus}
-                navigationRoute={activeNavigationRoute}
-                onNavigate={navigateWithinDashboard}
-                runtimeMode={effectiveRuntimeMode}
-                onCallApi={callHaApi}
-                onNotify={addNotification}
-              />
             </React.Suspense>
           </div>
         ) : isSettingsView ? (
@@ -12135,17 +11834,9 @@ export function MainBoard() {
               onRestoreLayoutRevision={haDashboardLayoutPersistence.restoreRevision}
               onCallService={callHaService}
               onCallApi={callHaApi}
-              recipientsSupported={profileRecipientsSupported}
               devicePowerSupported={devicePowerSupported}
               kioskStartRoutes={kioskStartRoutes}
               loadStateTranslations={loadStateTranslations}
-              alarmCards={securityAlarmProfiles.map(({ widgetId, entityId, requireDeviceConfirmation }) => ({
-                widgetId,
-                entityId,
-                requireDeviceConfirmation,
-              }))}
-              deviceAuthUser={deviceAuthUser}
-              resolveAssetUrl={resolveSettingsAssetUrl}
               account={{
                 name: stateWithConnectedUser.userName,
                 email: profileUserEmail,
@@ -12159,23 +11850,47 @@ export function MainBoard() {
               navigationRoute={activeNavigationRoute}
               onNavigate={navigateWithinDashboard}
               onSignOut={signOutOfHomeAssistant}
+              profilePage={isProfileRoute ? (
+                <React.Suspense fallback={null}>
+                  <ModernProfilePage
+                    isOpen
+                    onClose={openSettingsRoute}
+                    currentUserId={deviceAuthUser.id}
+                    haUserId={haCurrentUser?.id}
+                    userAvatarUrl={currentUserAvatarUrl}
+                    userAvatarAlt={stateWithConnectedUser.userName}
+                    userEmail={profileUserEmail}
+                    userRoleLabel={profileUserRoleLabel}
+                    houseMembers={profileHouseMembers}
+                    presenceTrackerCount={profilePresenceTrackerCount}
+                    profileDevicesSupported={profileDevicesSupported}
+                    movementTimeline={profileMovementTimeline}
+                    movementPoints={profileMovementPoints}
+                    movementUpdatedLabel={profileMovementUpdatedLabel}
+                    haStatus={haStatus}
+                    navigationRoute={activeNavigationRoute}
+                    onNavigate={navigateWithinDashboard}
+                    runtimeMode={effectiveRuntimeMode}
+                    onCallApi={callHaApi}
+                    onNotify={addNotification}
+                    onSignOut={signOutOfHomeAssistant}
+                  />
+                </React.Suspense>
+              ) : undefined}
+              floorsPage={settingsPath === '/settings/floors' ? (
+                <React.Suspense fallback={null}>{roomsDashboard}</React.Suspense>
+              ) : undefined}
               managedSectionContent={
                 settingsManagementSection ? (
-                  <React.Suspense fallback={<SecondaryWorkspaceLoading label="Apertura impostazioni…" />}>
+                  <React.Suspense fallback={<SecondaryWorkspaceLoading />}>
                     <SettingsManagementPanel
-                      key={`${settingsManagementSection}:${settingsDataScope}`}
-                      isOpen
-                      presentation="embedded"
-                      onClose={() => navigateWithinDashboard('/settings')}
+                      key={settingsManagementSection}
                       initialSection={settingsManagementSection}
                       onCallApi={callHaApi}
-                      userAvatarUrl={currentUserAvatarUrl}
                       userAvatarAlt={stateWithConnectedUser.userName}
-                      userEmail={profileUserEmail}
                       userRoleLabel={profileUserRoleLabel}
                       houseMembers={profileHouseMembers}
                       personLinking={personLinking}
-                      appearance={appearance}
                       haUrl={haUrl}
                       onUrlChange={setHaUrl}
                       haToken={haToken}
@@ -12193,11 +11908,7 @@ export function MainBoard() {
                       onRestoreBackup={restoreConfigurationFromFile}
                       onResetAll={resetAllConfiguration}
                       onRestoreStarterTemplate={restoreStarterDashboardTemplate}
-                      onOpenLayoutVersions={() => navigateWithinDashboard('/settings/data/history')}
-                      dataScope={settingsDataScope}
-                      onOpenSharing={() => navigateWithinDashboard(HOUSE_ACCESS_VIEW_ROUTES.share)}
                       houseAccessView={houseAccessView ?? 'overview'}
-                      onHouseAccessViewChange={(view) => navigateWithinDashboard(HOUSE_ACCESS_VIEW_ROUTES[view])}
                     />
                   </React.Suspense>
                 ) : undefined
@@ -12243,10 +11954,10 @@ export function MainBoard() {
                       onPointerDown={(event) => event.stopPropagation()}
                       onClick={openGridV2Conversion}
                       className="liquid-glass-control inline-flex min-h-10 items-center gap-2 rounded-full border border-violet-300/25 bg-[#120b20]/90 px-3 text-xs font-semibold text-violet-50 shadow-xl transition hover:border-violet-200/45 hover:bg-[#211039] active:scale-95"
-                      aria-label="Passa al nuovo layout v2"
+                      aria-label={t('home.ge2.conversionTitle')}
                     >
                       <LayoutDashboard className="h-4 w-4" aria-hidden="true" />
-                      <span>Passa al nuovo layout v2</span>
+                      <span>{t('home.ge2.conversionTitle')}</span>
                     </button>
                   ) : null}
                   {gridV2ConversionBaselineRef.current ? (
@@ -12256,7 +11967,7 @@ export function MainBoard() {
                       onClick={undoGridV2Conversion}
                       className="liquid-glass-control inline-flex min-h-10 items-center gap-2 rounded-full border border-white/15 bg-black/35 px-3 text-xs font-semibold text-white/85 shadow-xl transition hover:bg-white/15 active:scale-95"
                     >
-                      Annulla conversione v2
+                      {t('home.ge2.undoConversion')}
                     </button>
                   ) : null}
                   {GRID_ENGINE_2_PREVIEW_DIAGNOSTIC_ENABLED && GridEditorPreviewDialog && !isCompactViewport ? (
@@ -12310,7 +12021,6 @@ export function MainBoard() {
                 setSelectedWidgetId(id);
                 if (id) {
                   setSelectedSectionId(null);
-                  setSelectedSidebarPathId(null);
                 }
               }}
               onSelectSection={(id) => {
@@ -12324,7 +12034,6 @@ export function MainBoard() {
                 setSelectedSectionId(id);
                 if (id) {
                   setSelectedWidgetId(null);
-                  setSelectedSidebarPathId(null);
                 }
               }}
               onWidgetClick={handleWidgetClick}
@@ -12468,12 +12177,7 @@ export function MainBoard() {
                 if (widget.kind !== 'lock') {
                   return;
                 }
-                const configuredCode = getWidgetSecrets(widget.id).lockCode?.trim();
-                if (widget.lockRequireAuthToUnlock || configuredCode) {
-                  void requestAuthenticatedLockAction(widget, 'open');
-                  return;
-                }
-                openDoor(undefined, widget);
+                void requestAuthenticatedLockAction(widget, 'open');
               }}
               onWidgetCoverPositionChange={(widget, position) => {
                 if (widget.kind !== 'cover') {
@@ -12543,7 +12247,7 @@ export function MainBoard() {
             </HouseStatesProvider>
             </DeviceExtrasProvider>
             {deviceExtras.confirmOff ? (
-              <React.Suspense fallback={null}>
+              <React.Suspense fallback={<GlassSheetSkeleton onClose={deviceExtras.closeConfirmOff} />}>
                 <ProtectedOffDialog name={deviceExtras.confirmOff.name} onConfirm={deviceExtras.confirmOff.turnOff} onClose={deviceExtras.closeConfirmOff} />
               </React.Suspense>
             ) : null}
@@ -12555,6 +12259,8 @@ export function MainBoard() {
                   <DashboardSidebarPlaceholder
                     isCompactViewport={isCompactViewport}
                     loading
+                    title={activeDevice?.name}
+                    onClose={activeDevice ? clearContextSelection : undefined}
                   />
                 }
               >
@@ -12674,8 +12380,6 @@ export function MainBoard() {
               selectedWidgetDisplayMetrics={selectedWidgetDisplayMetrics}
               selectedWidgetActiveLayout={selectedWidgetActiveLayout}
               selectedSection={selectedSection}
-              selectedSidebarPath={selectedSidebarPath}
-              sidebarPaths={sidebarPaths}
               weatherConfig={weatherSection}
               activeGridBreakpoint={canvasGridBreakpoint}
               activeGridWidth={canvasGridWidth}
@@ -12695,15 +12399,8 @@ export function MainBoard() {
               onUpdateWidgetTypeLayoutOverride={updateWidgetTypeLayoutOverride}
               onUpdateWidgetLayoutOverride={updateWidgetLayoutOverride}
               onUpdateSection={updateSection}
-              onUpdateSidebarPath={updateSidebarPath}
               onRemoveSelectedWidget={removeSelectedWidget}
               onRemoveSection={removeSection}
-              onRemoveSidebarPath={(id) => {
-                removeSidebarPath(id);
-                if (selectedSidebarPathId === id) {
-                  setSelectedSidebarPathId(null);
-                }
-              }}
               />
               </PanelServicesProvider>
               </DeviceExtrasProvider>
@@ -12722,7 +12419,6 @@ export function MainBoard() {
           isPushedByDrawer={isMobileSidebarOpen}
           isEditMode={isEditMode}
           quickPaths={visibleSidebarPaths}
-          selectedPathId={selectedSidebarPathId}
           activeRoute={activeNavigationRoute}
           isSettingsActive={isSettingsView}
           onPathClick={handleSidebarPathClick}
@@ -12761,7 +12457,7 @@ export function MainBoard() {
       ) : null}
 
       {isStarterLayoutChoiceOpen ? (
-        <React.Suspense fallback={<SecondaryWorkspaceLoading label={t('home.loading.tools')} overlay />}>
+        <React.Suspense fallback={<SecondaryWorkspaceLoading overlay />}>
           <StarterLayoutChoiceModal
             isOpen
             sectionCount={sections.length}
@@ -12775,61 +12471,29 @@ export function MainBoard() {
         </React.Suspense>
       ) : null}
 
-      {isQuickSecurityAuthOpen || hasMountedQuickSecurityAuth ? (
-        <React.Suspense fallback={<SecondaryWorkspaceLoading label={t('home.security.prepare')} overlay />}>
-          <SecurityAuthModal
-            isOpen={isQuickSecurityAuthOpen}
-            pendingAlarmState={pendingQuickAlarmAction?.state ?? null}
-            pendingStateRequiresCode={quickAlarmRequiresCode || quickLockRequiresCode}
-            title={
-              pendingQuickLockAction
-                ? t('home.security.unlockTitle')
-                : pendingQuickAlarmAction?.requiresBiometric
-                ? t('home.security.deviceTitle')
-                : t('home.security.commandTitle')
-            }
-            description={
-              pendingQuickLockAction
-                ? t('home.security.lockDescription')
-                : quickAlarmRequiresCode
-                ? t('home.security.alarmDescription')
-                : t('home.security.deviceDescription')
-            }
-            authError={quickSecurityAuthError}
-            isAuthBusy={isQuickAlarmAuthBusy || isLockAuthBusy}
-            isAlarmCodeNumeric={pendingQuickLockAction?.numericCodeMode ?? pendingQuickAlarmAction?.numericCodeMode ?? true}
-            alarmCodeTypeLabel={pendingQuickLockAction ? t('home.security.lockCode') : quickAlarmCodeTypeLabel}
-            authPinInput={quickAlarmAuthCode}
-            preferDeviceAuth={Boolean(pendingQuickAlarmAction?.requiresBiometric)}
-            deviceAuthLabel={t('home.security.deviceVerify')}
-            onVerifyWithDevice={
-              pendingQuickAlarmAction?.requiresBiometric
-                ? async () => Boolean(await confirmQuickAlarmAuth(true))
-                : undefined
-            }
-            onPinInputChange={(value) => {
-              setQuickAlarmSubmissionError('');
-              setQuickAlarmAuthCode(
-                (pendingQuickLockAction?.numericCodeMode ?? pendingQuickAlarmAction?.numericCodeMode) === false
-                  ? value.slice(0, 12)
-                  : value.replace(/[^\d]/g, '').slice(0, 12),
-              );
-            }}
-            onVerifyWithPin={() => pendingQuickLockAction ? confirmQuickLockAuth() : confirmQuickAlarmAuth(false)}
-            onPushPinDigit={(digit) => {
-              setQuickAlarmSubmissionError('');
-              setQuickAlarmAuthCode((current) => `${current}${digit}`.slice(0, 12));
-            }}
-            onPopPinDigit={() => {
-              setQuickAlarmSubmissionError('');
-              setQuickAlarmAuthCode((current) => current.slice(0, -1));
-            }}
-            onClearPin={() => {
-              setQuickAlarmSubmissionError('');
-              setQuickAlarmAuthCode('');
-            }}
-            onClose={closeQuickAlarmAuth}
-            usePortal
+      {alarmCardAuthorization.auth.isOpen ? (
+        <React.Suspense fallback={<GlassSheetSkeleton title={alarmCardSheetTitle} onClose={alarmCardAuthorization.auth.close} />}>
+          {/* The one code sheet of the alarm, as on /security and in the Alarm panel. */}
+          <AlarmCodeSheet auth={alarmCardAuthorization.auth} title={alarmCardSheetTitle} />
+        </React.Suspense>
+      ) : null}
+      {lockCardGate.sheet.isOpen ? (
+        <React.Suspense fallback={<GlassSheetSkeleton title={lockCardGate.sheet.title} onClose={lockCardGate.sheet.close} />}>
+          {/* The code sheet of a lock, as in Rooms and Security. */}
+          <GlassCodeSheet
+            isOpen
+            onClose={lockCardGate.sheet.close}
+            title={lockCardGate.sheet.title}
+            mode={lockCardGate.sheet.mode}
+            codeLabel={t('home.security.lockCode')}
+            confirmLabel={lockCardGate.sheet.confirmLabel}
+            deleteLabel={t('lockCode.delete')}
+            showLabel={t('lockCode.show')}
+            hideLabel={t('lockCode.hide')}
+            note={lockCardGate.sheet.note}
+            error={lockCardGate.sheet.error}
+            busy={lockCardGate.sheet.busy}
+            onSubmit={lockCardGate.sheet.submit}
           />
         </React.Suspense>
       ) : null}
@@ -12934,7 +12598,7 @@ export function MainBoard() {
               }}
               className="glass-button rounded-xl px-4 py-2.5 text-sm text-[color:var(--ui-text-secondary)]"
             >
-              Annulla
+              {t('dashboard.edit.cancel')}
             </button>
             <button
               type="button"
@@ -12952,7 +12616,7 @@ export function MainBoard() {
           </div>
         ) : (
           <p className="text-sm leading-6 text-[color:var(--ui-text-secondary)]">
-            La disposizione attuale resterà recuperabile fino al primo salvataggio riuscito. Annullando o scartando la sessione non verrà scritto nulla.
+            {t('home.ge2.recoverUntilSave')}
           </p>
         )}
       </GlassModal>
@@ -12964,8 +12628,8 @@ export function MainBoard() {
           setGridV2ConversionError(null);
         }}
         eyebrow="Grid Engine 2.0"
-        title="Passa al nuovo layout v2"
-        description="Il nuovo layout utilizza dimensioni e formati delle card aggiornati. La disposizione verrà riorganizzata; widget, entità e configurazioni resteranno invariati."
+        title={t('home.ge2.conversionTitle')}
+        description={t('home.ge2.conversionDescription')}
         variant="responsive"
         size="md"
         zIndex={235}
@@ -12982,7 +12646,7 @@ export function MainBoard() {
               }}
               className="glass-button rounded-xl px-4 py-2.5 text-sm text-[color:var(--ui-text-secondary)]"
             >
-              Annulla
+              {t('dashboard.edit.cancel')}
             </button>
             <button
               type="button"
@@ -13026,8 +12690,8 @@ export function MainBoard() {
                   ? legacyStackSaveBlock
                   : hasGridEngine2Edits
                   ? gridEngine2SaveGate.allowed
-                    ? 'La geometria Grid Engine 2.0 è valida. Il salvataggio userà il normale flusso e conserverà una revisione recuperabile della configurazione precedente.'
-                    : `${gridEngine2SaveGate.reason ?? 'Le geometrie Grid Engine 2.0 non sono verificabili.'} Il salvataggio è bloccato: usa Scarta per tornare alla disposizione iniziale.`
+                    ? t('home.ge2.validGeometry')
+                    : t('home.ge2.blockedSave', { reason: gridEngine2SaveGate.reason ?? t('home.ge2.unverifiable') })
                   : t('dashboard.edit.description.exitDirty')
                 : t('dashboard.edit.description.exitClean')
         }
@@ -13080,7 +12744,7 @@ export function MainBoard() {
                       : hasGridEngine2Edits
                       ? gridEngine2SaveGate.allowed
                         ? t('dashboard.edit.saveExit')
-                        : 'Salvataggio bloccato'
+                        : t('home.ge2.saveBlocked')
                       : t('dashboard.edit.saveExit')
                     : t('dashboard.edit.exitShort')}
             </button>
@@ -13132,8 +12796,28 @@ export function MainBoard() {
         }
       />
 
+      {/* Over everything, the Dashboard included: nothing can be edited or published from the old layout. */}
+      <GlassModal
+        isOpen={remoteDashboardReset !== null}
+        onClose={() => undefined}
+        eyebrow={t('home.remote.resetEyebrow')}
+        title={t('home.remote.resetTitle')}
+        description={hasUnsavedDashboardEdits ? t('home.remote.resetDraftDescription') : t('home.remote.resetDescription')}
+        variant="responsive"
+        size="md"
+        zIndex={245}
+        showCloseButton={false}
+        backdropClassName="bg-black/65 backdrop-blur-3xl"
+        bodyClassName="hidden"
+        footer={
+          <GlassButton variant="pill" size="compact" onClick={reloadAfterRemoteDashboardReset}>
+            {t('home.remote.resetReload')}
+          </GlassButton>
+        }
+      />
+
       {visibleDashboardRecovery ? (
-        <React.Suspense fallback={<SecondaryWorkspaceLoading label={t('home.remote.recoveryLoading')} overlay />}>
+        <React.Suspense fallback={<SecondaryWorkspaceLoading overlay />}>
           <DashboardRecoveryModal
             snapshot={visibleDashboardRecovery}
             onKeepCurrent={() => {
@@ -13163,7 +12847,7 @@ export function MainBoard() {
       ) : null}
 
       {visibleDashboardEditDraft ? (
-        <React.Suspense fallback={null}>
+        <React.Suspense fallback={<SecondaryWorkspaceLoading overlay />}>
           <DashboardEditDraftRecoveryModal
             draft={visibleDashboardEditDraft}
             hasRevisionConflict={dashboardEditDraftHasRevisionConflict}

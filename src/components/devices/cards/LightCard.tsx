@@ -2,7 +2,8 @@ import { Lightbulb } from 'lucide-react';
 import { clsx } from 'clsx';
 import { useDevicesTranslations } from '../../../i18n/devicesTranslations';
 import { lightHasPanel, lightTone, type LightAction, type LightModel } from '../model/light';
-import { withTimer, type DeviceTimer } from '../model/deviceTimer';
+import { withScheduledTimer, withTimer, type DeviceTimer, type ScheduledDeviceTimer } from '../model/deviceTimer';
+import { useI18n } from '../../../i18n/I18nProvider';
 import { lightTileColor } from '../model/tileColor';
 import { CardFrame, CardHead, CardIcon } from './CardFrame';
 import { DeviceCardShell, deviceCardSize, type DeviceCardFormat } from './DeviceCardShell';
@@ -33,12 +34,19 @@ export type LightCardProps = {
   onSelect?: () => void;
   /** Its switch-off timer: the status says when it turns off, as for a plug. */
   timer?: DeviceTimer | null;
+  /** Its timer still to start: off, the status says when it turns on. */
+  scheduledTimer?: ScheduledDeviceTimer | null;
   timerNow?: number;
 };
 
-export function LightCard({ model, format, editing = false, selected = false, hiddenItem = false, onAction, onOpenPanel, onSelect, timer = null, timerNow = Date.now() }: LightCardProps) {
+export function LightCard({ model, format, editing = false, selected = false, hiddenItem = false, onAction, onOpenPanel, onSelect, timer = null, scheduledTimer = null, timerNow = Date.now() }: LightCardProps) {
   const dt = useDevicesTranslations();
-  const status = model.on ? withTimer(formatLightStatus(model, dt), timer, timerNow, dt) : formatLightStatus(model, dt);
+  const { locale } = useI18n();
+  const status = model.on
+    ? withTimer(formatLightStatus(model, dt), timer, timerNow, dt)
+    : withScheduledTimer(formatLightStatus(model, dt), scheduledTimer, timerNow, locale, dt, 'short');
+  // What a screen reader says: the whole sentence of a timer to come.
+  const spoken = model.on ? status : withScheduledTimer(formatLightStatus(model, dt), scheduledTimer, timerNow, locale, dt);
   const lit = lightTileColor(model);
   const litColour = lit ? { background: lit.background, lightRgb: lit.light.join(' ') } : null;
   const dimmable = model.caps !== 'onoff' && model.available;
@@ -80,7 +88,7 @@ export function LightCard({ model, format, editing = false, selected = false, hi
         selected={selected}
         hiddenItem={hiddenItem}
         toggleLabel={toggleLabel}
-        openLabel={dt('controlsOf', { name: model.name, status })}
+        openLabel={dt('controlsOf', { name: model.name, status: spoken })}
         selectLabel={dt('select', { name: model.name })}
         onToggle={toggle}
         onOpenPanel={onOpenPanel}
@@ -97,12 +105,14 @@ export function LightCard({ model, format, editing = false, selected = false, hi
 
   const pct = model.on ? model.brightnessPct ?? 100 : 0;
   const colourMode = model.caps === 'color' && model.mode === 'color';
+  // Lit, the line says its tone or its colour; with a timer, also when it turns off ("Luce calda ·
+  // spegne tra 25 min"), as the status of the other sizes does.
   const toneLine = !model.on
     ? status
     : colourMode
-      ? dt('color')
+      ? withTimer(dt('color'), timer, timerNow, dt)
       : model.caps === 'ct' || model.caps === 'color'
-        ? dt('lightToneLine', { tone: toneWord(lightTone(model.kelvin), dt) })
+        ? withTimer(dt('lightToneLine', { tone: toneWord(lightTone(model.kelvin), dt) }), timer, timerNow, dt)
         : status;
   const icon = (
     <CardIcon label={toggleLabel} pressed={model.on} editing={editing} disabled={!model.available} onPress={toggle}>
@@ -118,7 +128,7 @@ export function LightCard({ model, format, editing = false, selected = false, hi
       editing={editing}
       selected={selected}
       hiddenItem={hiddenItem}
-      openLabel={hasPanel ? dt('controlsOf', { name: model.name, status }) : toggleLabel}
+      openLabel={hasPanel ? dt('controlsOf', { name: model.name, status: spoken }) : toggleLabel}
       selectLabel={dt('select', { name: model.name })}
       onOpen={hasPanel ? onOpenPanel : toggle}
       onSelect={onSelect}

@@ -16,7 +16,7 @@ import { formatDeviceStatus } from '../../cards/deviceText';
 import { fanLevel, isStandby, toDeviceModel, type DeviceAction, type DeviceModel } from '../../model/device';
 import type { MockEntityStateMap } from '../../../../types/ha';
 import { DEVICE_TINT } from '../../model/panelTint';
-import type { DeviceTimer } from '../../model/deviceTimer';
+import type { DeviceTimer, ScheduledDeviceTimer } from '../../model/deviceTimer';
 import type { PlugEnergy } from '../../model/plugEnergy';
 import type { PanelControl, PanelEntry, PanelSpec } from '../registry';
 import { PanelHeroValue } from '../shell/PanelHero';
@@ -39,8 +39,10 @@ export type DevicePanelInput = {
   onSetTariff?: () => void;
   /** The switch-off timer, when the integration runs them for this device. */
   timer?: DeviceTimer | null;
+  scheduledTimer?: ScheduledDeviceTimer | null;
   timerNow?: number;
   onSetTimer?: (minutes: number) => void;
+  onScheduleTimer?: (startsAt: number, minutes: number) => void;
   onAction: (action: DeviceAction) => void;
 };
 
@@ -109,10 +111,10 @@ function deviceBase(model: DeviceModel, roomName: string | undefined, dt: Device
   };
 }
 
-function usePlugSpec({ model, roomName, protectedPlug = false, onToggleProtected, energy, onSetTariff, timer, timerNow, onSetTimer, onAction }: DevicePanelInput): PanelSpec {
+function usePlugSpec({ model, roomName, protectedPlug = false, onToggleProtected, energy, onSetTariff, timer, scheduledTimer, timerNow, onSetTimer, onScheduleTimer, onAction }: DevicePanelInput): PanelSpec {
   const dt = useDevicesTranslations();
   const sp = usePanelSpecTranslations();
-  const timerControls = useTimerControl(timer, timerNow, onSetTimer);
+  const timerControls = useTimerControl(timer, scheduledTimer, timerNow, onSetTimer, onScheduleTimer, { name: model.name, feminine: true });
   const [asking, setAsking] = React.useState(false);
   const standby = isStandby(model);
   const hasMeter = model.watts !== null;
@@ -224,11 +226,11 @@ function modesControl(label: string, options: readonly string[], value: string |
   };
 }
 
-function useFanSpec({ model, roomName, timer, timerNow, onSetTimer, onAction }: DevicePanelInput): PanelSpec {
+function useFanSpec({ model, roomName, timer, scheduledTimer, timerNow, onSetTimer, onScheduleTimer, onAction }: DevicePanelInput): PanelSpec {
   const dt = useDevicesTranslations();
   const sp = usePanelSpecTranslations();
   const { locale } = useI18n();
-  const timerControls = useTimerControl(timer, timerNow, onSetTimer);
+  const timerControls = useTimerControl(timer, scheduledTimer, timerNow, onSetTimer, onScheduleTimer, { name: model.name, feminine: true });
   const fan = model.fan;
   const controls: PanelControl[] = [...timerControls];
   if (fan && fan.presets.length > 0) {
@@ -292,10 +294,10 @@ function useFanSpec({ model, roomName, timer, timerNow, onSetTimer, onAction }: 
 
 export const fanEntry: PanelEntry<DevicePanelInput> = { useSpec: useFanSpec, previewOf: previewOfDevice };
 
-function useHumidifierSpec({ model, roomName, timer, timerNow, onSetTimer, onAction }: DevicePanelInput): PanelSpec {
+function useHumidifierSpec({ model, roomName, timer, scheduledTimer, timerNow, onSetTimer, onScheduleTimer, onAction }: DevicePanelInput): PanelSpec {
   const dt = useDevicesTranslations();
   const sp = usePanelSpecTranslations();
-  const timerControls = useTimerControl(timer, timerNow, onSetTimer);
+  const timerControls = useTimerControl(timer, scheduledTimer, timerNow, onSetTimer, onScheduleTimer, { name: model.name, feminine: false });
   const humidifier = model.humidifier;
   const min = humidifier?.min ?? 30;
   const max = humidifier?.max ?? 70;

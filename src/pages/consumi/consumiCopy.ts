@@ -1,0 +1,148 @@
+import { useCallback } from 'react';
+import { useI18n, type AppLocale } from '../../i18n/I18nProvider';
+
+/*
+ * The words of the Consumi page. They load with the page, not with the Dashboard (like consumptionCopy.ts).
+ */
+const it = {
+  title: 'Consumi',
+  'state.soon': 'In arrivo con un prossimo aggiornamento',
+  'state.liveOne': '{name} attiva',
+  'state.liveMany': '{names} attive',
+  'state.soonRest': '{names} in arrivo',
+  'invite.title': 'Qui vedrai quanto consuma la casa',
+  'invite.text': 'Energia, acqua e gas: quanto usi adesso, giorno per giorno, e quanto spendi. Arriva con un prossimo aggiornamento.',
+  'invite.badge': 'In arrivo',
+  sectionTitle: 'Cosa misurerai',
+  'live.title': 'Oggi',
+  'live.countOne': '1 attiva',
+  'live.countMany': '{count} attive',
+  'soon.status': 'In arrivo',
+  open: 'Scopri {name}',
+  soon: 'Disponibile presto',
+  close: 'Chiudi',
+  'energy.name': 'Energia',
+  'energy.text': 'Quanto consuma la casa, adesso e nel tempo.',
+  'energy.p1': 'Il consumo di adesso',
+  'energy.p1Text': 'Quanta energia usa la casa in questo momento.',
+  'energy.p2': 'Giorni, mesi e anni',
+  'energy.p2Text': 'Confronta i periodi e scopri quando consumi di più.',
+  'energy.p3': 'Quanto spendi',
+  'energy.p3Text': 'Con la tua tariffa, i consumi diventano euro.',
+  'water.name': 'Acqua',
+  'water.text': 'Quanta acqua usa la casa, e quando qualcosa non va.',
+  'water.p1': 'I litri di ogni giorno',
+  'water.p1Text': 'Quanta acqua usa la casa, giorno per giorno.',
+  'water.p2': 'Perdite sospette',
+  'water.p2Text': 'Un flusso che non si ferma mai diventa un avviso.',
+  'water.p3': 'Quanto spendi',
+  'water.p3Text': 'Con la tua tariffa, i litri diventano euro.',
+  'gas.name': 'Gas',
+  'gas.text': 'Quanto gas usa la casa, mese per mese.',
+  'gas.p1': 'I metri cubi di ogni giorno',
+  'gas.p1Text': 'Quanto gas usa la casa, giorno per giorno.',
+  'gas.p2': 'Un inverno con l’altro',
+  'gas.p2Text': 'Confronta i mesi con quelli dell’anno prima.',
+  'gas.p3': 'Quanto spendi',
+  'gas.p3Text': 'Con la tua tariffa, i metri cubi diventano euro.',
+} as const;
+
+export type ConsumiCopyKey = keyof typeof it;
+
+const en: Record<ConsumiCopyKey, string> = {
+  title: 'Consumption',
+  'state.soon': 'Coming with a future update',
+  'state.liveOne': '{name} active',
+  'state.liveMany': '{names} active',
+  'state.soonRest': '{names} coming soon',
+  'invite.title': 'Here you will see how much the home uses',
+  'invite.text': 'Energy, water and gas: what you use now, day by day, and what you spend. Coming with a future update.',
+  'invite.badge': 'Coming soon',
+  sectionTitle: 'What you will measure',
+  'live.title': 'Today',
+  'live.countOne': '1 active',
+  'live.countMany': '{count} active',
+  'soon.status': 'Coming soon',
+  open: 'Discover {name}',
+  soon: 'Coming soon',
+  close: 'Close',
+  'energy.name': 'Energy',
+  'energy.text': 'How much the home uses, now and over time.',
+  'energy.p1': 'Use right now',
+  'energy.p1Text': 'How much energy the home is using at this moment.',
+  'energy.p2': 'Days, months and years',
+  'energy.p2Text': 'Compare periods and find out when you use the most.',
+  'energy.p3': 'What you spend',
+  'energy.p3Text': 'With your tariff, usage turns into money.',
+  'water.name': 'Water',
+  'water.text': 'How much water the home uses, and when something is wrong.',
+  'water.p1': 'Litres every day',
+  'water.p1Text': 'How much water the home uses, day by day.',
+  'water.p2': 'Suspected leaks',
+  'water.p2Text': 'A flow that never stops becomes an alert.',
+  'water.p3': 'What you spend',
+  'water.p3Text': 'With your tariff, litres turn into money.',
+  'gas.name': 'Gas',
+  'gas.text': 'How much gas the home uses, month by month.',
+  'gas.p1': 'Cubic metres every day',
+  'gas.p1Text': 'How much gas the home uses, day by day.',
+  'gas.p2': 'One winter against another',
+  'gas.p2Text': 'Compare the months with the year before.',
+  'gas.p3': 'What you spend',
+  'gas.p3Text': 'With your tariff, cubic metres turn into money.',
+};
+
+const fr: Record<ConsumiCopyKey, string> = {
+  title: 'Consommation',
+  'state.soon': 'Arrive avec une prochaine mise à jour',
+  'state.liveOne': '{name} active',
+  'state.liveMany': '{names} actives',
+  'state.soonRest': '{names} à venir',
+  'invite.title': 'Ici, vous verrez ce que consomme la maison',
+  'invite.text': 'Énergie, eau et gaz : ce que vous utilisez maintenant, jour après jour, et ce que vous dépensez. Arrive avec une prochaine mise à jour.',
+  'invite.badge': 'Bientôt',
+  sectionTitle: 'Ce que vous mesurerez',
+  'live.title': 'Aujourd’hui',
+  'live.countOne': '1 active',
+  'live.countMany': '{count} actives',
+  'soon.status': 'Bientôt disponible',
+  open: 'Découvrir {name}',
+  soon: 'Bientôt disponible',
+  close: 'Fermer',
+  'energy.name': 'Énergie',
+  'energy.text': 'Ce que consomme la maison, maintenant et dans le temps.',
+  'energy.p1': 'La consommation du moment',
+  'energy.p1Text': 'L’énergie que la maison utilise en ce moment.',
+  'energy.p2': 'Jours, mois et années',
+  'energy.p2Text': 'Comparez les périodes et voyez quand vous consommez le plus.',
+  'energy.p3': 'Ce que vous dépensez',
+  'energy.p3Text': 'Avec votre tarif, la consommation devient des euros.',
+  'water.name': 'Eau',
+  'water.text': 'L’eau que la maison utilise, et quand quelque chose ne va pas.',
+  'water.p1': 'Les litres de chaque jour',
+  'water.p1Text': 'L’eau que la maison utilise, jour après jour.',
+  'water.p2': 'Fuites suspectes',
+  'water.p2Text': 'Un débit qui ne s’arrête jamais devient une alerte.',
+  'water.p3': 'Ce que vous dépensez',
+  'water.p3Text': 'Avec votre tarif, les litres deviennent des euros.',
+  'gas.name': 'Gaz',
+  'gas.text': 'Le gaz que la maison utilise, mois après mois.',
+  'gas.p1': 'Les mètres cubes de chaque jour',
+  'gas.p1Text': 'Le gaz que la maison utilise, jour après jour.',
+  'gas.p2': 'Un hiver après l’autre',
+  'gas.p2Text': 'Comparez les mois avec ceux de l’année précédente.',
+  'gas.p3': 'Ce que vous dépensez',
+  'gas.p3Text': 'Avec votre tarif, les mètres cubes deviennent des euros.',
+};
+
+const CATALOGS: Record<AppLocale, Record<ConsumiCopyKey, string>> = { it, en, fr };
+
+export function translateConsumi(locale: AppLocale, key: ConsumiCopyKey, parameters?: Record<string, string | number>) {
+  const text = (CATALOGS[locale] ?? it)[key] ?? it[key];
+  return parameters ? text.replace(/\{(\w+)\}/g, (match, name: string) => (name in parameters ? String(parameters[name]) : match)) : text;
+}
+
+export function useConsumiCopy() {
+  const { locale } = useI18n();
+  return useCallback((key: ConsumiCopyKey, parameters?: Record<string, string | number>) => translateConsumi(locale, key, parameters), [locale]);
+}

@@ -38,6 +38,12 @@
   --control-tile-height: 60px;
   --control-stepper-button: 44px;
   --control-stepper-value-size: 28px;
+
+  /* What a reading means: a ring, a gauge, a bar (GlassMiniRing, the indicators). */
+  --glass-ok: #30b350;
+  --glass-warn: #e58a00;
+  --glass-bad: #e5453a;
+  --glass-info: #0a84ff;
   --control-vertical-compact-width: 70px;
   --control-vertical-compact-height: 180px;
 }
@@ -78,7 +84,7 @@
   --surface-column: var(--ui-surface-glass);
 
   /*
-   * The colours of the functions (Security, Irrigation, Climate, Energy, Waste) and of the app:
+   * The colours of the functions (Security, Irrigation, Climate, Energy, Water, Gas, Waste, Casa) and of the app:
    * for the lights of the background, the icons and the main command. DESIGN.md §4.
    * `-ink` is what goes on the colour, `-soft` the colour behind an icon that is not lit.
    */
@@ -86,11 +92,16 @@
   --fn-app-ink: var(--ui-accent-contrast);
   /* What is drawn on a filled colour of a function (square icons, main command): white in both themes, as in the prototypes. */
   --fn-on-fill: #ffffff;
+  /* The square of a tool (Automazioni): the grey of the prototypes, the same in both themes. */
+  --fn-tool: #8e8e93;
   --fn-security-soft: color-mix(in srgb, var(--fn-security) 16%, transparent);
   --fn-irrigation-soft: color-mix(in srgb, var(--fn-irrigation) 16%, transparent);
   --fn-climate-soft: color-mix(in srgb, var(--fn-climate) 16%, transparent);
   --fn-energy-soft: color-mix(in srgb, var(--fn-energy) 16%, transparent);
+  --fn-water-soft: color-mix(in srgb, var(--fn-water) 16%, transparent);
+  --fn-gas-soft: color-mix(in srgb, var(--fn-gas) 16%, transparent);
   --fn-waste-soft: color-mix(in srgb, var(--fn-waste) 16%, transparent);
+  --fn-casa-soft: color-mix(in srgb, var(--fn-casa) 16%, transparent);
   --fn-app-soft: color-mix(in srgb, var(--fn-app) 16%, transparent);
 
   /* The colour of the function a page belongs to: the app's, unless the page says otherwise (data-fn). */
@@ -129,6 +140,21 @@
   --fn-accent-glow: var(--fn-energy);
 }
 
+/* Acqua and Gas of Consumi: a cyan and a rose, apart from the app blue and the orange of Clima. */
+[data-fn='water'] {
+  --fn-accent: var(--fn-water);
+  --fn-accent-ink: var(--fn-water-ink);
+  --fn-accent-soft: var(--fn-water-soft);
+  --fn-accent-glow: var(--fn-water);
+}
+
+[data-fn='gas'] {
+  --fn-accent: var(--fn-gas);
+  --fn-accent-ink: var(--fn-gas-ink);
+  --fn-accent-soft: var(--fn-gas-soft);
+  --fn-accent-glow: var(--fn-gas);
+}
+
 [data-fn='waste'] {
   --fn-accent: var(--fn-waste);
   --fn-accent-ink: var(--fn-waste-ink);
@@ -136,7 +162,18 @@
   --fn-accent-glow: var(--fn-waste);
 }
 
+/* Casa: the indigo of the prototypes (casa.html, caricamenti.html). */
+[data-fn='casa'] {
+  --fn-accent: var(--fn-casa);
+  --fn-accent-ink: var(--fn-casa-ink);
+  --fn-accent-soft: var(--fn-casa-soft);
+  --fn-accent-glow: var(--fn-casa);
+}
+
 .dashboard-theme-dark {
+  --glass-ok: #34c759;
+  --glass-warn: #ff9f0a;
+  --glass-bad: #ff453a;
   --state-off: rgb(255 255 255 / 0.12);
   --state-off-ink: rgb(235 235 245 / 0.46);
   --control-track: rgb(255 255 255 / 0.12);
@@ -152,16 +189,25 @@
   --fn-irrigation: #34d399;
   --fn-climate: #ff8a4c;
   --fn-energy: #ffc53d;
+  --fn-water: #5ac8fa;
+  --fn-gas: #ff7aa8;
   --fn-waste: #4ade80;
+  --fn-casa: #7d7aff;
   --fn-app-glow: #a66bff;
   --fn-security-ink: #0b0b0f;
   --fn-irrigation-ink: #0b0b0f;
   --fn-climate-ink: #0b0b0f;
   --fn-energy-ink: #0b0b0f;
+  --fn-water-ink: #0b0b0f;
+  --fn-gas-ink: #0b0b0f;
   --fn-waste-ink: #0b0b0f;
+  --fn-casa-ink: #0b0b0f;
 }
 
 .dashboard-theme-light {
+  --glass-ok: #30b350;
+  --glass-warn: #e58a00;
+  --glass-bad: #e5453a;
   --state-off: rgb(118 118 128 / 0.16);
   --state-off-ink: rgb(60 60 67 / 0.42);
   --control-track: rgb(118 118 128 / 0.18);
@@ -177,11 +223,17 @@
   --fn-irrigation: #0e9f6e;
   --fn-climate: #e8590c;
   --fn-energy: #b7791f;
+  --fn-water: #0a7ea8;
+  --fn-gas: #c2255c;
   --fn-waste: #2f855a;
+  --fn-casa: #5e5ce6;
   --fn-app-glow: #8e44d9;
   --fn-security-ink: #ffffff;
   --fn-irrigation-ink: #ffffff;
   --fn-climate-ink: #ffffff;
   --fn-energy-ink: #ffffff;
+  --fn-water-ink: #ffffff;
+  --fn-gas-ink: #ffffff;
   --fn-waste-ink: #ffffff;
+  --fn-casa-ink: #ffffff;
 }

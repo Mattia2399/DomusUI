@@ -1,6 +1,11 @@
 import React from 'react';
 import { Activity, Clock3, Sparkles, Workflow } from 'lucide-react';
-import FeatureAvailabilityPage from '../components/ui/FeatureAvailabilityPage';
+import { PageFrame } from '../components/ui/PageFrame';
+import { PageHeader } from '../components/ui/PageHeader';
+import { PageStateLine } from '../components/ui/PageStateLine';
+import { GlassInvite } from '../components/ui/GlassInvite';
+import { GlassStatusBadge } from '../components/ui/GlassStatusBadge';
+import { useInNavigationBar } from '../navigation/useInNavigationBar';
 import AiComposerPanel from './automations/AiComposerPanel';
 import BuilderPanel from './automations/BuilderPanel';
 import HaAutomationsPanel from './automations/HaAutomationsPanel';
@@ -41,23 +46,37 @@ function isValidTimeValue(value) {
 }
 
 const HA_MISSING_GRACE_MS = 60_000;
+// A literal, so that the build leaves the unfinished editor out of the bundle (Automazioni budget). It must
+// stay the opposite of COMING_SOON.automations (navigation/comingSoon.ts): AutomationsBuilder.test checks it.
 export const AUTOMATIONS_WORKSPACE_AVAILABLE = false;
 
-function AutomationsComingSoon() {
+/** Automazioni "In arrivo" (navigation/comingSoon.ts), as Consumi: the page says what will come, the editor stays in the code. */
+function AutomationsComingSoon({ onNavigate }) {
   const { t } = useI18n();
+  // Out of the bar of this device it has the ‹ back to Casa, where it opens from (REGOLE-app.md §3).
+  const inBar = useInNavigationBar('automation');
   return (
-    <FeatureAvailabilityPage
-      title={t('automations.title')}
-      headline={t('automations.comingSoon.headline')}
-      description={t('automations.comingSoon.description')}
-      icon={Workflow}
-    />
+    <PageFrame className="automations-soon-page">
+      <div className="page-wrap" data-testid="automations-soon">
+        <PageHeader
+          title={t('automations.title')}
+          detail={<PageStateLine tone="muted" testId="automations-state">{t('automations.soon.state')}</PageStateLine>}
+          onBack={!inBar && onNavigate ? () => onNavigate('/casa') : undefined}
+        />
+        <GlassInvite
+          title={t('automations.soon.inviteTitle')}
+          text={t('automations.soon.inviteText')}
+          marks={[{ key: 'automations', icon: <Workflow size={24} strokeWidth={2.2} />, tone: 'tool' }]}
+          trailing={<GlassStatusBadge label={t('automations.soon.badge')} meaning="off" />}
+        />
+      </div>
+    </PageFrame>
   );
 }
 
 export function AutomationsBuilder(props) {
   if (!AUTOMATIONS_WORKSPACE_AVAILABLE) {
-    return <AutomationsComingSoon />;
+    return <AutomationsComingSoon onNavigate={props.onNavigate} />;
   }
   return <AutomationsWorkspace {...props} />;
 }

@@ -1,8 +1,9 @@
 import React from 'react';
 import { Bell } from 'lucide-react';
 import { useNotifications } from '../../context/NotificationProvider';
-import { DashboardNotificationsPanel } from './DashboardNotificationsPanel';
+import { LazyDashboardNotificationsPanel } from './LazyDashboardNotificationsPanel';
 import { useI18n } from '../../i18n/I18nProvider';
+import { PageHeaderButton } from '../ui/PageHeader';
 
 export function XsNotificationBell() {
   const { t } = useI18n();
@@ -13,23 +14,21 @@ export function XsNotificationBell() {
 
   return (
     <>
-      <button
+      {/* The same round glass button of every page (PageHeader, REGOLE-app.md §2). */}
+      <PageHeaderButton
         ref={triggerRef}
-        type="button"
+        label={t('navigation.notifications.open')}
+        icon={<Bell />}
+        expanded={isNotificationsOpen}
         onClick={() => setIsNotificationsOpen(true)}
-        className="liquid-glass-navigation liquid-glass-chrome relative inline-flex h-11 w-11 items-center justify-center text-[color:var(--ui-text-primary)] transition-transform active:scale-95"
-        aria-label={t('navigation.notifications.open')}
-        aria-expanded={isNotificationsOpen}
-      >
-        <Bell size={17} />
-        {unreadCount > 0 ? (
+        badge={unreadCount > 0 ? (
           <span className="absolute -right-1 -top-1 min-w-[1.15rem] rounded-full bg-[color:var(--ui-danger)] px-1 text-center text-[10px] font-semibold leading-[1.15rem] text-[color:var(--ui-danger-contrast)] shadow-[0_0_0_2px_var(--ui-bg-elevated)]">
             {badgeValue}
           </span>
         ) : null}
-      </button>
+      />
 
-      <DashboardNotificationsPanel
+      <LazyDashboardNotificationsPanel
         isOpen={isNotificationsOpen}
         onClose={() => {
           setIsNotificationsOpen(false);

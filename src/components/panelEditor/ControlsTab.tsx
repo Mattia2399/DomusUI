@@ -6,6 +6,7 @@ import { lookNameOf } from '../../i18n/editorTranslations';
 import { GlassButton } from '../ui/GlassButton';
 import { GlassConfirm } from '../ui/GlassConfirm';
 import { GlassListRow } from '../ui/GlassListRow';
+import { GlassSkeleton } from '../ui/GlassSkeleton';
 import type { Widget } from '../../types/dashboardModels';
 import { AddControl } from './AddControl';
 import { ControlDetail } from './ControlDetail';
@@ -39,7 +40,7 @@ export function ControlsTab({ widget, haStates, entityRegistry, areas, houseCont
   const lookName = (row: ControlRow) => (row.source === 'device' ? deviceLookName(row.look) : lookNameOf(row.look));
 
   if (fixed) return <p className="panel-editor-note">{words('controlsFixed')}</p>;
-  if (!ready || !kit) return <div className="panel-editor-wait" aria-busy="true" />;
+  if (!ready || !kit) return <GlassSkeleton shape="rows" />;
 
   const open = rows.find((row) => row.id === selected);
   if (open) {

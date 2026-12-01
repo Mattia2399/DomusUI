@@ -1,17 +1,6 @@
 /* Readings that load only when a panel uses them. The colour follows the meaning, not the device. */
 
-:root {
-  --glass-ok: #30b350;
-  --glass-warn: #e58a00;
-  --glass-bad: #e5453a;
-  --glass-info: #0a84ff;
-}
-
-.dashboard-theme-dark {
-  --glass-ok: #34c759;
-  --glass-warn: #ff9f0a;
-  --glass-bad: #ff453a;
-}
+/* The colours of the meanings (--glass-ok…) are in src/theme/glassTokens.css. */
 
 .glass-mean-ok { color: var(--glass-ok); }
 .glass-mean-warn { color: var(--glass-warn); }
@@ -50,7 +39,6 @@
 .glass-led.is-hero,
 .glass-status-glow.is-hero,
 .glass-gauge.is-hero,
-.glass-mini-ring.is-hero,
 .glass-progress.is-hero,
 .glass-battery.is-hero,
 .glass-temperature.is-hero,
@@ -215,8 +203,7 @@
 
 /* Led */
 .glass-led,
-.glass-connection,
-.glass-mini-ring {
+.glass-connection {
   display: flex;
   min-height: 44px;
   align-items: center;
@@ -225,8 +212,7 @@
 }
 
 .glass-led.is-compact,
-.glass-connection.is-compact,
-.glass-mini-ring.is-compact {
+.glass-connection.is-compact {
   min-height: 32px;
   gap: 8px;
 }
@@ -362,16 +348,14 @@
   width: min(100cqw, 100cqh, 280px);
 }
 
-.glass-gauge svg,
-.glass-mini-ring svg {
+.glass-gauge svg {
   display: block;
   height: 100%;
   width: 100%;
 }
 
 .glass-gauge circle:not(.glass-gauge-needle),
-.glass-gauge path,
-.glass-mini-ring circle {
+.glass-gauge path {
   fill: none;
   stroke-width: 9;
   stroke-linecap: round;
@@ -421,53 +405,7 @@
   font-size: 15px;
 }
 
-/* Small ring */
-.glass-mini-ring svg {
-  height: 32px;
-  width: 32px;
-  flex: none;
-}
-
-.glass-mini-ring.is-compact svg {
-  height: 24px;
-  width: 24px;
-}
-
-.glass-mini-ring > span {
-  min-width: 0;
-  flex: 1;
-  overflow: hidden;
-  font-size: 14px;
-  font-weight: 500;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.glass-mini-ring > b {
-  font-size: 14px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.glass-mini-ring.is-hero {
-  flex-direction: column;
-  gap: 16px;
-}
-
-.glass-mini-ring.is-hero svg {
-  height: min(50%, 200px);
-  width: auto;
-  aspect-ratio: 1;
-}
-
-.glass-mini-ring.is-hero > span {
-  flex: none;
-  font-size: 17px;
-}
-
-.glass-mini-ring.is-hero > b {
-  font-size: 40px;
-}
+/* Small ring: glassMiniRing.css, loaded by GlassMiniRing alone. */
 
 /* Bars */
 .glass-progress {

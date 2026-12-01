@@ -6,6 +6,7 @@ import { usePanelsTranslations, type PanelsTranslationKey } from '../../../../i1
 import { useI18n } from '../../../../i18n/I18nProvider';
 import type { MockEntityState, MockEntityStateMap } from '../../../../types/ha';
 import { GlassChips } from '../../../ui/GlassChips';
+import { GlassSkeleton } from '../../../ui/GlassSkeleton';
 import { GlassValueRows, type GlassValueRow } from '../../../ui/GlassListRow';
 import { usePanelSpecTranslations } from '../../../../i18n/panelSpecTranslations';
 import { describeFamilySensor, toFamilySensorModel } from '../../cards/SensorFamilyCard';
@@ -431,7 +432,7 @@ function useSensorSpec({ entityId, name, history, givenSeries, givenChanges, giv
   const chartNode = hasChart || series.loading ? (
     <div className="dv-pn-chart">
       {!hasChart ? (
-              <p className="dv-t2 m-0 py-6 text-center text-sm">{series.loading ? pt('snLoading') : pt('snNoData')}</p>
+              <GlassSkeleton shape="chart" label={pt('snLoading')} />
             ) : chart === 'line' ? (
               <div className="dv-chart" role="img" aria-label={chartTitle} data-testid="sensor-panel-line">
                 <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">

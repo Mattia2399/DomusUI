@@ -1,6 +1,7 @@
 import { CloudOff, KeyRound, LogIn, RefreshCw, WifiOff } from 'lucide-react';
 import type { HaConnectionStatus } from '../../services/haConnectionState';
 import GlassButton from '../ui/GlassButton';
+import { GlassLoader } from '../ui/GlassLoader';
 import GlassModal from '../ui/GlassModal';
 import { useI18n } from '../../i18n/I18nProvider';
 
@@ -103,7 +104,7 @@ export function HomeAssistantRecoveryBanner({
       <div className={`mt-3 grid gap-2 ${showRetry && showReconnect ? 'grid-cols-2' : 'grid-cols-1'}`}>
         {showRetry ? (
           <GlassButton size="sm" onClick={onRetry} disabled={isRetrying || isReconnecting} className="w-full justify-center">
-            <RefreshCw size={14} className={isRetrying || isReconnecting ? 'animate-spin' : ''} />
+            {isRetrying || isReconnecting ? <GlassLoader size="sm" /> : <RefreshCw size={14} />}
             {isRetrying || isReconnecting ? t('home.connection.retrying') : t('home.connection.retry')}
           </GlassButton>
         ) : null}

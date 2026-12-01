@@ -24,6 +24,13 @@ export type GlassModalProps = {
   size?: GlassModalSize;
   variant?: GlassModalVariant;
   closeLabel?: string;
+  closeIcon?: React.ReactNode;
+  /** Mount inside an existing surface instead of the document body. */
+  portalTarget?: HTMLElement | null;
+  /** Called after the closing animation has left the DOM. */
+  onExitComplete?: () => void;
+  /** Called when the panel has finished its opening animation. */
+  onEnterComplete?: () => void;
   dismissible?: boolean;
   showCloseButton?: boolean;
   usePortal?: boolean;
@@ -39,6 +46,8 @@ export type GlassModalProps = {
   overlayData?: Record<string, string | undefined>;
   /** How the panel comes in: as always (default), rising from the bottom, or from the right. */
   panelMotion?: 'pop' | 'rise' | 'side';
+  /** Custom properties for the panel, as the colour of a device for a sheet in a portal. */
+  panelStyle?: React.CSSProperties;
 };
 
 // As the sheets of the prototypes (docs/design/app/sicurezza.html: up, side).
@@ -108,6 +117,10 @@ export function GlassModal({
   size = 'md',
   variant = 'dialog',
   closeLabel,
+  closeIcon,
+  portalTarget,
+  onExitComplete,
+  onEnterComplete,
   dismissible = true,
   showCloseButton = true,
   usePortal = true,
@@ -121,6 +134,7 @@ export function GlassModal({
   backdropClassName,
   overlayData,
   panelMotion = 'pop',
+  panelStyle,
 }: GlassModalProps) {
   const { t } = useI18n();
   const resolvedCloseLabel = closeLabel ?? t('common.closeDialog');
@@ -131,6 +145,8 @@ export function GlassModal({
   const panelRef = useRef<HTMLDivElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const onCloseRef = useRef(onClose);
+  const openRef = useRef(isOpen);
+  openRef.current = isOpen;
   const [themeClass, setThemeClass] = useState<DashboardThemeClass | undefined>();
 
   // Read the theme before paint, while focus is still on the control that opened us.
@@ -215,7 +231,14 @@ export function GlassModal({
     : '';
 
   const modal = (
-    <AnimatePresence>
+    <AnimatePresence onExitComplete={() => {
+      if (!openRef.current) {
+        onExitComplete?.();
+        requestAnimationFrame(() => {
+          if (!openRef.current) previousFocusRef.current?.focus?.();
+        });
+      }
+    }}>
       {isOpen ? (
         <motion.div
           className={overlayClassName}
@@ -234,6 +257,7 @@ export function GlassModal({
 
           <motion.div
             ref={panelRef}
+            style={panelStyle}
             role="dialog"
             aria-modal="true"
             aria-labelledby={titleId}
@@ -253,6 +277,9 @@ export function GlassModal({
             exit={{ opacity: 0, y: 12, scale: 0.985 }}
             transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
             {...(panelMotion === 'pop' ? null : PANEL_MOTION[panelMotion])}
+            onAnimationComplete={() => {
+              if (openRef.current) onEnterComplete?.();
+            }}
             onClick={(event) => event.stopPropagation()}
           >
             <header
@@ -310,7 +337,7 @@ export function GlassModal({
                   className={clsx('glass-sheet-close h-10 w-10 disabled:opacity-35', icon && iconLayout === 'inline' ? 'absolute right-0 top-1/2 -translate-y-1/2' : 'absolute right-0 top-0')}
                   aria-label={resolvedCloseLabel}
                 >
-                  <X size={15} strokeWidth={2.4} />
+                  {closeIcon ?? <X size={15} strokeWidth={2.4} />}
                 </button>
               ) : null}
             </header>
@@ -323,7 +350,7 @@ export function GlassModal({
     </AnimatePresence>
   );
 
-  if (usePortal && typeof document !== 'undefined') return createPortal(modal, document.body);
+  if (usePortal && typeof document !== 'undefined') return createPortal(modal, portalTarget ?? document.body);
   return modal;
 }
 

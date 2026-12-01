@@ -86,8 +86,11 @@ export function motionNow(model: SecurityModel) {
 
 export type LockCommand = 'lock' | 'unlock' | 'open';
 
-export function lockServiceCall(model: SecurityModel, command: LockCommand) {
-  return { domain: 'lock', service: command, data: { entity_id: model.entityId } };
+/** The service of a lock command; the code only when one was typed or confirmed (utils/lockSecurityPolicy). */
+export function lockServiceCall(model: SecurityModel, command: LockCommand, code?: string) {
+  const data: Record<string, string> = { entity_id: model.entityId };
+  if (code) data.code = code;
+  return { domain: 'lock', service: command, data };
 }
 
 export function applyLockCommand(model: SecurityModel, command: LockCommand): SecurityModel {

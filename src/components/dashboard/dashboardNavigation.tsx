@@ -1,8 +1,6 @@
 import type { AccessCapability } from '../../security/accessControl';
 import { canOpenRoute } from '../../navigation/routeAccess';
 import {
-  BarChart3,
-  DoorOpen,
   HelpCircle,
   Home,
   LayoutGrid,
@@ -10,11 +8,8 @@ import {
   MonitorSmartphone,
   Music2,
   Rocket,
-  Settings,
-  ShieldCheck,
-  Thermometer,
-  type LucideIcon,
 } from 'lucide-react';
+import { functionLookOf, type DomusFunctionLook } from '../../navigation/functionIcons';
 import {
   getApplicationRoute,
   type ApplicationRouteId,
@@ -28,34 +23,39 @@ import {
 import type { TranslationKey } from '../../i18n/translations';
 
 export const PRIMARY_DASHBOARD_ROUTE_IDS = ['home', 'rooms', 'security', 'consumi'] as const;
-export const TOOL_DASHBOARD_ROUTE_IDS = ['automation', 'appgallery'] as const;
+export const TOOL_DASHBOARD_ROUTE_IDS = ['automation'] as const;
+// The entries of the app bar are chosen per device: navigation/navigationBarPreferences.ts.
+// The phone menu keeps PRIMARY_ and TOOL_DASHBOARD_ROUTE_IDS.
 
 const DASHBOARD_NAVIGATION_LABELS: Partial<Record<ApplicationRouteId, string>> = {
   home: 'Dashboard',
 };
 
 const DASHBOARD_NAVIGATION_TRANSLATION_KEYS: Record<ApplicationRouteId, TranslationKey> = {
-  appgallery: 'navigation.appGallery',
   home: 'navigation.dashboard',
   rooms: 'navigation.rooms',
+  casa: 'navigation.casa',
   automation: 'navigation.automations',
   security: 'navigation.security',
   consumi: 'navigation.consumption',
+  irrigation: 'navigation.irrigation',
 };
 
-const DASHBOARD_NAVIGATION_ICONS: Record<SidebarQuickPathIconKey, LucideIcon> = {
+const DASHBOARD_NAVIGATION_ICONS: Record<SidebarQuickPathIconKey, DomusFunctionLook['icon']> = {
   dashboard: LayoutGrid,
   devices: MonitorSmartphone,
-  settings: Settings,
+  settings: functionLookOf('settings').icon,
   automation: Rocket,
-  security: ShieldCheck,
+  security: functionLookOf('security').icon,
   help: HelpCircle,
   home: Home,
-  rooms: DoorOpen,
-  chart: BarChart3,
+  rooms: functionLookOf('rooms').icon,
+  chart: functionLookOf('energy').icon,
   light: Lightbulb,
-  climate: Thermometer,
+  climate: functionLookOf('climate').icon,
   media: Music2,
+  cube: functionLookOf('casa').icon,
+  irrigation: functionLookOf('irrigation').icon,
 };
 
 export function normalizeDashboardNavigationPath(path: string) {
@@ -66,28 +66,28 @@ export function normalizeDashboardNavigationPath(path: string) {
     : normalized;
 }
 
+/**
+ * The entries of a navigation, in the order of `routeIds`, with the name and the icon of their route
+ * (they are no longer customized). `_quickPaths` is the list the callers already hold; it is not read.
+ */
 export function resolveDashboardNavigationEntries(
-  quickPaths: SidebarQuickPath[],
+  _quickPaths: SidebarQuickPath[],
   routeIds: readonly ApplicationRouteId[],
   translate?: (key: TranslationKey) => string,
   /** Access Control: only the pages the account may open (navigation/routeAccess.ts). */
   can?: (capability: AccessCapability) => boolean,
 ) {
-  const configuredByPath = new Map(
-    quickPaths.map((entry) => [normalizeDashboardNavigationPath(entry.path), entry] as const),
-  );
   const allowedRouteIds = can
     ? routeIds.filter((routeId) => canOpenRoute(getApplicationRoute(routeId).path, can))
     : routeIds;
 
   return allowedRouteIds.map((routeId) => {
-    const fallback = getApplicationRoute(routeId);
-    const configured = configuredByPath.get(normalizeDashboardNavigationPath(fallback.path));
+    const route = getApplicationRoute(routeId);
     return {
-      ...(configured ?? fallback),
+      ...route,
       label: translate
         ? translate(DASHBOARD_NAVIGATION_TRANSLATION_KEYS[routeId])
-        : configured?.label ?? DASHBOARD_NAVIGATION_LABELS[routeId] ?? fallback.label,
+        : DASHBOARD_NAVIGATION_LABELS[routeId] ?? route.label,
     };
   });
 }
@@ -99,18 +99,14 @@ export function isPrimaryDashboardNavigationEntry(entry: SidebarQuickPath) {
   return primaryPaths.includes(normalizeDashboardNavigationPath(entry.path));
 }
 
+/** The entry of the page in view: by its route only (the entries are no longer selected to be edited). */
 export function isDashboardNavigationEntryActive({
   entry,
-  isEditMode,
-  selectedPathId,
   activeRoute,
 }: {
   entry: SidebarQuickPath;
-  isEditMode: boolean;
-  selectedPathId?: string | null;
   activeRoute?: string;
 }) {
-  if (isEditMode) return selectedPathId === entry.id;
   return activeRoute
     ? isPathActiveForLocation(entry.path, activeRoute)
     : isPathActiveForCurrentLocation(entry.path);

@@ -58,6 +58,8 @@ from .notifications import (
 )
 from .profile import ProfileManager
 from .profile.api import DATA_PROFILE_MANAGER, async_register_profile_api
+from .security_notifications import SecurityNotificationManager
+from .security_notifications.api import async_register_security_notification_api
 from .waste_collection import WasteCollectionManager
 from .waste_collection.api import async_register_waste_collection_api
 
@@ -83,6 +85,7 @@ class DomusEntryData:
     profile_manager: ProfileManager | None = None
     # Optional: None without a Profile Core or when the router failed to start.
     notification_router: NotificationRouter | None = None
+    security_notification_manager: SecurityNotificationManager | None = None
     # Optional: None when device power management failed to start.
     device_power_manager: DevicePowerManager | None = None
     # Optional: None when device timers failed to start.
@@ -114,6 +117,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Set up Domus UI."""
     await async_register_irrigation_api(hass)
     await async_register_waste_collection_api(hass)
+    await async_register_security_notification_api(hass)
     await async_register_energy_api(hass)
     await async_register_profile_api(hass)
     await async_register_device_power_api(hass)
@@ -132,7 +136,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: DomusConfigEntry) -> boo
     index_file = frontend_directory / "index.html"
     panel_module = frontend_directory / "ha-dashboard-builder-panel.js"
 
-    if not index_file.is_file() or not panel_module.is_file():
+    frontend_files_available = await hass.async_add_executor_job(
+        lambda: index_file.is_file() and panel_module.is_file()
+    )
+    if not frontend_files_available:
         raise FileNotFoundError(
             "Domus UI frontend assets are missing. Reinstall the integration from HACS."
         )
@@ -212,6 +219,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: DomusConfigEntry) -> boo
         await _async_setup_energy(hass, runtime, entry_data)
         await _async_setup_profile(hass, entry_data)
         await _async_setup_notifications(hass, entry_data)
+        await _async_setup_security_notifications(hass, entry_data)
         await _async_setup_device_power(hass, entry_data)
         await _async_setup_device_timers(hass, entry_data)
         await _async_setup_access(hass, entry_data)
@@ -240,6 +248,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: DomusConfigEntry) -> boo
         await _async_teardown_device_timers(hass, entry_data)
         await _async_teardown_device_power(hass, entry_data)
         await _async_teardown_energy(hass, entry_data)
+        await _async_teardown_security_notifications(hass, entry_data)
         await _async_teardown_notifications(hass, entry_data)
         await _async_teardown_profile(hass, entry_data)
         if entry_data.unregister_core_bindings is not None:
@@ -275,6 +284,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: DomusConfigEntry) -> bo
         await _async_teardown_device_timers(hass, entry_data)
         await _async_teardown_device_power(hass, entry_data)
         await _async_teardown_energy(hass, entry_data)
+        await _async_teardown_security_notifications(hass, entry_data)
         await _async_teardown_notifications(hass, entry_data)
         await _async_teardown_profile(hass, entry_data)
     if (
@@ -437,6 +447,33 @@ async def _async_teardown_notifications(hass: HomeAssistant, entry_data: DomusEn
         domain_data = hass.data.get(DOMAIN, {})
         if router is not None and domain_data.get(DATA_NOTIFICATION_ROUTER) is router:
             domain_data.pop(DATA_NOTIFICATION_ROUTER, None)
+
+
+async def _async_setup_security_notifications(hass: HomeAssistant, entry_data: DomusEntryData) -> None:
+    """Observe HA states only after the shared Notification Router starts."""
+    manager = SecurityNotificationManager(hass)
+    try:
+        await manager.async_setup()
+    except Exception:
+        _LOGGER.exception("Security notifications could not start; the other modules keep running")
+        await manager.async_shutdown()
+        return
+    entry_data.security_notification_manager = manager
+    hass.data.setdefault(DOMAIN, {})["security_notification_manager"] = manager
+
+
+async def _async_teardown_security_notifications(hass: HomeAssistant, entry_data: DomusEntryData) -> None:
+    manager = entry_data.security_notification_manager
+    try:
+        if manager is not None:
+            await manager.async_shutdown()
+    except Exception:
+        _LOGGER.exception("Security notifications unload failed")
+    finally:
+        entry_data.security_notification_manager = None
+        domain_data = hass.data.get(DOMAIN, {})
+        if manager is not None and domain_data.get("security_notification_manager") is manager:
+            domain_data.pop("security_notification_manager", None)
 
 
 async def _async_setup_climate(hass: HomeAssistant, entry_data: DomusEntryData) -> None:

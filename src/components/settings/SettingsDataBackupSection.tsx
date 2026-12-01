@@ -1,51 +1,32 @@
-import { useRef, useState, type ChangeEvent, type ComponentType } from 'react';
-import {
-  ChevronRight,
-  Download,
-  History,
-  RotateCcw,
-  Route,
-  Share2,
-  Smartphone,
-  Upload,
-} from 'lucide-react';
+import { GlassList } from '../ui/GlassList';
+import { GlassListRow } from '../ui/GlassListRow';
+import { useRef, useState, type ChangeEvent } from 'react';
+import { Download, Share2, Upload } from 'lucide-react';
 import { useDashboardSecurity } from '../../security/dashboardAccess';
 import { useSensitiveActionGate } from '../../security/SensitiveActionGate';
 import type {
   DashboardResetProgressReporter,
   DashboardResetStage,
 } from '../../services/dashboardReset';
-import type { DashboardAppearance } from '../../theme/dashboardTheme';
 import { useI18n } from '../../i18n/I18nProvider';
 import GlassLoader from '../ui/GlassLoader';
 import GlassModal from '../ui/GlassModal';
-import type { SettingsDataBackupScope } from './settingsManagementRegistry';
+import { GlassSheet } from '../ui/GlassSheet';
+import { useSettingsDataSlot } from './settingsDataSlot';
+import { useDashboardShare } from './useDashboardShare';
 
-
+/**
+ * Impostazioni › Dati e backup (impostazioni.html "data"): the configuration of Domus, the backup of Home
+ * Assistant (from the page, settingsDataSlot) and the two red commands.
+ */
 export type SettingsDataBackupSectionProps = {
-  appearance: DashboardAppearance;
-  scope?: SettingsDataBackupScope;
-  onOpenSharing?: () => void;
   onDownloadBackup: () => void;
   onRestoreBackup: (file: File) => Promise<void>;
   onResetAll: (reportProgress?: DashboardResetProgressReporter) => Promise<void>;
   onRestoreStarterTemplate?: () => Promise<void>;
-  onOpenLayoutVersions?: () => void;
-  enterpriseControlsEnabled?: boolean;
-  dashboardDeviceId?: string;
-  dashboardCurrentUserId?: string;
-  dashboardCurrentLayoutId?: string;
-  dashboardCurrentLayoutSource?: 'device' | 'default' | 'none';
-  dashboardCurrentUserIsMirror?: boolean;
-  dashboardConfigSyncMode?: 'unknown' | 'shared' | 'user_data';
-  isCurrentDeviceDetached?: boolean;
-  onUnlinkCurrentDevice?: (userId: string, deviceId: string) => void;
-  onRelinkCurrentDevice?: (userId: string, deviceId: string) => void;
-};
-
-type ActionFeedback = {
-  tone: 'idle' | 'success' | 'error';
-  text: string;
+  /** For "Condividi la Dashboard": the file says who made it and for which role. */
+  currentUserName?: string;
+  currentUserRole?: string;
 };
 
 function normalizeError(error: unknown, fallback: string) {
@@ -55,76 +36,25 @@ function normalizeError(error: unknown, fallback: string) {
 }
 
 export function SettingsDataBackupSection({
-  appearance,
-  scope = 'all',
-  onOpenSharing,
   onDownloadBackup,
   onRestoreBackup,
   onResetAll,
   onRestoreStarterTemplate,
-  onOpenLayoutVersions,
-  enterpriseControlsEnabled = false,
-  dashboardDeviceId,
-  dashboardCurrentUserId,
-  dashboardCurrentLayoutId,
-  dashboardCurrentLayoutSource,
-  dashboardCurrentUserIsMirror = false,
-  dashboardConfigSyncMode = 'unknown',
-  isCurrentDeviceDetached = false,
-  onUnlinkCurrentDevice,
-  onRelinkCurrentDevice,
+  currentUserName,
+  currentUserRole,
 }: SettingsDataBackupSectionProps) {
   const { t } = useI18n();
   const dashboardSecurity = useDashboardSecurity();
   const sensitiveGate = useSensitiveActionGate();
   const restoreInputRef = useRef<HTMLInputElement | null>(null);
+  const shareInputRef = useRef<HTMLInputElement | null>(null);
+  const slot = useSettingsDataSlot();
+  const share = useDashboardShare({ currentUserName, currentUserRole });
+  const [shareOpen, setShareOpen] = useState(Boolean(slot.openShare));
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
   const [isActionBusy, setIsActionBusy] = useState(false);
   const [resetStage, setResetStage] = useState<DashboardResetStage | null>(null);
-  const [deviceLayoutFeedback, setDeviceLayoutFeedback] = useState<ActionFeedback>({
-    tone: 'idle',
-    text: '',
-  });
-
-  const isLightTheme = appearance === 'light';
-  const showLayout = scope !== 'data';
-  const showData = scope !== 'layout';
-  const normalizedCurrentUserId =
-    typeof dashboardCurrentUserId === 'string' ? dashboardCurrentUserId.trim() : '';
-  const normalizedDeviceId =
-    typeof dashboardDeviceId === 'string' ? dashboardDeviceId.trim() : '';
-  const canManageCurrentDeviceLayout =
-    enterpriseControlsEnabled &&
-    normalizedCurrentUserId.length > 0 &&
-    normalizedDeviceId.length > 0 &&
-    Boolean(onRelinkCurrentDevice) &&
-    Boolean(onUnlinkCurrentDevice);
-
-  const sectionShellClass = 'pb-6';
-  const settingsGroupClass =
-    'overflow-hidden rounded-[1.35rem] border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass-soft)] shadow-[0_14px_34px_var(--ui-shadow-soft),inset_0_1px_0_rgba(255,255,255,0.14)] backdrop-blur-2xl';
-  const settingsRowClass =
-    'flex min-h-[3.45rem] w-full items-center gap-3 px-3.5 py-3 text-left sm:px-4';
-  const settingsDividerClass = 'border-t border-[color:var(--ui-separator)]';
-  const settingsIconClass =
-    'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[color:var(--ui-fill-tertiary)] text-[color:var(--ui-text-secondary)]';
-  const settingsTitleClass = 'text-sm font-medium text-[color:var(--ui-text-primary)]';
-  const settingsSubtitleClass =
-    'mt-0.5 text-[11px] leading-snug text-[color:var(--ui-text-secondary)]';
-  const subduedTextClass = 'text-[color:var(--ui-text-secondary)]';
-  const subtleTextClass = 'text-[color:var(--ui-text-secondary)]';
-  const errorTextClass = isLightTheme ? 'text-xs text-rose-700' : 'text-xs text-rose-200';
-  const buttonMotionClass =
-    'transition-[filter,transform] duration-200 hover:brightness-[1.03] active:scale-[0.995] disabled:hover:brightness-100 disabled:active:scale-100';
-
-  const renderSettingsIcon = (
-    Icon: ComponentType<{ size?: number; className?: string }>,
-  ) => (
-    <span className={settingsIconClass}>
-      <Icon size={16} />
-    </span>
-  );
 
   const handleDownloadBackup = () => {
     if (!dashboardSecurity.can('download_backup')) {
@@ -270,273 +200,74 @@ export function SettingsDataBackupSection({
     },
   };
 
-  const handleRelinkCurrentDeviceLayout = () => {
-    if (
-      !canManageCurrentDeviceLayout ||
-      !onRelinkCurrentDevice ||
-      !dashboardSecurity.can('edit_dashboard')
-    ) {
-      return;
-    }
-    onRelinkCurrentDevice(normalizedCurrentUserId, normalizedDeviceId);
-    setDeviceLayoutFeedback({
-      tone: 'success',
-      text: t('settings.backup.mainLayoutApplied'),
-    });
-  };
-
-  const handleUnlinkCurrentDeviceLayout = () => {
-    if (
-      !canManageCurrentDeviceLayout ||
-      !onUnlinkCurrentDevice ||
-      !dashboardSecurity.can('edit_dashboard')
-    ) {
-      return;
-    }
-    onUnlinkCurrentDevice(normalizedCurrentUserId, normalizedDeviceId);
-    setDeviceLayoutFeedback({
-      tone: 'success',
-      text: t('settings.backup.dedicatedLayoutCreated'),
-    });
-  };
-
   return (
-    <section className={sectionShellClass}>
-      {showData ? (
-        <p className={`text-xs leading-5 ${subduedTextClass}`}>
-          {t('settings.backup.description')}
-        </p>
-      ) : null}
-
-      {enterpriseControlsEnabled ? (
-        <>
-          <div className={`mt-4 ${settingsGroupClass}`}>
-            <div className={settingsRowClass}>
-              {renderSettingsIcon(Smartphone)}
-              <div className="min-w-0 flex-1">
-                <p className={settingsTitleClass}>{t('settings.backup.deviceId')}</p>
-              </div>
-              <span className="max-w-[48%] truncate text-right text-xs font-medium text-[color:var(--ui-text-secondary)]">
-                {normalizedDeviceId || t('settings.common.unavailable')}
-              </span>
-            </div>
-            <div className={settingsDividerClass} />
-            <div className={settingsRowClass}>
-              {renderSettingsIcon(Download)}
-              <div className="min-w-0 flex-1">
-                <p className={settingsTitleClass}>{t('settings.backup.storage')}</p>
-              </div>
-              <span className="max-w-[48%] truncate text-right text-xs font-medium text-[color:var(--ui-text-secondary)]">
-                {dashboardConfigSyncMode === 'shared'
-                  ? t('settings.backup.storageShared')
-                  : dashboardConfigSyncMode === 'user_data'
-                    ? t('settings.backup.storagePerAccount')
-                    : t('settings.backup.storageDetecting')}
-              </span>
-            </div>
-            {dashboardCurrentLayoutId ? (
-              <>
-                <div className={settingsDividerClass} />
-                <div className={settingsRowClass}>
-                  {renderSettingsIcon(Route)}
-                  <div className="min-w-0 flex-1">
-                    <p className={settingsTitleClass}>{t('settings.backup.currentLayout')}</p>
-                  </div>
-                  <span className="max-w-[48%] truncate text-right text-xs font-medium text-[color:var(--ui-text-secondary)]">
-                    {dashboardCurrentLayoutId}
-                    {dashboardCurrentLayoutSource ? ` (${dashboardCurrentLayoutSource})` : ''}
-                  </span>
-                </div>
-              </>
+    <section className="pb-6">
+      <div className="flex flex-col gap-[22px]" data-testid="settings-data">
+        {dashboardSecurity.can('download_backup') || dashboardSecurity.can('restore_backup') || share.canShare ? (
+          <GlassList caption={t('settings.ha.data.config')} ariaLabel={t('settings.ha.data.config')}>
+            {dashboardSecurity.can('download_backup') ? (
+              <GlassListRow title={t('settings.ha.data.export')} note={t('settings.ha.data.exportNote')} icon={<Download size={17} />} iconShape="square" tone="accent" opens disabled={isActionBusy} onPress={handleDownloadBackup} />
             ) : null}
-          </div>
-
-          <div className={`mt-4 ${settingsGroupClass}`}>
-            <button
-              type="button"
-              onClick={handleRelinkCurrentDeviceLayout}
-              disabled={!canManageCurrentDeviceLayout || isActionBusy}
-              className={`${settingsRowClass} disabled:cursor-not-allowed disabled:opacity-60 ${buttonMotionClass}`}
-            >
-              {renderSettingsIcon(Route)}
-              <div className="min-w-0 flex-1">
-                <p className={settingsTitleClass}>{t('settings.backup.useMainLayout')}</p>
-                <p className={settingsSubtitleClass}>{t('settings.backup.useMainLayoutDescription')}</p>
-              </div>
-              {!isCurrentDeviceDetached ? (
-                <span
-                  className={
-                    isLightTheme
-                      ? 'text-sm font-semibold text-blue-600'
-                      : 'text-sm font-semibold text-blue-300'
-                  }
-                >
-                  ✓
-                </span>
-              ) : (
-                <ChevronRight size={16} className={subtleTextClass} />
-              )}
-            </button>
-            <div className={settingsDividerClass} />
-            <button
-              type="button"
-              onClick={handleUnlinkCurrentDeviceLayout}
-              disabled={!canManageCurrentDeviceLayout || isActionBusy}
-              className={`${settingsRowClass} disabled:cursor-not-allowed disabled:opacity-60 ${buttonMotionClass}`}
-            >
-              {renderSettingsIcon(Smartphone)}
-              <div className="min-w-0 flex-1">
-                <p className={settingsTitleClass}>{t('settings.backup.dedicatedLayout')}</p>
-                <p className={settingsSubtitleClass}>{t('settings.backup.dedicatedLayoutDescription')}</p>
-              </div>
-              {isCurrentDeviceDetached ? (
-                <span
-                  className={
-                    isLightTheme
-                      ? 'text-sm font-semibold text-blue-600'
-                      : 'text-sm font-semibold text-blue-300'
-                  }
-                >
-                  ✓
-                </span>
-              ) : (
-                <ChevronRight size={16} className={subtleTextClass} />
-              )}
-            </button>
-            {dashboardCurrentUserIsMirror ? (
-              <p className={`px-3.5 pb-3 text-[11px] ${subduedTextClass}`}>
-                {t('settings.backup.mirrorLayout')}
-              </p>
+            {dashboardSecurity.can('restore_backup') ? (
+              <GlassListRow title={t('settings.ha.data.import')} note={t('settings.ha.data.importNote')} icon={<Upload size={17} />} iconShape="square" tone="casa" opens disabled={isActionBusy} onPress={() => restoreInputRef.current?.click()} />
             ) : null}
-            {deviceLayoutFeedback.text ? (
-              <p
-                className={`mt-2 px-3.5 pb-3 text-[11px] ${
-                  deviceLayoutFeedback.tone === 'error'
-                    ? 'text-rose-500'
-                    : subduedTextClass
-                }`}
-              >
-                {deviceLayoutFeedback.text}
-              </p>
+            {share.canShare ? (
+              <GlassListRow title={t('settings.ha.data.share')} note={t('settings.ha.data.shareNote')} icon={<Share2 size={17} />} iconShape="square" tone="app" opens onPress={() => setShareOpen(true)} />
             ) : null}
-          </div>
-        </>
-      ) : null}
+          </GlassList>
+        ) : null}
 
-      {showLayout ? (
-        <div className={`mt-4 ${settingsGroupClass}`}>
-          {dashboardSecurity.can('restore_backup') && onRestoreStarterTemplate ? (
-            <>
-              <button
-                type="button"
-                onClick={() => void handleRestoreStarterTemplate()}
+        {slot.haBackup ?? null}
+
+        {(dashboardSecurity.can('restore_backup') && onRestoreStarterTemplate) || dashboardSecurity.can('reset_dashboard') ? (
+          <GlassList
+            ariaLabel={t('settings.ha.data.starter')}
+            footer={[
+              dashboardSecurity.can('restore_backup') && onRestoreStarterTemplate ? t('settings.ha.data.starterNote') : null,
+              dashboardSecurity.can('reset_dashboard') ? t('settings.ha.data.resetNote') : null,
+            ].filter(Boolean).join(' ')}
+          >
+            {dashboardSecurity.can('restore_backup') && onRestoreStarterTemplate ? (
+              <GlassListRow
+                command
+                className="is-danger"
+                title={t('settings.ha.data.starter')}
+                value={isActionBusy && !resetStage ? <GlassLoader size="sm" /> : undefined}
                 disabled={isActionBusy}
-                className={`${settingsRowClass} disabled:cursor-not-allowed disabled:opacity-60 ${buttonMotionClass}`}
-              >
-                {renderSettingsIcon(Route)}
-                <div className="min-w-0 flex-1">
-                  <p className={settingsTitleClass}>{t('settings.backup.starterTitle')}</p>
-                  <p className={settingsSubtitleClass}>{t('settings.backup.starterDescription')}</p>
-                </div>
-                <ChevronRight size={16} className={subtleTextClass} />
-              </button>
-            </>
+                onPress={() => void handleRestoreStarterTemplate()}
+              />
+            ) : null}
+            {dashboardSecurity.can('reset_dashboard') ? (
+              <GlassListRow command className="is-danger" title={t('settings.backup.totalReset')} disabled={isActionBusy} onPress={() => void handleResetAll()} />
+            ) : null}
+          </GlassList>
+        ) : null}
+      </div>
+
+      <GlassSheet isOpen={shareOpen} onClose={() => setShareOpen(false)} title={t('settings.ha.data.share')}>
+        <div className="flex flex-col gap-[22px]">
+          <GlassList ariaLabel={t('settings.ha.data.share')} footer={t('settings.access.importNote')}>
+            <GlassListRow title={t('settings.ha.data.role')} value={share.roleLabel} />
+            <GlassListRow command title={t('settings.ha.data.shareDownload')} icon={<Download size={16} />} iconShape="square" onPress={share.download} />
+            <GlassListRow command title={t('settings.ha.data.shareImport')} icon={<Upload size={16} />} iconShape="square" onPress={() => shareInputRef.current?.click()} />
+          </GlassList>
+          {share.feedback.text ? (
+            <p role={share.feedback.tone === 'error' ? 'alert' : 'status'} className={`glass-list-footer ${share.feedback.tone === 'error' ? '!text-[color:var(--ui-danger)]' : ''}`}>{share.feedback.text}</p>
           ) : null}
-          {dashboardSecurity.can('edit_dashboard') && onOpenLayoutVersions ? (
-            <>
-              {dashboardSecurity.can('restore_backup') && onRestoreStarterTemplate ? <div className={settingsDividerClass} /> : null}
-              <button
-                type="button"
-                onClick={onOpenLayoutVersions}
-                disabled={isActionBusy}
-                className={`${settingsRowClass} disabled:cursor-not-allowed disabled:opacity-60 ${buttonMotionClass}`}
-              >
-                {renderSettingsIcon(History)}
-                <div className="min-w-0 flex-1">
-                  <p className={settingsTitleClass}>{t('settings.history.title')}</p>
-                  <p className={settingsSubtitleClass}>{t('settings.backup.lastFive')}</p>
-                </div>
-                <ChevronRight size={16} className={subtleTextClass} />
-              </button>
-            </>
-          ) : null}
-          {onOpenSharing ? (
-            <>
-              <div className={settingsDividerClass} />
-              <button
-                type="button"
-                onClick={onOpenSharing}
-                disabled={isActionBusy}
-                className={`${settingsRowClass} disabled:cursor-not-allowed disabled:opacity-60 ${buttonMotionClass}`}
-              >
-                {renderSettingsIcon(Share2)}
-                <div className="min-w-0 flex-1">
-                  <p className={settingsTitleClass}>{t('settings.access.shareDashboard')}</p>
-                  <p className={settingsSubtitleClass}>{t('settings.access.shareDashboardDescription')}</p>
-                </div>
-                <ChevronRight size={16} className={subtleTextClass} />
-              </button>
-            </>
-          ) : null}
+          <input
+            ref={shareInputRef}
+            type="file"
+            accept=".json,application/json,text/plain"
+            className="hidden"
+            aria-label={t('settings.ha.data.shareImport')}
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = '';
+              void share.importFile(file);
+            }}
+          />
         </div>
-      ) : null}
-
-      {showData ? (
-        <div className={`mt-4 ${settingsGroupClass}`}>
-          {dashboardSecurity.can('download_backup') ? (
-            <button
-              type="button"
-              onClick={handleDownloadBackup}
-              disabled={isActionBusy}
-              className={`${settingsRowClass} disabled:cursor-not-allowed disabled:opacity-60 ${buttonMotionClass}`}
-            >
-              {renderSettingsIcon(Download)}
-              <div className="min-w-0 flex-1">
-                <p className={settingsTitleClass}>{t('settings.backup.download')}</p>
-              </div>
-              <ChevronRight size={16} className={subtleTextClass} />
-            </button>
-          ) : null}
-
-          {dashboardSecurity.can('restore_backup') ? (
-            <>
-              <div className={settingsDividerClass} />
-              <button
-                type="button"
-                onClick={() => restoreInputRef.current?.click()}
-                disabled={isActionBusy}
-                className={`${settingsRowClass} disabled:cursor-not-allowed disabled:opacity-60 ${buttonMotionClass}`}
-              >
-                {renderSettingsIcon(Upload)}
-                <div className="min-w-0 flex-1">
-                  <p className={settingsTitleClass}>{t('settings.backup.restoreFile')}</p>
-                </div>
-                <ChevronRight size={16} className={subtleTextClass} />
-              </button>
-            </>
-          ) : null}
-
-          {dashboardSecurity.can('reset_dashboard') ? (
-            <>
-              <div className={settingsDividerClass} />
-              <button
-                type="button"
-                onClick={() => {
-                  void handleResetAll();
-                }}
-                disabled={isActionBusy}
-                className={`${settingsRowClass} disabled:cursor-not-allowed disabled:opacity-60 ${buttonMotionClass}`}
-              >
-                {renderSettingsIcon(RotateCcw)}
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium text-rose-500">{t('settings.backup.totalReset')}</p>
-                </div>
-                <ChevronRight size={16} className={subtleTextClass} />
-              </button>
-            </>
-          ) : null}
-        </div>
-      ) : null}
+      </GlassSheet>
 
       <input
         ref={restoreInputRef}
@@ -548,8 +279,8 @@ export function SettingsDataBackupSection({
         }}
       />
 
-      {actionError ? <p className={`mt-3 ${errorTextClass}`}>{actionError}</p> : null}
-      {actionSuccess ? <p className="mt-3 text-xs text-emerald-500">{actionSuccess}</p> : null}
+      {actionError ? <p role="alert" className="glass-list-footer mt-3 !text-[color:var(--ui-danger)]">{actionError}</p> : null}
+      {actionSuccess ? <p role="status" className="glass-list-footer mt-3">{actionSuccess}</p> : null}
 
       <GlassModal
         isOpen={resetStage !== null}
@@ -566,11 +297,12 @@ export function SettingsDataBackupSection({
       >
         {resetStage ? (
           <div className="flex min-h-[15rem] flex-col items-center justify-center px-2 py-6 text-center">
-            <GlassLoader
-              size="lg"
-              label={resetCopy[resetStage].label}
-              description={resetCopy[resetStage].description}
-            />
+            <GlassLoader label={resetCopy[resetStage].label} />
+            {/* The steps of a long reset: they say what happens, so they stay under the rings. */}
+            <p className="mt-4 text-sm font-semibold text-[color:var(--ui-text-primary)]">{resetCopy[resetStage].label}</p>
+            <p className="mt-1.5 max-w-[22rem] text-xs leading-relaxed text-[color:var(--ui-text-secondary)]">
+              {resetCopy[resetStage].description}
+            </p>
             <div
               className="mt-7 h-1.5 w-full overflow-hidden rounded-full bg-[color:var(--ui-fill-tertiary)]"
               role="progressbar"

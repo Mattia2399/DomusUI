@@ -1,286 +1,92 @@
 # Changelog
 
-## Unreleased
+## 1.6.0 - 2026-12-01
 
-### Added
+### Availability
 
-- Groundwork for Domus Access Control: each Home Assistant account now has a
-  Domus role (administrators are Administrators, everyone else a Member) and,
-  in the future, personal permissions for locks and gates and for the alarm.
-  Nothing changes yet in what anyone can see or do. If the stored
-  permissions ever become unreadable, Home Assistant shows a repair notice
-  and an administrator can reset them with the Domus command
-  `domusos/access/reset_policy`, sent from their own signed-in session. It
-  is not a Home Assistant action, so no automation or script can run it.
-  The integration also has a central authorization check and a list of
-  every Domus command with the permission it will require. It now runs
-  in shadow mode on every Domus command and action: it works out what it
-  would allow or refuse and counts it in memory, without names or
-  content, so an administrator can read what would change with
-  `domusos/access/get_shadow_diagnostics`. No new access restriction is
-  enforced: every request runs exactly as before. Home Assistant
-  automations calling the five Irrigation actions without a user now count
-  as allowed in those diagnostics, unless the stored permissions are
-  unreadable; nothing else may run without a user.
-- Device power is the first part of Domus that Access Control enforces:
-  reading, saving, linking or removing a power policy is refused by the
-  Domus backend for anyone who is not a Home Assistant administrator, even
-  when the request does not come from the interface, and it changes
-  nothing. If the stored permissions are unreadable, administrators restore
-  them first. Every other part of Domus is still only observed.
-- Roles and permissions has a new Resident role: full access to the home,
-  locks, gates and the alarm included, without administering Domus. The
-  Administrator role is now described as what it is and can be given only
-  to Home Assistant administrators; an older Administrator role on any
-  other account is flagged for review and can be changed to Resident.
-  Each role shows its home access and whether it administers.
-- The interface now follows each account's Domus role: pages, navigation,
-  Settings entries and controls an account may not use are not shown, and
-  an address it may not open says "Not available for your account". Only
-  administrators see "Return to Home Assistant". Members no longer see
-  the commands of locks, gates, garage doors and the alarm until they are
-  given that permission. This is how the interface looks, not protection:
-  the Domus backend and Home Assistant still decide every request as
-  before.
-- Settings › People and access › Roles and permissions lets a Home
-  Assistant administrator choose the Domus role of each account
-  (Administrator, Member, Limited access, Panel) and give a person
-  "Access control" for locks, gates and garage doors or "Alarm control".
-  A change made meanwhile from another session is never overwritten: the
-  page says so and reloads. If the stored permissions become unreadable,
-  the same page offers to restore them, after a confirmation. Every account
-  can now sign out from Settings. No new restriction is enforced by the
-  Domus backend yet.
-- Settings › This device › Kiosk mode turns a wall tablet or a dedicated PC
-  into a Domus panel: "Start panel mode" hides Domus's own navigation, opens
-  the chosen start page and, when the browser allows it, goes full screen and
-  keeps the screen on. The panel comes back by itself after a reload; leaving
-  full screen keeps it; the screensaver works as before on top of it. To leave,
-  press and hold the bottom-left corner for three seconds or press
-  Ctrl+Alt+K. Kept in this browser only, off by default, and not a security
-  feature: it hides the navigation, it does not lock anything. Inside Home
-  Assistant, the Domus panel frame now allows full screen and the screen wake
-  lock for Domus itself.
-- Settings › This device › Screensaver: after 1 to 30 minutes without a
-  touch, a key or a mouse movement, Domus shows the time, and the date if
-  wanted, over whatever page is open. Minimal is the time on true black;
-  Ambient uses this device's Domus background, dimmed. The first touch only
-  wakes Domus: it never presses what is below, and the page, its forms and
-  open windows are left as they were. The clock moves a few pixels every few
-  minutes against burn-in, follows reduced motion, never counts Home
-  Assistant updates as activity and does not run while the tab is hidden.
-  Off by default and kept in this browser only; it does not turn the screen
-  off or keep it on.
-- Settings › This device › Power and charging: an administrator can keep a
-  wall tablet's battery between two levels (30 % and 80 % by default). The
-  DomusOS integration switches the charger's smart plug in Home Assistant, so
-  it works with the screen off, Domus closed or after a restart: on at or
-  below the start level, off at or above the stop level, nothing in between.
-  Only a battery `sensor` and a `switch` can be chosen; an unavailable or
-  implausible reading never switches anything, commands are at least 60
-  seconds apart and two active configurations cannot share a switch. Turning
-  the automation off or removing it leaves the switch as it is. Each device
-  is recognised by a random reference kept in its browser, never by a
-  fingerprint; an administrator can link a configuration to the device again
-  after its browser is cleared. Needs the updated integration.
-- Domus Profile Core, the backend foundation for personal settings: each
-  Home Assistant user can read and save their own Domus profile through
-  `domusos/profile/get_self` and `domusos/profile/save_self`, which always act
-  on the signed-in user and refuse any user or person id. Profiles live in one
-  versioned store with a revision per profile, are never written by a read,
-  are kept as orphaned when a user is removed and are never overwritten when
-  the stored document is invalid. People are resolved by their Home Assistant
-  internal id, never by name. A save that changes nothing writes nothing,
-  and an empty or blank device label means no label. Nothing changes on screen
-  yet.
-- Personal devices for the Domus Profile: a user can list the Companion App
-  devices Home Assistant ties to their own account, add one, rename it, turn
-  its notifications off and remove it, through dedicated commands that never
-  take a user or record id from the client. Ownership is checked against Home
-  Assistant at the moment of adding, never by name; a device listed by two
-  active profiles is quarantined, and a removed user's profile never blocks the
-  new owner. Each device shows its live state, presence trackers and whether it
-  could receive notifications; nothing is sent yet.
-- Profile → My devices: each user can link a personal device found for their
-  account, rename it in Domus, remove it from the profile (Home Assistant is
-  not changed) and choose where Domus notifications may go, with a general
-  switch and one per device that never change each other. A change made from
-  another device is picked up instead of being overwritten. The Profile
-  overview now counts personal devices instead of presence trackers. Nothing
-  is sent yet.
-- Domus Notification Router (backend, not yet used by any feature): Domus
-  modules will notify people by their Home Assistant person id, and each
-  person gets the notification on the personal devices they enabled. People,
-  accounts, profiles and notify targets are resolved again on every send;
-  one failing device or person never stops the others, and the result reports
-  every recipient and device. An optional caller-provided dedupe key prevents
-  repeats per device, kept in a separate, bounded store that holds only
-  fingerprints. A new `domusos/profile/test_self` command sends a fixed test
-  notification to the user's own devices, rate-limited and with no text,
-  recipient or target taken from the client.
-- Recipient readiness for administrators: `domusos/profile/list_recipients`
-  lists Home Assistant people as possible notification recipients with a
-  status (ready, notifications off, needs a device, no account, ...) computed
-  by the same rules the router sends with, and never reveals devices,
-  preferences or targets. A reusable person recipient picker lets future
-  settings choose people by their Home Assistant person id.
-- The energy history now includes the period totals of production,
-  consumption, grid import and export, battery charge and discharge and car
-  charging, with self-consumption, self-sufficiency and solar offset, and on
-  request the same figures for the previous period with the change of each
-  total. They come from the same single Recorder read, never turn missing
-  data into zero, say when a period is still in progress and give no
-  percentage where it has no meaning.
-- The _Andamento_ section of the Energy page shows the energy of the selected
-  period (consumption, production, grid import and export, battery and car
-  charging) with its change against the previous 24 hours, 7 or 30 days or 12
-  months, and three indicators: self-consumption, self-sufficiency and solar
-  coverage. Values of a period still in progress read "finora", the
-  comparison only uses concluded intervals, incomplete data is never shown as
-  a total and a change without a meaningful percentage says so. The analysis
-  card now keeps the tariff and the coming costs only.
+- This release includes code and assets for features that are not available yet.
+  Their interface stays closed: no module is removed merely because it is not
+  available from the interface. No Dashboard storage migration is included.
+- Consumption / Energy, Water and Gas remain informational previews with their
+  configuration action disabled. Their operational pages are intentionally
+  unavailable in this release. Existing saved configuration is not deleted.
+  Climate and Automations are presented the same way, as coming in a future
+  update: the Climate configuration and the Automation Builder are not reachable,
+  and Climate is never shown as an active function. Their code, engines and saved
+  data are kept. Utility Room and Pool & Spa remain unavailable.
+- Saved legacy Stacks remain visible and their data is preserved, but creation,
+  editing and operations that would rewrite their contents are suspended while
+  Groups are being prepared. This is a functional limitation compared with
+  v1.5.0, not full builder feature parity. No automatic coordinate migration is
+  introduced by the release preparation.
 
-### Changed
+### Security and safety
 
-- Consumption opens with about 388 KB less code (117 KB compressed): the
-  chart library now loads only when the Water or Gas details open, and their
-  charts show a placeholder in the same space while it arrives. Nothing else
-  changes on screen.
-- Domus starts with about 27 KB less code (8 KB compressed) on a home that
-  is already set up: the first-run setup screens are no longer part of
-  startup, and only the setup words of the current language come with it,
-  instead of all three. Nothing changes on screen.
-- Settings opens with about 288 KB less code (90 KB compressed): the chart
-  library now loads only for the processor trend of Settings › System. Domus
-  also starts with 15 KB less, and the screensaver's on-screen part loads
-  only on devices where it is turned on. Nothing changes on screen.
+- React Router is updated to 8.5.3, outside the high-severity advisories
+  GHSA-2rq8-3rm6-2w8f and GHSA-qhgm-jj2j-75wj that affect 8.0.0 to 8.5.0.
+- A Dashboard reset made on another device no longer reloads this device by
+  itself. A dialog that cannot be dismissed says so; unsaved local changes are
+  discarded only when the user presses Reload, and nothing can be edited or
+  republished from the old layout meanwhile. The legacy backend has no atomic
+  revision check: a request already sent before the reset can still be written
+  after it.
+- An Administrator role kept from an older version on an account that is not a
+  Home Assistant administrator is flagged again in People and access, so that it
+  can be reviewed after upgrading.
 
-- Settings and Profile are organized by who a setting belongs to. The
-  Profile shows only the person: account, activity, My devices, the Home
-  Assistant startup panel and device confirmation. Settings groups the house
-  (Home: dashboard, floors and rooms, people and access, security and waste
-  collection; System: connections, devices, entities, system status, data
-  and backup) and This
-  device (appearance, language, alerts and advanced options, which were always
-  saved in this browser). Appearance and language moved from the Profile to
-  Settings › This device: their values stay where they were, and the old
-  `/profile/themes` and `/profile/language` links open the new pages.
-  Energy and Irrigation keep their configuration inside their own apps:
-  Settings holds Domus core configuration only. See
-  [settings scopes](docs/settings-scopes.md).
-- Profile and Settings are one page, in the style of iPhone Settings: the
-  person comes first (an account card that opens the Profile, and My devices
-  right below it), then Home, System and This device as grouped lists. The
-  avatar and the gear both open it, the Profile is a page inside Settings
-  instead of a full-screen layer, and `/profile` links open the same pages
-  below `/settings/profile`. The page starts with the person, without a
-  title or connection badge (the dot on the photo shows the connection); on
-  a phone or tablet the photo and name move into a bar at the top while the
-  page scrolls, and the Settings tab of the mobile bar is the person's
-  photo, without a label.
-- The mobile tab bar is a pill of Liquid Glass with icons only: a drop of
-  glass sits under the active destination and slides to the next one with
-  a small elastic overshoot (no movement when reduced motion is asked for,
-  a plain tint when reduced transparency is). The menu and notification
-  buttons at the top of a phone use the same glass, and the profile chip
-  next to them is gone: the person is the last tab of the bar.
-- Translation catalogs are now split by language: startup downloads only the
-  selected language, while another catalog is fetched on demand when the user
-  changes language. The interface keeps the current language visible until
-  the new catalog is ready.
-- Waste collection reminders now go to people: an administrator chooses Home
-  Assistant persons, and each person gets the reminder on the devices they
-  enabled in their Domus Profile. Existing configurations keep sending to
-  their previous notification targets, exactly as before, until an
-  administrator chooses "Switch to people"; nothing is converted or guessed
-  automatically, and a configuration never uses both at once. Retried
-  reminders only repeat the devices that did not get them.
-- The evening waste reminder reads more clearly: with one collection the title
-  names it ("Tomorrow: 🍾 Glass"), with several it counts them and lists each
-  with an emoji from its icon. It follows the Home Assistant language.
-- A personal device belongs to whoever Home Assistant ties it to today. A
-  phone whose app was once signed in with someone else's account can be added
-  by its real owner as soon as the app is signed in again with their account;
-  the other profile shows it as no longer linked and can remove it. "Not your
-  device?" explains how to move a phone to the right person.
+### Added and improved
 
-- Profile presence (activity, map and timeline) now uses only the Person that
-  Home Assistant links to the signed-in user and the trackers that Person
-  declares. A user without a linked Person no longer sees presence picked by
-  a matching name.
+- Updated house, rooms and device interfaces, grouped Settings, entity and device
+  details, and floor/room management through Home Assistant registries.
+- Personal profiles and devices, notification preferences and self-test, and
+  person-based waste reminders. Existing technical notification targets remain
+  in use until an administrator explicitly chooses the person-based migration.
+- Optional device-local kiosk mode and screensaver, plus administrator-controlled
+  tablet charging policies. These are off until configured; kiosk is not a lock.
+- Domus roles and permission-aware navigation. Home Assistant remains the final
+  authority. Backend enforcement is incremental; device power administration
+  requires an HA administrator. Hiding a control is not an authorization boundary.
+- Language-specific catalogs and existing on-demand Settings/onboarding loading.
 
-- Settings is organized in four groups, each a row of cards of the same
-  size: Home (floors and rooms, people, security, waste collection),
-  Dashboard (layout and alerts), Home Assistant (connection, devices,
-  entities, system) and Data and support. Every item lives in one place:
-  the initial layout, layout versions and dashboard sharing are on the
-  Dashboard page; the Home Assistant backup, export, restore and reset are
-  in Data and backup, while System only shows the latest backup; Developer
-  Mode is only in Advanced, now together with support and diagnostics, and
-  the Home Assistant status sits beside the title on phones too.
-- System status is a single column of grouped lists, like the Profile:
-  updates first (at most four to install, the rest in the update center),
-  then processor, memory and storage with a thin bar, network, the latest
-  backup, and restart and shut down. Rows without data are not shown, the
-  restart and shut-down actions ask for confirmation in a dialog instead of
-  a five-second countdown, and their colors read well in light mode too.
-- The update center lists each component with its own "Update" button and,
-  when opened, the release summary, a link to the release notes, a backup
-  before installing for the components that support it, and "skip this
-  version". Skipped versions get their own group and can be offered again,
-  and System status counts them apart from the components up to date.
-- Settings → Entities groups the entities by type, with chips to filter by
-  type and a count for each. States are in the user's language with the
-  words Home Assistant itself uses ("On", "Open", "Away"), loaded through
-  `frontend/get_translations` (bridge capability `state_translations_v1`),
-  with a small built-in fallback; numbers carry their unit in the local
-  format and times read as "3 days ago". The technical id leaves the list;
-  a tap opens a read-only detail with state, last change, room, device,
-  integration and a copyable id, plus the raw attributes in Developer Mode.
-  Disabled entities sit in their own group, closed at first.
-- Settings → Devices puts the devices that need a look on top and groups the
-  rest by room, with status chips (needs attention, unreachable, low battery,
-  updates, no data) that show only when they count something. Each device has
-  an icon for its kind, a phone included, and says on the right only what
-  needs attention. The device page shows status (connection, battery with a
-  bar, signal, last data, firmware update), the problems, its entities with
-  the same words as the Entities page and the same detail sheet, diagnostic
-  entities behind a button, and the device information with a link to the
-  manufacturer's page when Home Assistant provides one.
-- Settings → Floors and rooms is now a management page instead of a link to
-  the Rooms page: rooms are listed by floor in the Home Assistant order, with
-  their device count, and an administrator can add, rename, move and delete
-  rooms and floors, set a floor's level and other names for the voice
-  assistant, and reorder the floors, with the same Home Assistant registry
-  commands the app already used. Deleting asks first and keeps devices,
-  entities and the rooms of a deleted floor. The rest of the app sees the
-  changes at once.
-- Settings → Security gathers the security choices that were spread across
-  the app: the main alarm and the sensors and cameras the Security center
-  shows on this device, the PIN and extra code of each alarm card with
-  "remember on this device" (the device confirmation stays on the card), and
-  the personal device confirmation, which opens the Profile.
-- The side menu on phones is a sidebar with the Domus logo on top, plain
-  rows with the current page as a filled accent pill, counts on Security
-  (open safety and security alerts) and Settings (updates waiting), and
-  Edit mode only where a page can be edited. At the bottom a quick card
-  shows one thing chosen on this device: things to check, the main alarm,
-  the lights that are on with "Turn all off" (asks first) or the next waste
-  collection; then the profile row with role and connection, and "Sign
-  out", which asks in a dialog. The "Add account" button, which did
-  nothing, is gone, and "Log out" is translated.
+### Fixes
 
-### Removed
+- On a phone, the first-run guide about a device's controls appears above the
+  panel instead of under it, so it can be read and dismissed.
+- The sensors of the Demo home have a value, so their card and panel no longer
+  report that the device is not responding.
+- The Grid Engine 2.0 conversion and save messages and the Climate supervisory
+  preview are translated (Italian, English, French).
 
-- Edit mode on the Consumption and Energy page: the pencil no longer appears
-  there, and the panel that chose the Water and Gas preview entities is gone.
-  Entities already saved in the browser are still read.
+### Irrigation safety
 
-### Fixed
+- Legacy scheduler handover requires explicit administrator confirmation. User
+  and unrelated registry disables are preserved; Domus ownership and migration
+  progress are journaled to support recovery after partial failures.
+- The new scheduler remains blocked until the legacy scheduler is safely disabled
+  and valve closure is verified. Persisted faults survive restart, block automatic
+  and API starts, and require explicit administrative recovery after verification.
+- Existing migrated installations and saved irrigation documents remain supported.
+  Irrigation is still Beta and must be commissioned on a safe installation.
 
-- The 24-hour energy history on the morning after a daylight saving change
-  covered 25 hours (autumn) or only 9 (spring); it now always covers the
-  last 24 hours.
+### HACS review and presentation
+
+- Frontend file existence checks during integration setup run in the HA executor.
+- Demo media artwork is bundled locally; obsolete Unsplash URLs were removed
+  without relaxing Content Security Policy. The current member position diagram
+  does not request CARTO tiles; historic external-map privacy implications are
+  documented.
+- The presentation build reuses the ten production demo cards through a closed
+  mock-only adapter. It excludes the full Dashboard renderer from the site graph
+  and restores desktop navigation utilities. Existing budget limits are unchanged.
+
+### Update and rollback
+
+- Back up Home Assistant configuration and Domus data before updating from v1.5.0.
+  Install the eventual domusos.zip through HACS and restart Home Assistant. No
+  automatic legacy Dashboard cutover is introduced in this release.
+- Keep the v1.5.0 package and a pre-update backup. A binary downgrade does not
+  reverse configuration changes: restore the matching backup when rolling back.
+  See docs/update-and-rollback.md for the recovery procedure.
 
 ## 1.5.0 - 2026-10-08
 

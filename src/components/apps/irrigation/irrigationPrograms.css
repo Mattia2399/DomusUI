@@ -1,0 +1,330 @@
+/*
+ * Programmi of Irrigazione: measures of docs/design/irrigazione/irrigazione-prototipo.html (.week, .wd,
+ * .panel, .dots, .avs, .daypick, .cap, .foot). Colours from the tokens only.
+ */
+.irr-programs {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.irr-programs-note {
+  margin: 0;
+  border-radius: 20px;
+  padding: 12px 14px;
+  background: var(--ui-fill-secondary);
+  color: var(--ui-text-secondary);
+  font-size: 14px;
+}
+
+/* ---------- The week ---------- */
+.irr-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.irr-week > li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  border-radius: 18px;
+  padding: 10px 0 12px;
+  text-align: center;
+}
+
+.irr-week small {
+  color: var(--ui-text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.irr-week b {
+  font-size: 18px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.irr-week > li.is-today {
+  background: var(--control-on);
+  color: var(--control-on-ink);
+}
+
+.irr-week > li.is-today small {
+  color: inherit;
+  opacity: 0.7;
+}
+
+.irr-week-marks {
+  display: flex;
+  height: 6px;
+  gap: 3px;
+}
+
+.irr-week-marks > i {
+  width: 6px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--fn-accent);
+}
+
+/* A skipped run: the colour of rain, kept for it (DESIGN.md §4). */
+.irr-week-marks > i.is-skipped {
+  background: var(--irr-rain);
+}
+
+/* ---------- The programs ---------- */
+.irr-program-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+  gap: 12px;
+}
+
+.irr-program {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 14px;
+  border-radius: 28px;
+  padding: 20px;
+}
+
+.irr-program.is-off {
+  opacity: 0.6;
+}
+
+.irr-program-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.irr-program-name {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+.irr-program-name h2 {
+  margin: 0;
+  overflow: hidden;
+  font-size: 20px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.irr-program-open {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+/* The tap target is the whole block of name and time. */
+.irr-program-open::after {
+  position: absolute;
+  inset: -6px;
+  content: '';
+}
+
+.irr-program-open:focus-visible {
+  outline: none;
+}
+
+.irr-program-open:focus-visible::after {
+  border-radius: 14px;
+  outline: 2px solid var(--fn-accent);
+}
+
+.irr-program-name span {
+  color: var(--ui-text-secondary);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.irr-program-days {
+  display: flex;
+  gap: 5px;
+}
+
+.irr-program-days > i {
+  display: flex;
+  width: 22px;
+  height: 22px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--control-track);
+  color: var(--ui-text-tertiary);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 700;
+}
+
+.irr-program-days > i.is-on {
+  background: var(--fn-accent);
+  color: var(--fn-on-fill);
+}
+
+.irr-program-zones {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ui-text-secondary);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.irr-program-avatars {
+  display: flex;
+  flex: none;
+}
+
+.irr-program-avatars > span {
+  display: flex;
+  width: 28px;
+  height: 28px;
+  align-items: center;
+  justify-content: center;
+  margin-left: -6px;
+  border-radius: 50%;
+  background: var(--fn-accent-soft);
+  box-shadow: 0 0 0 2px var(--ui-bg-grouped);
+  color: var(--fn-accent);
+}
+
+.irr-program-avatars > span:first-child {
+  margin-left: 0;
+}
+
+.irr-program-skip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--irr-rain);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.irr-program-skip button {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--fn-accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+.irr-programs-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  border-radius: 28px;
+  padding: 32px 20px;
+  color: var(--ui-text-secondary);
+  font-size: 15px;
+}
+
+.irr-programs-foot {
+  margin: 0;
+  padding: 0 6px;
+  color: var(--ui-text-tertiary);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+/* ---------- The editor (a GlassSheet, in a portal: classes of its own, no page around) ---------- */
+.irr-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.irr-editor-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.irr-cap {
+  padding: 0 6px;
+  color: var(--ui-text-secondary);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.irr-editor-chips {
+  justify-content: flex-start;
+}
+
+.irr-add {
+  color: var(--fn-accent);
+}
+
+/* The minutes of a zone, at the measures of the prototype (.stp): round buttons of 36, value 16/600. */
+.irr-editor-step {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+}
+
+.irr-editor-step .glass-stepper {
+  --control-stepper-button: 36px;
+  --control-stepper-value-size: 16px;
+  width: auto;
+  gap: 6px;
+}
+
+.irr-editor-step .glass-stepper-value {
+  min-width: 58px;
+  flex: none;
+}
+
+.irr-editor-step .glass-stepper-value > b {
+  font-weight: 600;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+.irr-editor-remove {
+  display: flex;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 50%;
+  background: var(--control-track);
+  color: var(--ui-text-secondary);
+  cursor: pointer;
+}
+
+.irr-editor-remove:focus-visible {
+  outline: 2px solid var(--fn-accent);
+  outline-offset: 2px;
+}
+
+.glass-btn-pill.irr-editor-delete {
+  color: var(--glass-bad);
+}

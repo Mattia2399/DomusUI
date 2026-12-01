@@ -50,3 +50,9 @@
   outline-offset: -2px;
   border-radius: 50%;
 }
+
+/* A swatch with an icon (GlassSwatch.icon): the icon in white on the colour. */
+.glass-swatch > span.has-icon > span {
+  display: flex;
+  color: var(--ui-accent-contrast);
+}

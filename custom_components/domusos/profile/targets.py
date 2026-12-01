@@ -85,8 +85,14 @@ def resolve_notification_target(
     hass: HomeAssistant,
     ha_device_id: str,
     registrations: list[MobileAppRegistration],
+    *,
+    prefer_companion: bool = False,
 ) -> NotificationTargetResolution:
     """Return the target the device would be notified through."""
+    if prefer_companion:
+        companion = _legacy_target(hass, ha_device_id, registrations)
+        if isinstance(companion, LegacyServiceTarget):
+            return companion
     entity_registry = er.async_get(hass)
     notify_entities = [
         entry.entity_id
@@ -101,6 +107,13 @@ def resolve_notification_target(
             return UnavailableTarget("notify entity unavailable")
         return EntityTarget(notify_entities[0])
 
+    return _legacy_target(hass, ha_device_id, registrations)
+
+
+def _legacy_target(
+    hass: HomeAssistant, ha_device_id: str, registrations: list[MobileAppRegistration]
+) -> NotificationTargetResolution:
+    """Use only a unique, active app registration tied to this exact device."""
     linked = registrations_for_device(registrations, ha_device_id)
     if not linked:
         return UnsupportedTarget()
@@ -112,6 +125,6 @@ def resolve_notification_target(
     # Another registration with a name that slugifies the same would share the service.
     if sum(1 for item in registrations if item.legacy_notify_service == service) > 1:
         return AmbiguousTarget("legacy notify service shared with another registration")
-    if not linked[0].entry_enabled or not hass.services.has_service(NOTIFY_DOMAIN, service):
+    if not linked[0].proves_ownership or not hass.services.has_service(NOTIFY_DOMAIN, service):
         return UnavailableTarget("legacy notify service not registered")
     return LegacyServiceTarget(service)

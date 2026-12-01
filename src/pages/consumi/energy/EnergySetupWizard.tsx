@@ -1,6 +1,8 @@
 import React from 'react';
-import { Check, LoaderCircle, Plus, Save, SlidersHorizontal, Sparkles, X } from 'lucide-react';
+import { Check, Plus, Save, SlidersHorizontal, Sparkles, X } from 'lucide-react';
+import { GlassLoader } from '../../../components/ui/GlassLoader';
 import type { MockEntityStateMap } from '../../../types/ha';
+import { GlassSkeleton } from '../../../components/ui/GlassSkeleton';
 import {
   ENERGY_MODULES,
   discoverEnergy,
@@ -295,7 +297,7 @@ export default function EnergySetupWizard({
     );
   }
   if (!loaded) {
-    return shell(<p role="status" className={`flex items-center gap-2 ${UI.body}`}><LoaderCircle className={UI.spin} aria-hidden="true" /> {c('Ricerca dei dispositivi in Home Assistant…')}</p>);
+    return shell(<GlassSkeleton shape="rows" label={c('Ricerca dei dispositivi in Home Assistant…')} />);
   }
   if (done) {
     return shell(
@@ -808,7 +810,7 @@ export default function EnergySetupWizard({
           </div>
         </details>
         <div aria-live="polite">
-          {saving ? <p className={`flex items-center gap-2 ${UI.body}`}><LoaderCircle className={UI.spin} aria-hidden="true" /> {c('Salvataggio in corso…')}</p> : null}
+          {saving ? <p className={`flex items-center gap-2 ${UI.body}`}><GlassLoader size="sm" /> {c('Salvataggio in corso…')}</p> : null}
           {save.status === 'error' ? (
             <div role="alert" className="space-y-2 text-sm text-[color:var(--ui-danger)]">
               <p>{c('{message} Le modifiche non salvate restano qui.', { message: cl(save.message ?? '') })}</p>
@@ -827,7 +829,7 @@ export default function EnergySetupWizard({
   if (current === 'summary') {
     primary = (
       <button type="button" onClick={() => void handleSave()} disabled={saving || issues.length > 0 || legacyBlocked || unconfirmed.length > 0 || !dirty} className={`${UI.primary} ${wide}`}>
-        {saving ? <LoaderCircle className={UI.spin} aria-hidden="true" /> : <Save className="h-4 w-4" aria-hidden="true" />}
+        {saving ? <GlassLoader size="sm" /> : <Save className="h-4 w-4" aria-hidden="true" />}
         {c('Salva impianto')}
       </button>
     );

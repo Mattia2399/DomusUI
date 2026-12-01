@@ -1,28 +1,22 @@
 /**
- * Copy of the person recipient picker. Not part of the main dictionary: it is
- * loaded only with the picker, so screens that never choose recipients do not
- * carry it.
+ * Copy of the list of people to notify (PersonRecipientList) and of the rows that
+ * open it. Not part of the main dictionary: screens that never choose recipients
+ * do not carry it.
  */
 
 import type { AppLocale } from './I18nProvider';
 
 const it = {
-  title: 'Destinatari',
-  'summary.none': 'Nessuna persona selezionata',
   'summary.one': '1 persona',
   'summary.many': '{count} persone',
-  choose: 'Seleziona persone',
   sheetTitle: 'Scegli i destinatari',
-  sheetDescription: 'Scegli chi deve ricevere. Ogni persona decide da sé su quali dispositivi.',
   search: 'Cerca persone',
-  refresh: 'Aggiorna',
-  done: 'Fine',
+  clearSearch: 'Cancella la ricerca',
   loading: 'Caricamento delle persone…',
   error: 'Non è stato possibile caricare le persone.',
   retry: 'Riprova',
   unauthorized: 'Solo un amministratore può scegliere i destinatari.',
   unsupported: 'Selezione destinatari non disponibile',
-  unsupportedHint: 'Aggiorna l’integrazione Domus UI per scegliere i destinatari.',
   offline: 'Connettiti a Home Assistant per aggiornare i destinatari.',
   empty: 'Nessuna persona disponibile',
   emptyHint: 'Configura le persone in Home Assistant prima di scegliere i destinatari.',
@@ -31,7 +25,6 @@ const it = {
   unnamed: 'Persona senza nome',
   removed: 'Persona rimossa',
   removedHint: 'Non esiste più in Home Assistant. Puoi toglierla dai destinatari.',
-  unknownPerson: 'Persona non disponibile',
   remove: 'Rimuovi {name}',
   'status.ready': 'Pronto',
   'status.temporarily_unavailable': 'Temporaneamente non disponibile',
@@ -52,22 +45,16 @@ const it = {
 export type PersonRecipientCopyKey = keyof typeof it;
 
 const en: Record<PersonRecipientCopyKey, string> = {
-  title: 'Recipients',
-  'summary.none': 'No one selected',
   'summary.one': '1 person',
   'summary.many': '{count} people',
-  choose: 'Choose people',
   sheetTitle: 'Choose recipients',
-  sheetDescription: 'Choose who should receive it. Each person decides which of their devices.',
   search: 'Search people',
-  refresh: 'Refresh',
-  done: 'Done',
+  clearSearch: 'Clear search',
   loading: 'Loading people…',
   error: 'People could not be loaded.',
   retry: 'Retry',
   unauthorized: 'Only an administrator can choose recipients.',
   unsupported: 'Choosing recipients is not available',
-  unsupportedHint: 'Update the Domus UI integration to choose recipients.',
   offline: 'Connect to Home Assistant to update the recipients.',
   empty: 'No people available',
   emptyHint: 'Set up people in Home Assistant before choosing recipients.',
@@ -76,7 +63,6 @@ const en: Record<PersonRecipientCopyKey, string> = {
   unnamed: 'Unnamed person',
   removed: 'Removed person',
   removedHint: 'They no longer exist in Home Assistant. You can remove them from the recipients.',
-  unknownPerson: 'Person not available',
   remove: 'Remove {name}',
   'status.ready': 'Ready',
   'status.temporarily_unavailable': 'Temporarily unavailable',
@@ -95,22 +81,16 @@ const en: Record<PersonRecipientCopyKey, string> = {
 };
 
 const fr: Record<PersonRecipientCopyKey, string> = {
-  title: 'Destinataires',
-  'summary.none': 'Personne n’est sélectionné',
   'summary.one': '1 personne',
   'summary.many': '{count} personnes',
-  choose: 'Choisir des personnes',
   sheetTitle: 'Choisir les destinataires',
-  sheetDescription: 'Choisissez qui doit recevoir. Chaque personne choisit elle-même ses appareils.',
   search: 'Rechercher des personnes',
-  refresh: 'Actualiser',
-  done: 'Terminé',
+  clearSearch: 'Effacer la recherche',
   loading: 'Chargement des personnes…',
   error: 'Impossible de charger les personnes.',
   retry: 'Réessayer',
   unauthorized: 'Seul un administrateur peut choisir les destinataires.',
   unsupported: 'Choix des destinataires indisponible',
-  unsupportedHint: 'Mettez à jour l’intégration Domus UI pour choisir les destinataires.',
   offline: 'Connectez-vous à Home Assistant pour mettre à jour les destinataires.',
   empty: 'Aucune personne disponible',
   emptyHint: 'Configurez les personnes dans Home Assistant avant de choisir les destinataires.',
@@ -119,7 +99,6 @@ const fr: Record<PersonRecipientCopyKey, string> = {
   unnamed: 'Personne sans nom',
   removed: 'Personne supprimée',
   removedHint: 'Elle n’existe plus dans Home Assistant. Vous pouvez la retirer des destinataires.',
-  unknownPerson: 'Personne indisponible',
   remove: 'Retirer {name}',
   'status.ready': 'Prêt',
   'status.temporarily_unavailable': 'Temporairement indisponible',

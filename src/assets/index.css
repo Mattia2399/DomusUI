@@ -10,6 +10,14 @@
 @source not "../../*.md";
 @source not "../**/*.test.ts";
 @source not "../**/*.test.tsx";
+/* Development pages (only with import.meta.env.DEV) and the public site (its own build, site/styles.css). */
+@source not "../pages/dev";
+@source not "../pages/DevicesLab.tsx";
+@source not "../pages/GridTestView.tsx";
+@source not "../pages/SensorFamilyLab.tsx";
+@source not "../components/site";
+@source not "../pages/BetaLandingPage.tsx";
+@source not "../../site";
 
 :root {
   /* Native UI typeface on every platform. `-apple-system` is intentionally
@@ -829,116 +837,6 @@
     text-transform: uppercase;
     letter-spacing: 0.18em;
     color: var(--ui-text-tertiary);
-  }
-
-  .glass-loader {
-    display: inline-flex;
-    min-width: 0;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    text-align: center;
-  }
-
-  .glass-loader__graphic {
-    width: var(--glass-loader-size);
-    height: var(--glass-loader-size);
-    flex: none;
-    overflow: visible;
-    filter: drop-shadow(0 8px 18px rgb(var(--ui-accent-rgb, 10 132 255) / 0.18));
-    transform-origin: center;
-    animation: glass-loader-float 3s ease-in-out infinite;
-  }
-
-  .glass-loader[data-size="xs"] {
-    --glass-loader-size: 1.25rem;
-  }
-
-  .glass-loader[data-size="sm"] {
-    --glass-loader-size: 2rem;
-  }
-
-  .glass-loader[data-size="md"] {
-    --glass-loader-size: 3.5rem;
-  }
-
-  .glass-loader[data-size="lg"] {
-    --glass-loader-size: 5rem;
-  }
-
-  .glass-loader__ring {
-    stroke: rgb(var(--ui-accent-rgb, 10 132 255) / 0.13);
-    transition: stroke 300ms ease;
-  }
-
-  .glass-loader__worm {
-    stroke-dasharray: 44 1111;
-    stroke-dashoffset: 10;
-    filter: drop-shadow(0 0 5px rgb(var(--ui-accent-rgb, 10 132 255) / 0.28));
-    animation: glass-loader-worm 3s cubic-bezier(0.42, 0.17, 0.75, 0.83) infinite;
-  }
-
-  .glass-loader__stop-start {
-    stop-color: rgb(var(--ui-accent-rgb, 10 132 255));
-  }
-
-  .glass-loader__stop-end {
-    stop-color: rgb(var(--ui-accent-secondary-rgb, 90 200 250));
-  }
-
-  .glass-loader__copy {
-    margin-top: 1rem;
-    max-width: 22rem;
-  }
-
-  .glass-loader__label {
-    color: var(--ui-text-primary, #f5f5f7);
-    font-size: 0.875rem;
-    font-weight: 600;
-  }
-
-  .glass-loader__description {
-    margin-top: 0.4rem;
-    color: var(--ui-text-secondary, rgb(235 235 245 / 0.72));
-    font-size: 0.75rem;
-    line-height: 1.55;
-  }
-
-  @keyframes glass-loader-float {
-    0%,
-    100% {
-      transform: translate3d(0, 0, 0) rotate(-1deg) scale(0.99);
-    }
-
-    50% {
-      transform: translate3d(0, -1.5%, 0) rotate(1deg) scale(1.01);
-    }
-  }
-
-  @keyframes glass-loader-worm {
-    from {
-      stroke-dashoffset: 10;
-    }
-
-    25% {
-      stroke-dashoffset: 295;
-    }
-
-    to {
-      stroke-dashoffset: 1165;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .glass-loader__graphic,
-    .glass-loader__worm {
-      animation: none;
-    }
-
-    .glass-loader__worm {
-      stroke-dasharray: 150 1111;
-      stroke-dashoffset: 36;
-    }
   }
 
   /* Shared setup/onboarding language: the same themed glass used by Home. */

@@ -204,6 +204,64 @@
   font-size: 24px;
 }
 
+/* The keypad of a code sheet (shape round, sicurezza.html .pin and .keys): dots, then round keys as wide as the sheet. */
+.glass-keypad.is-round {
+  align-items: center;
+  gap: 22px;
+}
+
+.glass-keypad-dots {
+  display: flex;
+  min-height: 14px;
+  justify-content: center;
+  gap: 14px;
+}
+
+.glass-keypad-dots > i {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 2px var(--control-ink-2);
+}
+
+.glass-keypad-dots > i.is-filled {
+  background: var(--control-ink);
+  box-shadow: none;
+}
+
+.glass-keypad.glass-is-error .glass-keypad-dots > i.is-filled {
+  background: var(--state-error);
+}
+
+.glass-keypad.is-round > div {
+  width: 100%;
+  max-width: 300px;
+  gap: 16px 22px;
+  grid-auto-rows: auto;
+}
+
+.glass-keypad.is-round > div > button,
+.glass-keypad.is-round > div > span {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  font-size: 30px;
+  font-weight: 500;
+}
+
+.glass-keypad.is-round > div > button {
+  background: var(--control-track);
+}
+
+.glass-keypad.is-round > div > button.is-extra {
+  background: none;
+  color: var(--control-ink-2);
+}
+
+.glass-keypad.is-round > div > button:active:not(:disabled) {
+  background: var(--control-soft-strong);
+}
+
 /* Month */
 .glass-date {
   display: flex;

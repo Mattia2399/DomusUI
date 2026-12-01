@@ -14,7 +14,7 @@ export type PersonRecipientsState = {
 };
 
 /**
- * Read the recipient list on demand: when the picker opens and on Refresh.
+ * Read the recipient list on demand: when the sheet of the people opens, and on Riprova.
  * No polling, no subscription. A failed refresh keeps the last good list.
  */
 export function usePersonRecipients(callApi: ProfileRecipientsCallApi | undefined) {

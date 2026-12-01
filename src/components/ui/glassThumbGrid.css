@@ -1,0 +1,78 @@
+/* Pictures with their name, one chosen: impostazioni.html, Aspetto › Sfondo (.bgs-grid, .bgt). */
+/* As many tiles per line as fit, at least 96 px each: 3 on a phone as in the prototype, all of them on a wide page. */
+.glass-thumb-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 10px;
+}
+
+.glass-thumb {
+  display: flex;
+  min-width: 0;
+  min-height: var(--control-hit-min);
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--ui-text-secondary);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.glass-thumb-preview {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1 / 1.3;
+  overflow: hidden;
+  border-radius: 16px;
+}
+
+/* The picture fills the tile, clipped by it. */
+.glass-thumb-preview > * {
+  position: absolute;
+  inset: 0;
+}
+
+/* The thin border, drawn above the picture. */
+.glass-thumb-preview::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px var(--ui-separator);
+  pointer-events: none;
+}
+
+/* The ring of the chosen one, outside the tile (its own shadow is not clipped). */
+.glass-thumb.is-on .glass-thumb-preview {
+  box-shadow: 0 0 0 3px var(--ui-bg-canvas), 0 0 0 5px var(--ui-accent);
+}
+
+.glass-thumb-label {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.glass-thumb.is-on .glass-thumb-label {
+  color: var(--ui-text-primary);
+}
+
+.glass-thumb:disabled {
+  cursor: inherit;
+}
+
+.glass-thumb:focus-visible {
+  outline: none;
+}
+
+.glass-thumb:focus-visible .glass-thumb-preview {
+  outline: 2px solid var(--control-focus);
+  outline-offset: 4px;
+}

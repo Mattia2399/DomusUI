@@ -1,0 +1,52 @@
+/* GlassWeekStrip: casa.html .week and .wd. */
+.glass-week-strip {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  margin: 0;
+  border-radius: 22px;
+  padding: 12px 8px;
+  list-style: none;
+}
+
+.glass-week-strip > li {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  color: var(--ui-text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.glass-week-strip > li > b {
+  display: flex;
+  height: 34px;
+  width: 34px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 17px;
+  color: var(--ui-text-primary);
+  font-size: 17px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Today: the number in a filled circle, black in light and white in dark (DESIGN.md §4). */
+.glass-week-strip > li.is-today > b {
+  background: var(--control-on);
+  color: var(--control-on-ink);
+}
+
+.glass-week-strip-dots {
+  display: flex;
+  height: 8px;
+  gap: 3px;
+}
+
+.glass-week-strip-dots > i {
+  height: 8px;
+  width: 8px;
+  border-radius: 4px;
+}

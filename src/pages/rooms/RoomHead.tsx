@@ -4,10 +4,11 @@ import {
   BedDouble,
   BookOpen,
   Check,
-  ChevronDown,
   CookingPot,
   DoorOpen,
   Droplet,
+  Ellipsis,
+  Layers,
   Lightbulb,
   House,
   Monitor,
@@ -23,14 +24,15 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { clsx } from 'clsx';
+import { PageHeader } from '../../components/ui/PageHeader';
 import { useDevicesTranslations } from '../../i18n/devicesTranslations';
 import { useRoomsTranslations } from '../../i18n/roomsTranslations';
 import type { RoomIconKind } from './roomSummary';
 
 /*
- * The head of a room: the floor menu, the add menu and "Stanze e sezioni", the room's name
- * with a line about it, the rooms as pills, and a row of short statuses that
- * lead to their sections.
+ * The head of a room: the room's name with a line about it, and at the right the floor (an icon)
+ * and one menu to add and to manage (REGOLE-app.md §2, two tools); then the rooms as pills, and a
+ * row of short statuses that lead to their sections.
  */
 
 export const ROOM_ICONS: Record<RoomIconKind, LucideIcon> = {
@@ -95,15 +97,16 @@ function FloorMenu({ floors, selectedId, onSelect }: { floors: FloorOption[]; se
 
   return (
     <div ref={ref} className="relative">
+      {/* The whole house or a floor, as an icon: its name is spoken, and written in the menu. */}
       <button
         type="button"
-        className="dv-glass rooms-room-pill !pl-4 !pr-3.5"
+        className="page-round-button liquid-glass-control"
+        aria-label={selected?.name}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
       >
-        <span>{selected?.name}</span>
-        <ChevronDown size={16} strokeWidth={2.4} aria-hidden="true" className={clsx('transition-transform', open && 'rotate-180')} />
+        {selected?.id === 'all' ? <House aria-hidden="true" /> : <Layers aria-hidden="true" />}
       </button>
       {open ? (
         <div role="menu" aria-label={dt('floor')} className="dv-glass rooms-floor-menu flex flex-col rounded-[22px] p-1.5">
@@ -134,8 +137,8 @@ function FloorMenu({ floors, selectedId, onSelect }: { floors: FloorOption[]; se
   );
 }
 
-/** The "+" of the board: a new room, or a device brought into this one. */
-function AddMenu({ onNewRoom, onAddDevice }: { onNewRoom?: () => void; onAddDevice?: () => void }) {
+/** One menu for what the board adds and manages: a new room, a device brought into this one, "Stanze e sezioni". */
+function RoomsMenu({ onNewRoom, onAddDevice, onManage }: { onNewRoom?: () => void; onAddDevice?: () => void; onManage?: () => void }) {
   const dt = useDevicesTranslations();
   const rt = useRoomsTranslations();
   const [open, setOpen] = React.useState(false);
@@ -145,22 +148,23 @@ function AddMenu({ onNewRoom, onAddDevice }: { onNewRoom?: () => void; onAddDevi
   const items = [
     onNewRoom ? { key: 'room', label: rt('newRoom'), Icon: House, run: onNewRoom } : null,
     onAddDevice ? { key: 'device', label: dt('addAccessory'), Icon: Plus, run: onAddDevice } : null,
+    onManage ? { key: 'manage', label: rt('manageRoomsSections'), Icon: SlidersHorizontal, run: onManage } : null,
   ].filter((item): item is NonNullable<typeof item> => item !== null);
   if (items.length === 0) return null;
   return (
     <div ref={ref} className="relative">
       <button
         type="button"
-        className="dv-glass dv-round !h-11 !w-11"
-        aria-label={rt('add')}
+        className="page-round-button liquid-glass-control"
+        aria-label={rt('addAndManage')}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
       >
-        <Plus size={20} strokeWidth={2.2} aria-hidden="true" />
+        <Ellipsis aria-hidden="true" />
       </button>
       {open ? (
-        <div role="menu" aria-label={rt('add')} className="dv-glass rooms-add-menu">
+        <div role="menu" aria-label={rt('addAndManage')} className="dv-glass rooms-add-menu">
           {items.map(({ key, label, Icon, run }) => (
             <button
               key={key}
@@ -210,7 +214,6 @@ export function RoomHead({
   onManage?: () => void;
 }) {
   const dt = useDevicesTranslations();
-  const rt = useRoomsTranslations();
   const goTo = (target: string | null) => {
     if (!target) return;
     const reduce = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -219,25 +222,17 @@ export function RoomHead({
 
   return (
     <>
-      <div className="rooms-head">
-        <div className="rooms-head-tools">
-          <FloorMenu floors={floors} selectedId={selectedFloorId} onSelect={onSelectFloor} />
-          <div className="flex gap-2.5">
-            <AddMenu onNewRoom={onNewRoom} onAddDevice={onAddDevice} />
-            {onManage ? (
-              <button type="button" className="dv-glass dv-round !h-11 !w-11" aria-label={rt('manageRoomsSections')} onClick={onManage}>
-                <SlidersHorizontal size={18} strokeWidth={2.2} aria-hidden="true" />
-              </button>
-            ) : null}
-          </div>
-        </div>
-        <div className="rooms-head-title">
-          <h1 className="rooms-title" aria-live="polite">
-            {name}
-          </h1>
-          <p className="dv-t2 m-0 text-base font-medium">{subtitle}</p>
-        </div>
-      </div>
+      <PageHeader
+        className="rooms-head"
+        title={<span aria-live="polite">{name}</span>}
+        detail={subtitle}
+        tools={
+          <>
+            <FloorMenu floors={floors} selectedId={selectedFloorId} onSelect={onSelectFloor} />
+            <RoomsMenu onNewRoom={onNewRoom} onAddDevice={onAddDevice} onManage={onManage} />
+          </>
+        }
+      />
 
       <nav aria-label={dt('roomsNav')} className="rooms-strip">
         {rooms.map((room) => {

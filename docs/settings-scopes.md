@@ -24,7 +24,7 @@ Anche **dispositivo ≠ persona**: su un tablet a parete condiviso le
 impostazioni DEVICE (Alimentazione, Kiosk, Screensaver, in futuro la
 modalità pannello e il timeout della sessione personale) appartengono al
 tablet e non seguono chi lo usa; chi può cambiarle lo decide l'autorità della
-sessione.
+sessione ([pannello condiviso](shared-wall-panel-identity.md)).
 
 Ogni configurazione ha tre dimensioni indipendenti:
 
@@ -152,18 +152,18 @@ Si apre dalla card account in cima a Impostazioni (`/settings/profile`).
 | Dashboard | CORE | `/settings/dashboard` | Casa condivisa HA | `edit_dashboard` |
 | Piani e stanze | CORE | `/settings/floors` | Registri HA | tutti (modifiche con `manage_rooms`) |
 | Persone e accessi | CORE | `/settings/access` | Registri HA | `manage_rooms` |
-| Sicurezza | CORE | `/settings/safety` | Casa condivisa HA (sezione `security`) e codici locali delle card | `manage_security_config` |
+| Sicurezza | CORE | `/security/settings` | Scelte locali del Centro sicurezza e preferenze avvisi condivise | `manage_security_config` |
 | Raccolta rifiuti | WASTE | `/settings/home/waste-collection` | Store `domusos.waste_collection.v1` | tutti (modifiche con `manage_rooms`) |
 
-Sicurezza è del core: sceglie allarme, sensori e telecamere del Centro
-sicurezza nel documento della casa, senza backend né Store propri.
+Sicurezza è del core: la scelta di allarme, sensori e telecamere resta nella funzione.
+`/security/codes` contiene i codici locali delle card e il collegamento alle conferme personali.
 
 ### Configurazione HOUSE dentro le app
 
 | Configurazione | Owner | Dove si modifica | Autorità | Permesso |
 | --- | --- | --- | --- | --- |
 | Energia | ENERGY | Consumi › Energia (impostazioni nella pagina) | Store `domusos.energy.v2` | `manage_energy` |
-| Irrigazione | IRRIGATION | App Gallery › Irrigazione › Impostazioni (`/appgallery/irrigation/settings`) | Store `domusos.irrigation.v1` | `edit_dashboard` |
+| Irrigazione | IRRIGATION | App Gallery › Irrigazione › Impostazioni (`/irrigation/settings`) | Store `domusos.irrigation.v1` | `edit_dashboard` |
 
 Sono HOUSE ma non compaiono in Impostazioni: la loro configurazione resta
 l'unica autorità, dentro l'app.
@@ -184,11 +184,10 @@ l'unica autorità, dentro l'app.
 | --- | --- | --- | --- |
 | Aspetto (tema e sfondo) | `/settings/device/appearance` | `ha.dashboard.theme`, `ha.dashboard.background` | tutti |
 | Lingua | `/settings/device/language` | `domusui.language.v1` | tutti |
-| Screensaver | `/settings/device/screensaver` | `domusui.screensaver.v1` | tutti |
-| Modalità Kiosk | `/settings/device/kiosk` | `domusui.kiosk.v1` | tutti |
-| Alimentazione e ricarica | `/settings/device/power` | `domusui.client_id.v1` (solo il riferimento del dispositivo); la configurazione è nello Store `domusos.device_power.v1` | amministratori HA |
+| Usare come pannello: Screensaver e Modalità Kiosk | `/settings/device/panel` | `domusui.screensaver.v1`, `domusui.kiosk.v1` | tutti |
+| Usare come pannello: Alimentazione e ricarica | `/settings/device/panel` | `domusui.client_id.v1` (solo il riferimento del dispositivo); la configurazione è nello Store `domusos.device_power.v1` | amministratori HA |
 | Avvisi e attenzione | `/settings/attention` | `ha.dashboard.homeAttention.v1` | `edit_dashboard` |
-| Avanzate e supporto | `/settings/advanced` | `ha.dashboard.developerMode.v2`, `ha.dashboard.cardSizingEngine` | `developer_mode` |
+| Informazioni: gruppo Avanzate | `/settings/about` | `ha.dashboard.developerMode.v2`, `ha.dashboard.cardSizingEngine` | `developer_mode` |
 
 `/settings/device` apre la pagina Impostazioni sul gruppo Questo dispositivo.
 
@@ -235,7 +234,8 @@ Sono DEVICE di fatto e oggi si cambiano dove si usano:
 | `/profile/themes` | `/settings/device/appearance` |
 | `/profile/language` | `/settings/device/language` |
 | `/settings/home` | pagina Impostazioni (invariato) |
-| `/settings/security` | `/settings/safety` (invariato) |
+| `/settings/security` | `/security/codes` |
+| `/settings/safety` | `/security/settings` |
 
 Il reindirizzo sostituisce la voce della cronologia (`replace`): Indietro non
 riporta all'indirizzo vecchio e non può nascere un ciclo. Le altre route non

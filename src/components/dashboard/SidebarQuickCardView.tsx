@@ -14,6 +14,8 @@ import {
 import { useI18n } from '../../i18n/I18nProvider';
 import type { HomeAttentionItem } from '../homeAttention/homeAttentionEngine';
 import GlassBottomSheet from '../ui/GlassBottomSheet';
+import { GlassSkeleton } from '../ui/GlassSkeleton';
+import { WASTE_ROUTES } from '../../navigation/functionRoutes';
 import {
   formatCollectionDate,
   formatCollectionDay,
@@ -338,7 +340,7 @@ export function SidebarQuickCard({ kind, data, preview = false, onChange, onOpen
   const renderEnergy = () => {
     const energy = data.energy;
     if (energy.status === 'loading') {
-      return <StatusRow icon={Zap} title={t('navigation.quick.kind.energy')} detail={t('navigation.quick.energyLoading')} />;
+      return <GlassSkeleton shape="rows" count={1} label={t('navigation.quick.energyLoading')} />;
     }
     if (energy.status === 'unavailable') {
       return (
@@ -407,7 +409,7 @@ export function SidebarQuickCard({ kind, data, preview = false, onChange, onOpen
           icon={Recycle}
           title={t('navigation.quick.kind.waste')}
           detail={t('navigation.quick.wasteNotConfigured')}
-          action={<PillButton onClick={() => open('/settings/home/waste-collection')}>{t('navigation.quick.open')}</PillButton>}
+          action={<PillButton onClick={() => open(WASTE_ROUTES.calendar)}>{t('navigation.quick.open')}</PillButton>}
         />
       );
     }

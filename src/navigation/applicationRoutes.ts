@@ -11,17 +11,20 @@ export const SIDEBAR_PATH_ICON_KEYS = [
   'light',
   'climate',
   'media',
+  'cube',
+  'irrigation',
 ] as const;
 
 export type SidebarQuickPathIconKey = (typeof SIDEBAR_PATH_ICON_KEYS)[number];
 
 export const APPLICATION_ROUTE_IDS = [
-  'appgallery',
   'home',
   'rooms',
+  'casa',
   'automation',
   'security',
   'consumi',
+  'irrigation',
 ] as const;
 
 export type ApplicationRouteId = (typeof APPLICATION_ROUTE_IDS)[number];
@@ -33,8 +36,6 @@ export type SidebarQuickPath = {
   icon: SidebarQuickPathIconKey;
 };
 
-export type SidebarQuickPathCustomization = Partial<Pick<SidebarQuickPath, 'label' | 'icon'>>;
-
 type ApplicationRouteDefinition = Readonly<{
   id: ApplicationRouteId;
   label: string;
@@ -43,12 +44,15 @@ type ApplicationRouteDefinition = Readonly<{
 }>;
 
 export const APPLICATION_ROUTE_REGISTRY: readonly ApplicationRouteDefinition[] = [
-  { id: 'appgallery', label: 'App Gallery', path: '/appgallery', icon: 'dashboard' },
-  { id: 'home', label: 'Home', path: '/home', icon: 'home' },
+  { id: 'home', label: 'Dashboard', path: '/home', icon: 'home' },
   { id: 'rooms', label: 'Stanze', path: '/rooms', icon: 'rooms' },
+  // The house and its functions (Sicurezza, Clima, Energia, Irrigazione, Rifiuti) and tools.
+  { id: 'casa', label: 'Casa', path: '/casa', icon: 'cube' },
   { id: 'automation', label: 'Automazioni', path: '/automations', icon: 'automation' },
   { id: 'security', label: 'Sicurezza', path: '/security', icon: 'security' },
   { id: 'consumi', label: 'Consumi', path: '/consumi', icon: 'chart' },
+  // A function of Casa that can also stand in the bar (Impostazioni › Barra di navigazione).
+  { id: 'irrigation', label: 'Irrigazione', path: '/irrigation', icon: 'irrigation' },
 ] as const;
 
 const ROUTE_BY_ID = new Map(APPLICATION_ROUTE_REGISTRY.map((route) => [route.id, route] as const));
@@ -56,14 +60,14 @@ const ROUTE_BY_PATH = new Map(APPLICATION_ROUTE_REGISTRY.map((route) => [route.p
 
 const LEGACY_ID_ALIASES: Readonly<Record<string, ApplicationRouteId>> = {
   dashboard: 'home',
-  devices: 'appgallery',
+  devices: 'casa',
 };
 
 const LEGACY_PATH_ALIASES: Readonly<Record<string, string>> = {
   '/example': '/home',
   '/automation': '/automations',
-  '/appgalley': '/appgallery',
-  '/devices': '/appgallery',
+  '/appgalley': '/casa',
+  '/devices': '/casa',
 };
 
 function normalizeRoutePath(value: string) {
@@ -89,82 +93,8 @@ function resolveRouteDefinition(idValue: unknown, pathValue: unknown) {
   return ROUTE_BY_PATH.get(normalizeRoutePath(pathValue)) ?? null;
 }
 
-function normalizeSidebarIcon(value: unknown, fallback: SidebarQuickPathIconKey): SidebarQuickPathIconKey {
-  if (typeof value === 'string') {
-    const normalized = value.trim().toLowerCase();
-    if ((SIDEBAR_PATH_ICON_KEYS as readonly string[]).includes(normalized)) {
-      return normalized as SidebarQuickPathIconKey;
-    }
-  }
-  return fallback;
-}
-
-function isLegacyDefaultSidebarPreset(value: unknown[]) {
-  const expected = [
-    ['dashboard', '/home'],
-    ['devices', '/devices'],
-    ['rooms', '/rooms'],
-    ['automation', '/automations'],
-    ['security', '/security'],
-    ['help', '/help'],
-  ] as const;
-
-  return (
-    value.length === expected.length &&
-    expected.every(([id, path], index) => {
-      const entry = value[index];
-      if (!entry || typeof entry !== 'object') {
-        return false;
-      }
-      const candidate = entry as Record<string, unknown>;
-      return (
-        candidate.id === id &&
-        typeof candidate.path === 'string' &&
-        candidate.path.trim().toLowerCase().replace(/\/+$/, '') === path
-      );
-    })
-  );
-}
-
 export function createDefaultSidebarPaths(): SidebarQuickPath[] {
   return APPLICATION_ROUTE_REGISTRY.map((route) => ({ ...route }));
-}
-
-export function sanitizeSidebarQuickPaths(value: unknown): SidebarQuickPath[] {
-  if (!Array.isArray(value)) {
-    return createDefaultSidebarPaths();
-  }
-  if (isLegacyDefaultSidebarPreset(value)) {
-    return createDefaultSidebarPaths();
-  }
-
-  const routeIds = new Set<ApplicationRouteId>();
-  const sanitized: SidebarQuickPath[] = [];
-
-  value.forEach((entry) => {
-    if (!entry || typeof entry !== 'object') {
-      return;
-    }
-
-    const candidate = entry as Record<string, unknown>;
-    const route = resolveRouteDefinition(candidate.id, candidate.path);
-    if (!route || routeIds.has(route.id)) {
-      return;
-    }
-
-    routeIds.add(route.id);
-    sanitized.push({
-      id: route.id,
-      label:
-        typeof candidate.label === 'string' && candidate.label.trim()
-          ? candidate.label.trim()
-          : route.label,
-      path: route.path,
-      icon: normalizeSidebarIcon(candidate.icon, route.icon),
-    });
-  });
-
-  return sanitized.length > 0 ? sanitized : createDefaultSidebarPaths();
 }
 
 export function resolveApplicationRoutePath(id: unknown, path?: unknown): string | null {

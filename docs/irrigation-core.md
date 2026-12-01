@@ -5,6 +5,20 @@ Domus UI Home Assistant integration. The browser is only a client: schedules,
 queues, deadlines, safety checks, and actuator verification continue to run
 inside Home Assistant when every Domus UI screen is closed.
 
+Named programs live in `config.programs`. Each has `id`, `name`, `enabled`,
+`days`, one local `startTime`, and ordered `zones: [{zoneId, minutes}]`.
+One program opens only one of its zones at a time. Different programs may use
+the configured global `maxConcurrentZones` capacity. A program snapshots its
+zone durations when it starts; subsequent configuration edits affect future
+runs only. Existing per-zone schedules migrate to one single-zone program per
+zone and start time, preserving simultaneous starts.
+
+`settings.seasonalPercent` accepts 50–150, defaults to 100, and applies only
+to program runs. Effective minutes are rounded to the nearest minute and
+bounded to 1 and the configured maximum. Manual `start_zone` durations stay
+exactly as requested. `get_state.nextRuns` previews corrected durations;
+`programRuns` and sessions expose the active program and zone position.
+
 This first Core release intentionally excludes pump control, flow monitoring,
 weather-based adjustment, soil-based automatic adjustment, Cycle & Soak, and
 robot lawn mower support. It follows conservative controller design principles
@@ -43,7 +57,8 @@ starting the same schedule twice during daylight-saving transitions.
 After an integration reload or Home Assistant restart, Domus Core closes the
 actuators associated with previously active sessions, records every visible
 session as interrupted, clears the queue, and remains stopped. Interrupted
-cycles are never resumed automatically.
+cycles are never resumed automatically. If closure cannot be confirmed, the
+engine remains in `fault`; restart does not downgrade the fault to `stopped`.
 
 ## Home Assistant API
 
@@ -54,15 +69,23 @@ Authenticated WebSocket commands:
 - `domusos/irrigation/get_state`
 - `domusos/irrigation/subscribe`
 - `domusos/irrigation/start_zone`
+- `domusos/irrigation/start_program` (`program_id`, optional `request_id`)
+- `domusos/irrigation/skip_next` (optional `program_id`)
+- `domusos/irrigation/cancel_skip` (`skip_id`)
 - `domusos/irrigation/stop_zone`
 - `domusos/irrigation/pause`
 - `domusos/irrigation/resume`
 - `domusos/irrigation/stop_all`
+- `domusos/irrigation/preview_legacy_migration` (Owner/Admin, read-only)
+- `domusos/irrigation/confirm_legacy_migration` (Owner/Admin, explicit confirmation)
 - `domusos/irrigation/prepare_legacy_removal` (Owner/Admin)
 
 Home Assistant actions expose the same manager and checks:
 
 - `domusos.start_irrigation_zone`
+- `domusos.start_irrigation_program`
+- `domusos.skip_next_irrigation`
+- `domusos.cancel_irrigation_skip`
 - `domusos.stop_irrigation_zone`
 - `domusos.pause_irrigation`
 - `domusos.resume_irrigation`
@@ -81,21 +104,57 @@ The authoritative versioned store is `domusos.irrigation.v1`. Changes use an
 optimistic revision, so one client cannot silently overwrite a newer update.
 Manual request IDs are retained in the Store as a bounded idempotency ledger.
 The local browser copy is only a display cache and Demo uses a separate key.
+The Store key and wrapper version stay at v1 to load existing installations;
+the inner document is version 2 and explicitly migrates version 1 zone
+schedules and processed occurrence IDs. Skips persist by occurrence ID until
+that occurrence is reached or the user cancels the returned skip ID.
 
-On first connection Domus UI can migrate the irrigation section from
-`domusos.app-configurations.v1`. Before the Core scheduler is enabled, the
-manager also detects only legacy automations carrying both known Domus UI
-markers:
+On first connection the previous irrigation section in
+`domusos.app-configurations.v1` is read as a proposal, never automatically saved.
+An administrator opens **Review the switch**, reviews the server inventory and
+confirms the handover. **Later** leaves the old configuration and automations
+unchanged. The old shared configuration and automation definitions are never deleted.
 
-- an `irrigation_` unique ID;
-- an `Irrigazione Smart:` name.
+The inventory includes automation registry entries with an `irrigation_` unique
+ID and previously recorded legacy IDs. Names are display-only: renaming an old
+automation must not make it disappear from the safety check. Prefix matches are
+shown for explicit admin review, never silently taken over.
 
-Those automations are turned off persistently and listed in Domus UI so an
-Admin can review and delete them from Home Assistant. Earlier Core builds also
-hid them through the entity registry; the migration guide now removes that
-visibility flag, reloads the automation integration, and verifies they remain
-off before opening the supported Automation editor. Domus UI no longer writes
-the internal `/api/config/automation/config` endpoint.
+`preview_legacy_migration(config, expected_revision)` returns a read-only inventory,
+active/unknown valves and a five-minute token bound to the authenticated admin,
+revision, configuration and inventory. Only `confirm_legacy_migration(token,
+confirmed=true)` can perform the handover. The old `save_config(migrate_legacy=true)`
+path is rejected; ordinary save, resume, start and unattributed HA services never
+grant migration consent. With no legacy candidates a fresh installation needs no
+takeover. Existing completed installations retain their programs and behavior
+while their recorded old automations are inactive.
+
+All handovers share the manager lock. The additive `legacyMigration` journal is
+persisted before external changes. Configuration/revision commit only after
+all old automations are inactive and configured/referenced valves are closed.
+Running Core sessions, open valves and unknown valve states block the handover;
+the migration sends no actuator commands. On a partial failure, old configuration
+and revision remain intact, the Core stays stopped and a new preview can retry.
+Pending migrations become failed on restart and require renewed admin confirmation.
+Interrupted Core valves still go through their close watchdog before a journal
+write can fail.
+
+New registry disables use `USER`, with intent and application recorded in
+`legacyRegistryDisables` against the registry ID, unique ID and operation ID.
+Existing `USER`, `INTEGRATION` and `DEVICE` disables are preserved. Domus never
+automatically clears a registry disable or reloads all automations: doing so can
+arm YAML with `initial_state: true`. Even known owned disables stay in place
+until an administrator handles removal in HA. Historical `INTEGRATION` ownership
+is ambiguous and is never inferred from that enum alone.
+
+Registry/state events and checks before resume and valve opening stop Core if
+an old scheduler becomes unsafe. For new handovers, clearing a registry disable
+itself invalidates the verified handover, even before an automation turns on.
+This protects software scheduling; it cannot provide an atomic physical interlock
+with arbitrary external automations or a powered-down actuator.
+
+See [migration safety and validation](irrigation-migration-safety.md). No internal
+`/api/config/automation/config` writes are used.
 
 ## Important physical limitation
 

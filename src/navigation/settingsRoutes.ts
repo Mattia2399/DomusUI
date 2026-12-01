@@ -7,9 +7,10 @@
 export const DEVICE_SETTINGS_ROUTE = '/settings/device';
 export const DEVICE_APPEARANCE_ROUTE = '/settings/device/appearance';
 export const DEVICE_LANGUAGE_ROUTE = '/settings/device/language';
-export const DEVICE_POWER_ROUTE = '/settings/device/power';
-export const DEVICE_SCREENSAVER_ROUTE = '/settings/device/screensaver';
-export const DEVICE_KIOSK_ROUTE = '/settings/device/kiosk';
+/** The entries of the app bar on this device (navigation/navigationBarPreferences.ts). */
+export const DEVICE_NAVIGATION_ROUTE = '/settings/device/navigation';
+/** Usare come pannello: Kiosk, screensaver and smart charging in one page. */
+export const DEVICE_PANEL_ROUTE = '/settings/device/panel';
 
 /** The Profile opens from the account card at the top of Settings. */
 export const PROFILE_ROUTE = '/settings/profile';
@@ -27,6 +28,8 @@ export function isProfileSettingsRoute(route: string): boolean {
  * browser, so they live in Settings › This device. Old links keep working.
  */
 const LEGACY_SETTINGS_ROUTE_REDIRECTS: Readonly<Record<string, string>> = {
+  '/settings/security': '/security/codes',
+  '/settings/safety': '/security/settings',
   '/profile': '/settings',
   '/profilo': '/settings',
   '/profile/personal': `${PROFILE_ROUTE}/personal`,
@@ -35,6 +38,14 @@ const LEGACY_SETTINGS_ROUTE_REDIRECTS: Readonly<Record<string, string>> = {
   '/profile/security': `${PROFILE_ROUTE}/security`,
   '/profile/themes': DEVICE_APPEARANCE_ROUTE,
   '/profile/language': DEVICE_LANGUAGE_ROUTE,
+  // Kiosk, Screensaver and Alimentazione e ricarica are one page now, Usare come pannello.
+  '/settings/device/screensaver': DEVICE_PANEL_ROUTE,
+  '/settings/device/kiosk': DEVICE_PANEL_ROUTE,
+  '/settings/device/power': DEVICE_PANEL_ROUTE,
+  // Avanzate e supporto is in Informazioni (the advanced group) and Supporto e feedback.
+  '/settings/advanced': '/settings/about',
+  // Raccolta rifiuti left Impostazioni: it is the configuration of Rifiuti, in Casa.
+  '/settings/home/waste-collection': '/casa?waste=calendar',
 };
 
 /** Where an old address now lives, or null when the address is current. */

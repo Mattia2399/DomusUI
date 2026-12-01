@@ -8,7 +8,8 @@ import { panelKindOfDevice } from '../panels/registry';
 import { DeviceCardShell, deviceCardSize, type DeviceCardFormat } from './DeviceCardShell';
 import { LevelBar } from './LevelBar';
 import { deviceIconLabel, formatDeviceStatus } from './deviceText';
-import { withTimer, type DeviceTimer } from '../model/deviceTimer';
+import { withScheduledTimer, withTimer, type DeviceTimer, type ScheduledDeviceTimer } from '../model/deviceTimer';
+import { useI18n } from '../../../i18n/I18nProvider';
 
 /*
  * A plug, switch, fan, cover or humidifier in the three sizes of the board
@@ -68,6 +69,8 @@ export type DeviceCardProps = {
   hiddenItem?: boolean;
   /** Its switch-off timer: the status says when it turns off. */
   timer?: DeviceTimer | null;
+  /** Its timer still to start: off, the status says when it turns on. */
+  scheduledTimer?: ScheduledDeviceTimer | null;
   timerNow?: number;
   onAction: (action: DeviceAction) => void;
   onOpenPanel?: () => void;
@@ -82,17 +85,23 @@ export function DeviceCard({
   selected = false,
   hiddenItem = false,
   timer = null,
+  scheduledTimer = null,
   timerNow = Date.now(),
   onAction,
   onOpenPanel,
   onSelect,
 }: DeviceCardProps) {
   const dt = useDevicesTranslations();
-  const status = model.on ? withTimer(formatDeviceStatus(model, dt), timer, timerNow, dt) : formatDeviceStatus(model, dt);
+  const { locale } = useI18n();
+  const status = model.on
+    ? withTimer(formatDeviceStatus(model, dt), timer, timerNow, dt)
+    : withScheduledTimer(formatDeviceStatus(model, dt), scheduledTimer, timerNow, locale, dt, 'short');
+  // What a screen reader says: the whole sentence of a timer to come.
+  const spoken = model.on ? status : withScheduledTimer(formatDeviceStatus(model, dt), scheduledTimer, timerNow, locale, dt);
   const hasPanel = deviceHasPanel(model);
   const iconLabel = deviceIconLabel(model, dt);
   const label = protectedPlug ? dt('protectedSuffix', { label: iconLabel }) : iconLabel;
-  const openLabel = dt('controlsOf', { name: model.name, status: protectedPlug ? dt('protectedSuffix', { label: status }) : status });
+  const openLabel = dt('controlsOf', { name: model.name, status: protectedPlug ? dt('protectedSuffix', { label: spoken }) : spoken });
   const size = deviceCardSize(format);
   const live = !editing && model.available;
   const lit = model.on && model.available;

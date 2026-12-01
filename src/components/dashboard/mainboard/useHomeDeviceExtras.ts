@@ -18,6 +18,7 @@ const NO_IDS: string[] = [];
 export function useHomeDeviceExtras({
   runtimeMode,
   demo,
+  connected,
   canManage,
   states,
   deviceIdOf,
@@ -28,6 +29,8 @@ export function useHomeDeviceExtras({
 }: {
   runtimeMode: DashboardRuntimeMode;
   demo: boolean;
+  /** Home Assistant is connected: the timers are asked only then (useDeviceTimers). */
+  connected: boolean;
   canManage: boolean;
   states: MockEntityStateMap;
   deviceIdOf: (entityId: string) => string | null | undefined;
@@ -39,11 +42,13 @@ export function useHomeDeviceExtras({
   const canProtect = canManage || demo;
   const { protectedIds, setProtectedIds } = useProtectedEntities(runtimeMode, canProtect, NO_IDS);
   const protectedSet = React.useMemo(() => new Set(protectedIds), [protectedIds]);
-  const timers = useDeviceTimers({ demo, isOn, onCallApi, onSubscribeApi, onDemoSwitch });
+  const timers = useDeviceTimers({ demo, connected, isOn, onCallApi, onSubscribeApi, onDemoSwitch });
   const setTimerNow = React.useRef(timers.setTimer);
+  const scheduleTimerNow = React.useRef(timers.scheduleTimer);
   React.useEffect(() => {
     setTimerNow.current = timers.setTimer;
-  }, [timers.setTimer]);
+    scheduleTimerNow.current = timers.scheduleTimer;
+  }, [timers.setTimer, timers.scheduleTimer]);
   const [confirmOff, setConfirmOff] = React.useState<{ name: string; turnOff: () => void } | null>(null);
 
   const meters = React.useMemo(
@@ -75,8 +80,11 @@ export function useHomeDeviceExtras({
       timersAvailable: timers.available,
       timerDomains: timers.domains,
       setTimer: (entityId, minutes) => void setTimerNow.current(entityId, minutes),
+      scheduled: timers.scheduled,
+      canScheduleTimer: timers.canSchedule,
+      scheduleTimer: (entityId, startsAt, minutes) => void scheduleTimerNow.current(entityId, startsAt, minutes),
     }),
-    [canProtect, deviceIdOf, protectedSet, setProtectedIds, steadyMeters, timers.available, timers.domains, timers.now, timers.timers],
+    [canProtect, deviceIdOf, protectedSet, setProtectedIds, steadyMeters, timers.available, timers.canSchedule, timers.domains, timers.now, timers.scheduled, timers.timers],
   );
 
   return { extras, confirmOff, closeConfirmOff: () => setConfirmOff(null) };

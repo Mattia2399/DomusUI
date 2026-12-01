@@ -17,7 +17,7 @@ import { hueToRgb, lightRgb, rgbCss } from '../../model/tileColor';
 import type { PanelControl, PanelEntry } from '../registry';
 import { PanelHeroValue } from '../shell/PanelHero';
 import { accentOf, ICON, useTimerControl } from './shared';
-import type { DeviceTimer } from '../../model/deviceTimer';
+import type { DeviceTimer, ScheduledDeviceTimer } from '../../model/deviceTimer';
 import { usePanelSpecTranslations } from '../../../../i18n/panelSpecTranslations';
 import './light.css';
 
@@ -40,8 +40,10 @@ export type LightPanelInput = {
   onExtraAction?: (action: LightExtraAction) => void;
   /** The switch-off timer, when the integration runs them for lights. */
   timer?: DeviceTimer | null;
+  scheduledTimer?: ScheduledDeviceTimer | null;
   timerNow?: number;
   onSetTimer?: (minutes: number) => void;
+  onScheduleTimer?: (startsAt: number, minutes: number) => void;
 };
 
 const TONE_PRESETS = [2700, 4000, 5500];
@@ -49,7 +51,7 @@ const FLASH_MS = 1700;
 const WHITES_GRADIENT = 'linear-gradient(to top, rgb(255 168 64), rgb(230 197 160), rgb(205 226 255))';
 const WHITE_FILL = { background: '#ffffff' };
 
-function useLightSpec({ model, roomName, extras, onAction, onExtraAction, timer, timerNow, onSetTimer }: LightPanelInput) {
+function useLightSpec({ model, roomName, extras, onAction, onExtraAction, timer, scheduledTimer, timerNow, onSetTimer, onScheduleTimer }: LightPanelInput) {
   const dt = useDevicesTranslations();
   const sp = usePanelSpecTranslations();
   const { t } = useI18n();
@@ -121,7 +123,7 @@ function useLightSpec({ model, roomName, extras, onAction, onExtraAction, timer,
   const hasColors = model.caps === 'color';
   const hasWhites = model.caps === 'ct' || (hasColors && model.hasWhites !== false);
   // The switch-off timer: only when the server says it switches lights off.
-  const timerControls = useTimerControl(timer, timerNow, onSetTimer);
+  const timerControls = useTimerControl(timer, scheduledTimer, timerNow, onSetTimer, onScheduleTimer, { name: model.name, feminine: true });
   const controls: PanelControl[] = [...timerControls];
   if (hasWhites) {
     controls.push({

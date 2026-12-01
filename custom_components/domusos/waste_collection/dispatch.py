@@ -19,10 +19,11 @@ from datetime import date
 from typing import Any
 
 from ..notifications import (
-    DispatchResult,
+    NotificationAppearance,
     NotificationRequest,
     NotificationRouter,
-    RecipientStatus,
+    overall_status,
+    person_summary,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -49,35 +50,13 @@ def build_waste_dedupe_key(collection_day: date, waste_type_ids: Iterable[str]) 
     return f"waste:reminder:{collection_day.isoformat()}:sha256-{digest}:evening"
 
 
-def overall_status(result: DispatchResult) -> str:
-    """One word for the whole reminder: delivered, partial, failed or skipped."""
-    statuses = [item.status for item in result.results]
-    if statuses and all(status is RecipientStatus.DELIVERED for status in statuses):
-        return "delivered"
-    if any(status in (RecipientStatus.DELIVERED, RecipientStatus.PARTIAL) for status in statuses):
-        return "partial"
-    if any(status is RecipientStatus.FAILED for status in statuses):
-        return "failed"
-    return "skipped"
-
-
-def person_summary(result: DispatchResult) -> list[dict[str, Any]]:
-    """Per person outcome without any device detail: what an administrator may see."""
-    summary: list[dict[str, Any]] = []
-    for item in result.results:
-        entry: dict[str, Any] = {"person_id": item.person_id, "status": item.status.value}
-        if item.reason is not None:
-            entry["reason"] = item.reason.value
-        summary.append(entry)
-    return summary
-
-
 async def async_send_to_recipients(
     router: NotificationRouter,
     recipients: list[str],
     title: str,
     message: str,
     dedupe_key: str | None,
+    appearance: NotificationAppearance | None = None,
 ) -> dict[str, Any]:
     """Send one Waste notification to people; the router resolves their devices."""
     request = NotificationRequest.create(
@@ -87,6 +66,7 @@ async def async_send_to_recipients(
         title=title,
         message=message,
         dedupe_key=dedupe_key,
+        appearance=appearance,
     )
     result = await router.async_send(request)
     status = overall_status(result)

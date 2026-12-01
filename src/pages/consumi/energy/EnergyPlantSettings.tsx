@@ -1,5 +1,6 @@
 import React from 'react';
-import { LoaderCircle, Search } from 'lucide-react';
+import { Search } from 'lucide-react';
+import { GlassLoader } from '../../../components/ui/GlassLoader';
 import type { MockEntityStateMap } from '../../../types/ha';
 import {
   ENERGY_MODULES,
@@ -159,7 +160,7 @@ export function EnergyPlantSettings({
         </button>
         <div className="w-full text-right">
           {status.saving ? (
-            <p role="status" className={`inline-flex items-center gap-2 ${UI.muted}`}><LoaderCircle className={UI.spin} aria-hidden="true" /> {c('Salvataggio…')}</p>
+            <p role="status" className={`inline-flex items-center gap-2 ${UI.muted}`}><GlassLoader size="sm" /> {c('Salvataggio…')}</p>
           ) : status.message ? (
             <p role={status.error ? 'alert' : 'status'} className={status.error ? ERROR_TEXT : 'text-xs text-[color:var(--ui-success)]'}>{status.message}</p>
           ) : null}

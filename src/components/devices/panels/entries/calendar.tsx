@@ -15,6 +15,7 @@ import {
 } from '../../../../services/calendarClient';
 import { CalendarEventForm, eventLook, initialForm, toDisplayDate, type EventFormState } from '../../../settings/CalendarEventForm';
 import { GlassButton } from '../../../ui/GlassButton';
+import { GlassSkeleton } from '../../../ui/GlassSkeleton';
 import { localIsoDay, nextSevenDays, WeekDayStrip, type WeekDayBadge } from '../../../ui/WeekDayStrip';
 import type { PanelControl, PanelEntry, PanelSpec } from '../registry';
 import { PanelFitList } from './fitList';
@@ -136,7 +137,7 @@ function useCalendarSpec({ name, entityId, supportedFeatures, agenda, wasteTypes
   }
   const dayRows =
     agenda.status === 'loading'
-      ? [<p key="loading" className="panel-screen-note">{t('calendar.panel.loading')}</p>]
+      ? [<GlassSkeleton key="loading" shape="rows" label={t('calendar.panel.loading')} />]
       : activeEvents.length === 0
         ? [
             <div key="empty" className="panel-event">

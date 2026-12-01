@@ -1,7 +1,7 @@
 import React from 'react';
+import { GlassSkeleton } from '../ui/GlassSkeleton';
 import { useCan } from '../../security/AccessControlProvider';
 import { AccessRestrictedCard } from '../access/AccessScreens';
-import { ClimateCard } from './ClimateCard';
 import { LightCard } from './LightCard';
 import { SwitchCard } from './SwitchCard';
 import { FanCard } from './FanCard';
@@ -30,6 +30,9 @@ import type { MockEntityState } from '../../types/ha';
 // The cards of a room, drawn on a Home with the v2 metrics; legacy Homes never load them.
 const GridV2DeviceCard = React.lazy(() => import('./GridV2DeviceCard'));
 const GridV2ScenesCard = React.lazy(() => import('./GridV2ScenesCard'));
+const LegacyClimateCard = React.lazy(() =>
+  import('./ClimateCard').then(({ ClimateCard }) => ({ default: ClimateCard })),
+);
 const GRID_V2_SHARED_CARD_KINDS = new Set<Widget['kind']>([
   'light', 'switch', 'fan', 'humidifier', 'cover', 'climate', 'sensor', 'lock', 'camera', 'media',
   'alarm', 'vacuum', 'calendar', 'members',
@@ -192,7 +195,7 @@ function WidgetCardRendererComponent(props: WidgetCardRendererProps) {
       }),
     });
     return (
-      <React.Suspense fallback={<div className="h-full w-full" aria-hidden="true" />}>
+      <React.Suspense fallback={<GlassSkeleton shape="card" className="h-full w-full" />}>
         <GridV2DeviceCard
           {...props}
           format={format}
@@ -211,26 +214,28 @@ function WidgetCardRendererComponent(props: WidgetCardRendererProps) {
 
   if (widget.kind === 'climate') {
     return (
-      <ClimateCard
-        widget={widget}
-        state={dashboardState}
-        isSelected={isSelected}
-        isEditMode={isEditMode}
-        onClick={onClick}
-        liveEntity={liveEntity}
-        onTemperatureChange={controlsEnabled && onClimateTargetTempChange ? (nextValue) => onClimateTargetTempChange(widget, nextValue) : undefined}
-        onTargetRangeChange={controlsEnabled && onClimateTargetRangeChange ? (low, high) => onClimateTargetRangeChange(widget, low, high) : undefined}
-        onTargetHumidityChange={controlsEnabled && onClimateTargetHumidityChange ? (nextValue) => onClimateTargetHumidityChange(widget, nextValue) : undefined}
-        onPowerToggle={controlsEnabled && onClimatePowerToggle ? () => onClimatePowerToggle(widget) : undefined}
-        onModeChange={controlsEnabled && onClimateModeChange ? (mode) => onClimateModeChange(widget, mode) : undefined}
-        onFanModeChange={controlsEnabled && onClimateFanModeChange ? (mode) => onClimateFanModeChange(widget, mode) : undefined}
-        onPresetModeChange={controlsEnabled && onClimatePresetModeChange ? (mode) => onClimatePresetModeChange(widget, mode) : undefined}
-        onSwingModeChange={controlsEnabled && onClimateSwingModeChange ? (mode) => onClimateSwingModeChange(widget, mode) : undefined}
-        onSwingHorizontalModeChange={controlsEnabled && onClimateSwingHorizontalModeChange ? (mode) => onClimateSwingHorizontalModeChange(widget, mode) : undefined}
-        gridBreakpoint={gridBreakpoint}
-        displayVariant={displayVariant}
-        onDisplayMetricsChange={onDisplayMetricsChange}
-      />
+      <React.Suspense fallback={<GlassSkeleton shape="card" className="h-full w-full" />}>
+        <LegacyClimateCard
+          widget={widget}
+          state={dashboardState}
+          isSelected={isSelected}
+          isEditMode={isEditMode}
+          onClick={onClick}
+          liveEntity={liveEntity}
+          onTemperatureChange={controlsEnabled && onClimateTargetTempChange ? (nextValue) => onClimateTargetTempChange(widget, nextValue) : undefined}
+          onTargetRangeChange={controlsEnabled && onClimateTargetRangeChange ? (low, high) => onClimateTargetRangeChange(widget, low, high) : undefined}
+          onTargetHumidityChange={controlsEnabled && onClimateTargetHumidityChange ? (nextValue) => onClimateTargetHumidityChange(widget, nextValue) : undefined}
+          onPowerToggle={controlsEnabled && onClimatePowerToggle ? () => onClimatePowerToggle(widget) : undefined}
+          onModeChange={controlsEnabled && onClimateModeChange ? (mode) => onClimateModeChange(widget, mode) : undefined}
+          onFanModeChange={controlsEnabled && onClimateFanModeChange ? (mode) => onClimateFanModeChange(widget, mode) : undefined}
+          onPresetModeChange={controlsEnabled && onClimatePresetModeChange ? (mode) => onClimatePresetModeChange(widget, mode) : undefined}
+          onSwingModeChange={controlsEnabled && onClimateSwingModeChange ? (mode) => onClimateSwingModeChange(widget, mode) : undefined}
+          onSwingHorizontalModeChange={controlsEnabled && onClimateSwingHorizontalModeChange ? (mode) => onClimateSwingHorizontalModeChange(widget, mode) : undefined}
+          gridBreakpoint={gridBreakpoint}
+          displayVariant={displayVariant}
+          onDisplayMetricsChange={onDisplayMetricsChange}
+        />
+      </React.Suspense>
     );
   }
 
@@ -676,7 +681,7 @@ export function SectionCardRenderer({
 
   if (gridMetricsVersion === 'v2') {
     return (
-      <React.Suspense fallback={<div className="h-full w-full" aria-hidden="true" />}>
+      <React.Suspense fallback={<GlassSkeleton shape="card" className="h-full w-full" />}>
         <GridV2ScenesCard
           title={section.title ?? 'Scenari'}
           scenes={section.scenes ?? SCENES_CATALOG.slice(0, 4).map((scene) => scene.id)}

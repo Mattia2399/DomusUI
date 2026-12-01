@@ -264,21 +264,9 @@
   font-size: 15px;
 }
 
-.sw-spin {
-  width: 16px;
-  height: 16px;
-  flex: none;
-  box-sizing: border-box;
-  border: 2.5px solid rgb(10 132 255 / 0.25);
-  border-top-color: #0a84ff;
-  border-radius: 50%;
-  animation: sw-spin 800ms linear infinite;
-}
-
-@keyframes sw-spin {
-  to {
-    transform: rotate(360deg);
-  }
+/* The small ring of a status (GlassLoader size="sm"): in the blue of the app, as the spinner it replaces. */
+.sw-ring {
+  color: var(--fn-app);
 }
 
 /* ---------- circles, picks, notes and rows ---------- */
@@ -1028,7 +1016,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sw-spin,
   .sw-hello {
     animation: none;
   }

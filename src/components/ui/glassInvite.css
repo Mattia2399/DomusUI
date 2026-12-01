@@ -1,0 +1,81 @@
+/*
+ * GlassInvite: what will come to this place of the page. docs/design/app/casa.html (.invite),
+ * consumi.html (.invite). The glass is .page-glass (pageKit.css).
+ */
+.glass-invite {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  border-radius: 30px;
+  padding: 22px;
+}
+
+.glass-invite-icon {
+  display: flex;
+  width: 52px;
+  height: 52px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 16px;
+  background: linear-gradient(135deg, var(--fn-app), var(--fn-app-glow));
+  color: var(--fn-on-fill);
+}
+
+/* Several functions: their squares one over the other, each with the edge of the glass around it. */
+.glass-invite-marks {
+  display: flex;
+  flex: none;
+}
+
+.glass-invite-marks > span {
+  display: flex;
+  width: 52px;
+  height: 52px;
+  box-sizing: border-box;
+  align-items: center;
+  justify-content: center;
+  border: 3px solid var(--dv-glass);
+  border-radius: 16px;
+  color: var(--fn-on-fill);
+}
+
+.glass-invite-marks > span + span {
+  margin-left: -10px;
+}
+
+.glass-invite-text > b {
+  display: block;
+  font-family: var(--ui-font-display);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.glass-invite-text > p {
+  max-width: 46ch;
+  margin: 4px 0 0;
+  color: var(--ui-text-secondary);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+/* The button or the label: under the text on a phone, at the right on a wide page. */
+.glass-invite-trailing {
+  margin-top: 4px;
+}
+
+@container page-content (min-width: 760px) {
+  .glass-invite {
+    flex-direction: row;
+    align-items: center;
+    gap: 18px;
+  }
+
+  .glass-invite-trailing {
+    flex: none;
+    margin: 0 0 0 auto;
+  }
+}

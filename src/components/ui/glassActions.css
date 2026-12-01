@@ -120,6 +120,16 @@
   transform-origin: left;
 }
 
+/* Dangerous (danger): red already at rest, so that it reads as what it does before it is held. */
+.glass-hold.is-danger {
+  background: color-mix(in srgb, var(--state-error) 16%, transparent);
+  color: var(--state-error);
+}
+
+.glass-hold.is-danger > span > span {
+  color: color-mix(in srgb, var(--state-error) 75%, var(--control-ink-2));
+}
+
 .glass-hold.is-danger > i {
   background: var(--state-error);
 }

@@ -1,6 +1,8 @@
 import React from 'react';
 import clsx from 'clsx';
 import type { GlassIndicatorProps, GlassMeaning } from './glassIndicator';
+// The type above brings no style: the badge loads its own.
+import './glassIndicators.css';
 
 export type GlassStatusBadgeProps = GlassIndicatorProps & {
   label: React.ReactNode;

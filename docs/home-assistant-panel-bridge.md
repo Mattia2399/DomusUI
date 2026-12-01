@@ -20,12 +20,14 @@ const PANEL_BRIDGE_CAPABILITIES = Object.freeze([
   "energy_core",
   "calendar_v1",
   "waste_collection_v1",
+  "security_notifications_v1",
   "profile_core_v1",
   "profile_devices_v1",
   "profile_notifications_v1",
   "profile_recipients_v1",
   "device_power_v1",
   "device_timers_v1",
+  "device_timer_schedule_v1",
   "statistics_v1",
   "access_v1",
   "access_admin_v1",
@@ -58,8 +60,11 @@ const ALLOWED_WS_TYPES = new Set([
   "domusos/irrigation/start_zone", "domusos/irrigation/stop_zone",
   "domusos/irrigation/pause", "domusos/irrigation/resume",
   "domusos/irrigation/stop_all", "domusos/irrigation/prepare_legacy_removal",
+  "domusos/irrigation/preview_legacy_migration", "domusos/irrigation/confirm_legacy_migration",
   "domusos/waste_collection/get_config", "domusos/waste_collection/save_config",
   "domusos/waste_collection/preview", "domusos/waste_collection/test_notification",
+  "domusos/security_notifications/get_config", "domusos/security_notifications/save_config",
+  "domusos/security_notifications/test_notification",
   "domusos/energy/get_state", "domusos/energy/get_history", "domusos/energy/discover",
   "domusos/energy/get_profile", "domusos/energy/save_profile",
   "domusos/profile/get_self", "domusos/profile/save_self",
@@ -69,12 +74,13 @@ const ALLOWED_WS_TYPES = new Set([
   "domusos/device_power/get_state", "domusos/device_power/save_policy",
   "domusos/device_power/bind_policy", "domusos/device_power/delete_policy",
   "domusos/device_timers/get_state", "domusos/device_timers/subscribe",
-  "domusos/device_timers/set_timer", "domusos/device_timers/cancel_timer",
+  "domusos/device_timers/set_timer", "domusos/device_timers/schedule_timer", "domusos/device_timers/cancel_timer",
   "domusos/access/get_self",
   "domusos/access/list_accounts", "domusos/access/set_assignment",
   "domusos/access/remove_assignment", "domusos/access/reset_policy",
   "domusos/house/get_topology", "domusos/house/get_snapshot",
   "domusos/dashboard/get_house_context",
+  "get_config",
   "calendar/event/subscribe", "calendar/event/create",
   "calendar/event/update", "calendar/event/delete",
   "person/list", "person/update", "person/create",
@@ -347,8 +353,7 @@ const isValidDevicePowerMessage = (message) => {
     isThreshold(policy.start_threshold) && isThreshold(policy.stop_threshold) &&
     policy.start_threshold < policy.stop_threshold;
 };
-// Device timers: a device that switches itself off after a few minutes. Home Assistant
-// checks that the person may control the device, and switches it off itself.
+// Device timers: Home Assistant checks control rights and runs both immediate and scheduled timers.
 const DEVICE_TIMER_ENTITY = /^(?:switch|fan|humidifier|light)\.[a-z0-9_]+$/;
 const isValidDeviceTimerMessage = (message) => {
   const isDevice = (value) => typeof value === "string" && DEVICE_TIMER_ENTITY.test(value);
@@ -357,6 +362,13 @@ const isValidDeviceTimerMessage = (message) => {
   }
   if (message.type === "domusos/device_timers/cancel_timer") {
     return hasExactKeys(message, ["type", "entity_id"]) && isDevice(message.entity_id);
+  }
+  if (message.type === "domusos/device_timers/schedule_timer") {
+    return hasExactKeys(message, ["type", "entity_id", "starts_at", "minutes"]) && isDevice(message.entity_id) &&
+      Number.isInteger(message.minutes) && message.minutes >= 1 && message.minutes <= 1440 &&
+      typeof message.starts_at === "string" && message.starts_at.length <= 64 &&
+      /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,6})?)?(?:Z|[+-]\d{2}:\d{2})$/.test(message.starts_at) &&
+      Number.isFinite(Date.parse(message.starts_at));
   }
   return message.type === "domusos/device_timers/set_timer" &&
     hasExactKeys(message, ["type", "entity_id", "minutes"]) && isDevice(message.entity_id) &&
@@ -382,6 +394,20 @@ const isValidTranslationsMessage = (message) =>
   hasExactKeys(message, ["type", "language", "category"]) &&
   typeof message.language === "string" && /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})?$/.test(message.language) &&
   (message.category === "entity_component" || message.category === "entity");
+const SECURITY_NOTIFICATION_CONFIG_KEYS = ["enabled", "alarmTriggered", "alarmStateChanges", "doorLeftOpen", "recipients"];
+const isValidSecurityNotificationMessage = (message) => {
+  if (message.type === "domusos/security_notifications/get_config" ||
+      message.type === "domusos/security_notifications/test_notification") {
+    return hasExactKeys(message, ["type"]);
+  }
+  if (message.type !== "domusos/security_notifications/save_config" ||
+      !hasExactKeys(message, ["type", "config", "expected_revision"]) ||
+      !Number.isSafeInteger(message.expected_revision) || message.expected_revision < 0 ||
+      !isRecord(message.config) || !hasExactKeys(message.config, SECURITY_NOTIFICATION_CONFIG_KEYS)) return false;
+  return SECURITY_NOTIFICATION_CONFIG_KEYS.slice(0, 4).every((key) => typeof message.config[key] === "boolean") &&
+    Array.isArray(message.config.recipients) && message.config.recipients.length <= 32 &&
+    message.config.recipients.every((id) => typeof id === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(id));
+};
 const isValidWsMessage = (message) => {
   if (!isRecord(message) || typeof message.type !== "string" || !ALLOWED_WS_TYPES.has(message.type)) return false;
   if (message.type === "domusos/house/get_topology" || message.type === "domusos/house/get_snapshot") {
@@ -390,11 +416,18 @@ const isValidWsMessage = (message) => {
   if (message.type === "domusos/dashboard/get_house_context") {
     return hasExactKeys(message, ["type"]);
   }
+  // Home Assistant's own config: the app reads only its version and the loaded components (Supervisor).
+  if (message.type === "get_config") {
+    return hasExactKeys(message, ["type"]);
+  }
   if (message.type.startsWith("domusos/energy/")) {
     return isValidEnergyMessage(message);
   }
   if (message.type.startsWith("domusos/profile/")) {
     return isValidProfileMessage(message);
+  }
+  if (message.type.startsWith("domusos/security_notifications/")) {
+    return isValidSecurityNotificationMessage(message);
   }
   if (message.type.startsWith("domusos/device_power/")) {
     return isValidDevicePowerMessage(message);
@@ -459,6 +492,17 @@ const isValidWsMessage = (message) => {
   }
   if (message.type === "person/create") {
     return isValidPersonCreate(message);
+  }
+  if (message.type === "domusos/irrigation/preview_legacy_migration") {
+    try {
+      return isRecord(message.config) && Number.isInteger(message.expected_revision) && message.expected_revision >= 0 &&
+        Object.keys(message).every((key) => ["type", "config", "expected_revision"].includes(key)) &&
+        JSON.stringify(message.config).length <= 100000;
+    } catch { return false; }
+  }
+  if (message.type === "domusos/irrigation/confirm_legacy_migration") {
+    return typeof message.token === "string" && /^[a-f0-9]{32}$/.test(message.token) && message.confirmed === true &&
+      Object.keys(message).every((key) => ["type", "token", "confirmed"].includes(key));
   }
   if (message.type.startsWith("domusos/waste_collection/")) {
     if (message.type === "domusos/waste_collection/get_config" ||
@@ -841,7 +885,7 @@ L'elenco dei destinatari (capability `profile_recipients_v1`) è `domusos/profil
 
 Le traduzioni degli stati (capability `state_translations_v1`) sono `frontend/get_translations` con solo `type`, `language` e `category`, e `category` può essere soltanto `entity_component` o `entity`: Domus legge le stesse parole che il frontend Home Assistant usa per gli stati delle entità ("Acceso", "Aperta", "Fuori casa"). Senza la capability Domus usa un piccolo dizionario proprio.
 
-I timer di spegnimento (capability `device_timers_v1`) usano quattro comandi: `domusos/device_timers/get_state` e `subscribe` (solo `type`), `set_timer` (esattamente `entity_id` di tipo `switch.*`, `fan.*` o `humidifier.*` e `minutes` intero da 1 a 1440) e `cancel_timer` (solo `entity_id`). Home Assistant verifica che la persona possa comandare quel dispositivo, e lo spegnimento lo fa l'integrazione allo scadere del timer. `subscribe` è l'unica sottoscrizione oltre a irrigazione e calendario.
+I timer dispositivi (capability `device_timers_v1`, e `device_timer_schedule_v1` per la programmazione) usano `get_state`, `subscribe`, `set_timer`, `schedule_timer` e `cancel_timer`. `set_timer` avvia subito per `minutes` interi da 1 a 1440. `schedule_timer` richiede `entity_id`, `starts_at` ISO 8601 con fuso orario esplicito, nel futuro entro 30 giorni, e `minutes` da 1 a 1440. Sono ammessi switch, fan, humidifier e light. `get_state` distingue `timers` attivi da `scheduled` in attesa; entrambi hanno `started_at` (inizio effettivo o previsto) e `ends_at`. Un timer programmato resta salvato dopo il riavvio: se l'intera finestra è passata, viene eliminato senza accendere il dispositivo. Home Assistant verifica il permesso di controllo; `cancel_timer` annulla anche la programmazione e lascia invariato lo stato del dispositivo.
 
 Le statistiche a lungo termine (capability `statistics_v1`) sono `recorder/statistics_during_period` in sola lettura, con esattamente `start_time`, `end_time`, da 1 a 10 `statistic_ids` di tipo `sensor.*`, un `period` tra `5minute`, `hour`, `day`, `week` e `month`, `types` tra `change` e `mean`, e `units` solo per `energy` (Wh, kWh, MWh) e `power` (W, kW). Servono al consumo di una presa nella pagina Stanze.
 

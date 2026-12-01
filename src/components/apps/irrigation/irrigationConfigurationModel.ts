@@ -6,6 +6,15 @@ export type IrrigationConfigurationZone = {
   [key: string]: unknown;
 };
 
+export type IrrigationProgram = {
+  id: string;
+  name: string;
+  enabled: boolean;
+  days: string[];
+  startTime: string;
+  zones: { zoneId: string; minutes: number }[];
+};
+
 export const IRRIGATION_MINIMUM_MAX_DURATION_MIN = 5;
 export const IRRIGATION_ABSOLUTE_MAX_DURATION_MIN = 60;
 
@@ -16,6 +25,7 @@ export type IrrigationConfigurationModel = {
   maxConcurrentZones: number;
   parallelSafetyAcknowledged: boolean;
   rainDuringCycle: 'stop_immediately' | 'finish_active';
+  seasonalPercent?: number;
   rainSensorEntityId: string;
   weatherEntityId: string;
   humidityEntityId: string;
@@ -24,6 +34,7 @@ export type IrrigationConfigurationModel = {
   waterUsageEntityId: string;
   waterAverageEntityId: string;
   zones: IrrigationConfigurationZone[];
+  programs?: IrrigationProgram[];
 };
 
 export type IrrigationEntityState = {
@@ -39,6 +50,8 @@ export type IrrigationEntityState = {
 export type IrrigationConfigurationField = Exclude<
   keyof IrrigationConfigurationModel,
   | 'zones'
+  | 'programs'
+  | 'seasonalPercent'
   | 'rainSensorEnabled'
   | 'blockOnRainSensorUnavailable'
   | 'maximumManualDurationMin'
@@ -168,7 +181,8 @@ export function rankIrrigationEntityOptions(
         ? scoreZoneEntity(entityId, states)
         : scoreGlobalEntity(field, entityId, states),
     }))
-    .sort((first, second) => second.score - first.score || first.entityId.localeCompare(second.entityId))
+    // Numbers as numbers: "Presa 2" before "Presa 10".
+    .sort((first, second) => second.score - first.score || first.entityId.localeCompare(second.entityId, undefined, { numeric: true }))
     .map(({ entityId }) => entityId);
 }
 
@@ -187,6 +201,102 @@ function bestIrrigationEntitySuggestion(
     .sort((first, second) => second.score - first.score || first.entityId.localeCompare(second.entityId));
   const minimumScore = field === 'weatherEntityId' ? 50 : field === 'zoneEntityId' ? 58 : 42;
   return ranked[0] && ranked[0].score >= minimumScore ? ranked[0].entityId : '';
+}
+
+const WATER_UNITS = new Set(['l', 'ml', 'm³', 'm3', 'gal', 'ft³', 'ft3', 'ccf']);
+const VALVE_WORDS = /(irrig|valv|valve|zona|zone|sprinkl|giardin|garden|pomp|pump|rubinet|tap|acqua|water|goccia|drip)/;
+
+/** Without accents and capitals, so "umidita" finds "Umidità". */
+const plainText = (text: string) => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+/**
+ * Whether an entity is of the kind a role asks for: a rain sensor, a forecast, a humidity, a water meter, a
+ * valve. Only these are offered at first (docs/design/irrigazione/irrigazione-prototipo.html, sheetPick); the
+ * others come with a search.
+ */
+export function fitsIrrigationRole(
+  field: IrrigationConfigurationField | 'zoneEntityId',
+  entityId: string,
+  states: Record<string, IrrigationEntityState>,
+) {
+  const domain = entityId.split('.')[0] ?? '';
+  const metadata = getIrrigationEntityMetadata(entityId, states);
+  const text = plainText(`${entityId} ${metadata.friendlyName}`);
+  const unit = metadata.unit.toLowerCase();
+  switch (field) {
+    case 'rainSensorEntityId':
+      return domain === 'binary_sensor' && (metadata.deviceClass === 'moisture' || /(rain|pioggia|precipit|pluie)/.test(text));
+    case 'weatherEntityId':
+      return domain === 'weather';
+    case 'humidityEntityId':
+      return domain === 'sensor' && metadata.deviceClass === 'humidity';
+    case 'outdoorTempEntityId':
+      return domain === 'sensor' && metadata.deviceClass === 'temperature';
+    case 'soilMoistureEntityId':
+      return domain === 'sensor' && (metadata.deviceClass === 'moisture'
+        || (metadata.deviceClass === 'humidity' && /(soil|terreno|suolo|sol |terra|prato|lawn|orto)/.test(`${text} `)));
+    case 'waterUsageEntityId':
+    case 'waterAverageEntityId':
+      return domain === 'sensor' && (['water', 'volume', 'water_consumption'].includes(metadata.deviceClass) || WATER_UNITS.has(unit));
+    case 'zoneEntityId':
+      return domain === 'valve' || (['switch', 'input_boolean'].includes(domain) && VALVE_WORDS.test(text));
+    default:
+      return false;
+  }
+}
+
+export type IrrigationEntityChoices = {
+  /** The entities to show, best first. */
+  shown: string[];
+  /** How many answer, beyond those shown. */
+  hidden: number;
+  /** The one the app would choose by itself ("Trovato da solo"), when there is one. */
+  suggested: string;
+  /** No search and only the entities of the right kind; false when none fits and every one is offered. */
+  onlyFitting: boolean;
+};
+
+/** How many entities a choice shows at once, before asking to search. */
+export const IRRIGATION_ENTITY_CHOICES_SHOWN = 40;
+
+/**
+ * The entities to offer for a role: without a search only those of the right kind, the one found by itself
+ * first; with a search every entity of the domain whose name or id has all the words. The current one is
+ * always there, so the choice can be read.
+ */
+export function irrigationEntityChoices(
+  field: IrrigationConfigurationField | 'zoneEntityId',
+  options: readonly string[],
+  states: Record<string, IrrigationEntityState>,
+  { query = '', current = '', limit = IRRIGATION_ENTITY_CHOICES_SHOWN, taken }: {
+    query?: string;
+    current?: string;
+    limit?: number;
+    /** Already used elsewhere (the valve of another zone): still shown, never the one found by itself. */
+    taken?: ReadonlySet<string>;
+  } = {},
+): IrrigationEntityChoices {
+  const ranked = rankIrrigationEntityOptions(field, options, states);
+  const suggestion = bestIrrigationEntitySuggestion(field, taken ? options.filter((entityId) => !taken.has(entityId)) : options, states);
+  const words = plainText(query).split(/\s+/).filter(Boolean);
+  let pool: string[];
+  let onlyFitting = false;
+  if (words.length) {
+    pool = ranked.filter((entityId) => {
+      const text = plainText(`${entityId} ${getIrrigationEntityMetadata(entityId, states).friendlyName}`);
+      return words.every((word) => text.includes(word));
+    });
+  } else {
+    const fitting = ranked.filter((entityId) => fitsIrrigationRole(field, entityId, states));
+    onlyFitting = fitting.length > 0;
+    pool = onlyFitting ? fitting : ranked;
+    // The one found by itself first, even when its kind is not certain.
+    if (suggestion) pool = [suggestion, ...pool.filter((entityId) => entityId !== suggestion)];
+  }
+  const shown = pool.slice(0, limit);
+  const currentId = current.trim();
+  if (!words.length && currentId && !shown.includes(currentId)) shown.unshift(currentId);
+  return { shown, hidden: Math.max(0, pool.length - limit), suggested: suggestion, onlyFitting };
 }
 
 export function applyIrrigationEntitySuggestions(

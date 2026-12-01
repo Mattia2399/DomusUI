@@ -113,7 +113,7 @@ export default function GridV2DeviceCard(props: GridV2DeviceCardProps) {
     });
     // A lit light that grew to three rows keeps the slider of a room's tile.
     const lightFormat = format === 'U×2' && widget.layout.h >= 3 ? 'U×3' : format;
-    return <LightCard model={model} format={lightFormat} {...common} timer={extras?.timers[widget.entityId]} timerNow={extras?.timerNow} onAction={onAction} onOpenPanel={openPanel} />;
+    return <LightCard model={model} format={lightFormat} {...common} timer={extras?.timers[widget.entityId]} scheduledTimer={extras?.scheduled?.[widget.entityId]} timerNow={extras?.timerNow} onAction={onAction} onOpenPanel={openPanel} />;
   }
 
   if (widget.kind === 'switch' || widget.kind === 'fan' || widget.kind === 'humidifier' || widget.kind === 'cover') {
@@ -172,6 +172,7 @@ export default function GridV2DeviceCard(props: GridV2DeviceCardProps) {
         {...common}
         protectedPlug={extras?.isProtected(widget.entityId) ?? false}
         timer={extras?.timers[widget.entityId]}
+        scheduledTimer={extras?.scheduled?.[widget.entityId]}
         timerNow={extras?.timerNow}
         onAction={onAction}
         onOpenPanel={openPanel}
@@ -233,10 +234,13 @@ export default function GridV2DeviceCard(props: GridV2DeviceCardProps) {
     const base = toSecurityModel(widget.entityId, entity);
     if (!base) return <>{fallback}</>;
     const picture = widget.kind === 'camera' ? buildCameraCardModel(widget, liveEntity).imageUrl : undefined;
-    const onLockCommand = run<LockCommand>((command) => {
-      if (command === 'open') props.onLockOpen?.(widget);
-      else props.onLockToggle?.(widget);
-    });
+    // The answer of the toggle reaches the ring: false when the unlock waits for a confirmation or a
+    // code (utils/lockSecurityPolicy), so the ring stops and does not go on to open the door.
+    const onLockCommand = (command: LockCommand): boolean | void => {
+      if (!controlsEnabled) return undefined;
+      if (command === 'open') return props.onLockOpen?.(widget);
+      return props.onLockToggle?.(widget);
+    };
     return (
       <SecurityCard
         model={{ ...base, name: name ?? base.name }}

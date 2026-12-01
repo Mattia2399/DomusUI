@@ -15,8 +15,10 @@
   text-align: left;
 }
 
-button.glass-list-row {
+button.glass-list-row,
+a.glass-list-row {
   cursor: pointer;
+  text-decoration: none;
   touch-action: manipulation;
 }
 
@@ -25,7 +27,8 @@ button.glass-list-row:disabled {
   opacity: 0.45;
 }
 
-button.glass-list-row:focus-visible {
+button.glass-list-row:focus-visible,
+a.glass-list-row:focus-visible {
   outline: 2px solid var(--control-focus);
   outline-offset: 2px;
 }
@@ -56,6 +59,11 @@ button.glass-list-row:focus-visible {
   color: var(--fn-on-fill);
 }
 
+/* A colour of its own (iconColor), any shade: the drawing stays white, as on the colours of casa.html. */
+.glass-list-row-icon[data-tone='own'] {
+  color: var(--ui-accent-contrast);
+}
+
 .glass-list-row-text {
   display: flex;
   min-width: 0;
@@ -71,6 +79,11 @@ button.glass-list-row:focus-visible {
 
 .glass-list-row.is-selected .glass-list-row-text > b {
   font-weight: 700;
+}
+
+.glass-list-row.is-muted .glass-list-row-text > b {
+  color: var(--ui-text-secondary);
+  font-weight: 500;
 }
 
 .glass-list-row-text > span {
@@ -95,6 +108,44 @@ button.glass-list-row:focus-visible {
 .glass-list-row-opens {
   flex: none;
   color: var(--control-ink-2);
+}
+
+/* "Configura": the small black pill (white on the dark) of a row that does not open by itself (casa.html .cfg). */
+.glass-list-row-action {
+  position: relative;
+  height: 32px;
+  flex: none;
+  border: 0;
+  border-radius: 16px;
+  padding: 0 13px;
+  background: var(--control-on);
+  color: var(--control-on-ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+/* 32 px to see, 44 px to touch. */
+.glass-list-row-action::before {
+  content: '';
+  position: absolute;
+  inset: -6px;
+}
+
+.glass-list-row-action:active {
+  transform: scale(0.96);
+}
+
+.glass-list-row-action:focus-visible {
+  outline: 2px solid var(--control-focus);
+  outline-offset: 2px;
+}
+
+.glass-list-row-action:disabled {
+  cursor: inherit;
+  opacity: 0.45;
 }
 
 .glass-choice-rows {
@@ -169,4 +220,13 @@ button.glass-list-row:focus-visible {
 
 .glass-choice-footer {
   flex: none;
+}
+
+/* A dot at the right of a row: something to do there (Impostazioni › Aggiornamenti e diagnostica). */
+.glass-list-row-dot {
+  width: 9px;
+  height: 9px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--ui-accent);
 }

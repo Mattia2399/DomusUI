@@ -81,12 +81,17 @@ export const surfaces = [
   },
   // /security. Baseline 123,400 / 41,400.
   {
-    id: 'security', label: 'Sicurezza', sources: ['src/pages/SecurityDashboard.jsx'], requires: 'home', kind: 'route',
+    id: 'security', label: 'Sicurezza', sources: ['src/pages/security/SecurityPage.tsx'], requires: 'home', kind: 'route',
     budget: { metric: 'incremental', raw: { warning: 140 * KB, limit: 160 * KB }, gzip: { warning: 48 * KB, limit: 55 * KB } },
   },
-  // /appgallery: Irrigazione and the technical-room preview (Locale Tecnico) are App Gallery apps. Baseline 234,000 / 65,000.
+  // /casa: the house and its functions and tools (passo 2). New surface, with the limits of Sicurezza.
   {
-    id: 'appgallery', label: 'App Gallery · Irrigazione · Locale Tecnico', sources: ['src/pages/AppGallery.jsx'], requires: 'home', kind: 'route',
+    id: 'casa', label: 'Casa', sources: ['src/pages/casa/CasaPage.tsx'], requires: 'home', kind: 'route',
+    budget: { metric: 'incremental', raw: { warning: 140 * KB, limit: 160 * KB }, gzip: { warning: 48 * KB, limit: 55 * KB } },
+  },
+  // /irrigation: the Irrigazione function uses the former gallery lazy boundary.
+  {
+    id: 'irrigation', label: 'Irrigazione', sources: ['src/pages/AppGallery.jsx'], requires: 'home', kind: 'route',
     budget: { metric: 'incremental', raw: { warning: 260 * KB, limit: 290 * KB }, gzip: { warning: 72 * KB, limit: 80 * KB } },
   },
   // /settings and /support. Baseline 443,700 / 134,200.
@@ -111,20 +116,8 @@ export const surfaces = [
   { id: 'locale-en', label: 'Lingua · English', sources: ['virtual:domus-i18n/en', 'src/i18n/onboarding/en.ts'], requires: 'boot', kind: 'feature' },
 
   // On-demand features, loaded only after a user action, measured over their parent (~15-20% warning, ~30-40% limit).
-  // Energy setup wizard, from /consumi/energia. Baseline 105,700 / 33,600.
-  {
-    id: 'energy-wizard', label: 'Energy · Setup Wizard', sources: ['src/pages/consumi/energy/EnergySetupWizard.tsx'], requires: 'consumi', kind: 'feature',
-    budget: { metric: 'incremental', raw: { warning: 130 * KB, limit: 150 * KB }, gzip: { warning: 40 * KB, limit: 46 * KB } },
-  },
-  // Energy settings, from /consumi/energia. Baseline 71,400 / 22,900.
-  {
-    id: 'energy-settings', label: 'Energy · Impostazioni', sources: ['src/pages/consumi/energy/EnergySettings.tsx'], requires: 'consumi', kind: 'feature',
-    budget: { metric: 'incremental', raw: { warning: 90 * KB, limit: 100 * KB }, gzip: { warning: 28 * KB, limit: 32 * KB } },
-  },
-  // The Water and Gas preview charts and the chart library (Recharts), loaded
-  // when one of those details opens (PERF.E1). Reported only: a budget of its
-  // own is a proposal in docs/performance-energy-bundle.md.
-  { id: 'consumption-charts', label: 'Consumi · Grafici Acqua e Gas', sources: ['src/pages/consumi/consumptionCharts.tsx'], requires: 'consumi', kind: 'feature' },
+  // Energy setup wizard, Energy settings and the Water and Gas charts: out of the build since Consumi
+  // presents its sources with a sheet (2026-11-27). Their surfaces come back with the new pages.
   // Dashboard builder: the card catalog opened while editing Home. Baseline 44,500 / 16,000.
   {
     id: 'dashboard-builder', label: 'Builder · catalogo card', sources: ['src/components/dashboard/DashboardCatalogModal.tsx'], requires: 'home', kind: 'feature',
@@ -150,19 +143,23 @@ export const surfaces = [
   // with its list virtualizer, 45,300 / 14,500), not loaded by Settings itself.
   // Baseline 78,200 / 25,600.
   {
-    id: 'device-power', label: 'Questo dispositivo · Alimentazione', sources: ['src/components/settings/DevicePowerSettings.tsx'], requires: 'settings', kind: 'feature',
+    // Since Impostazioni fase 4 the page is Usare come pannello: Kiosk, screensaver and power settings in one
+    // page, without the entity picker (its sheets are lists). Same limits as before.
+    id: 'device-power', label: 'Questo dispositivo · Usare come pannello', sources: ['src/components/settings/SettingsPanelPage.tsx'], requires: 'settings', kind: 'feature',
     budget: { metric: 'incremental', raw: { warning: 94 * KB, limit: 105 * KB }, gzip: { warning: 31 * KB, limit: 35 * KB } },
   },
   // Screensaver: its settings page and the overlay shown when idle (loaded ahead once it is on). Baseline 15,600 / 6,200.
   {
     id: 'screensaver', label: 'Questo dispositivo · Screensaver', requires: 'settings', kind: 'feature',
-    sources: ['src/components/settings/ScreensaverSettings.tsx', 'src/components/screensaver/ScreensaverOverlay.tsx'],
+    // Its settings are in Usare come pannello (device-power) since fase 4; here the overlay, same limits.
+    sources: ['src/components/screensaver/ScreensaverOverlay.tsx'],
     budget: { metric: 'incremental', raw: { warning: 18.5 * KB, limit: 21 * KB }, gzip: { warning: 7.5 * KB, limit: 8.5 * KB } },
   },
   // Kiosk: its settings page and the running panel (full screen, wake lock, the way out). Baseline 17,400 / 7,100.
   {
     id: 'kiosk', label: 'Questo dispositivo · Kiosk', requires: 'settings', kind: 'feature',
-    sources: ['src/components/settings/KioskSettings.tsx', 'src/components/kiosk/KioskRuntime.tsx'],
+    // Its settings are in Usare come pannello (device-power) since fase 4; here the running panel, same limits.
+    sources: ['src/components/kiosk/KioskRuntime.tsx'],
     budget: { metric: 'incremental', raw: { warning: 20 * KB, limit: 23 * KB }, gzip: { warning: 8 * KB, limit: 9 * KB } },
   },
 

@@ -1,7 +1,6 @@
-import type { RefObject } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { Clock3, Sparkles } from 'lucide-react';
-import NestedPageHeader from './NestedPageHeader';
+import { PageHeader } from './PageHeader';
 import { useI18n } from '../../i18n/I18nProvider';
 
 export type FeatureAvailabilityPageProps = {
@@ -11,10 +10,8 @@ export type FeatureAvailabilityPageProps = {
   statusLabel?: string;
   icon?: LucideIcon;
   onBack?: () => void;
-  backLabel?: string;
   nested?: boolean;
   embedded?: boolean;
-  scrollContainerRef?: RefObject<HTMLElement | null>;
 };
 
 export function FeatureAvailabilityPage({
@@ -24,15 +21,12 @@ export function FeatureAvailabilityPage({
   statusLabel,
   icon: Icon = Sparkles,
   onBack,
-  backLabel,
   nested = false,
   embedded = false,
-  scrollContainerRef,
 }: FeatureAvailabilityPageProps) {
   const { t } = useI18n();
   const resolvedHeadline = headline ?? t('common.preparingSpecial');
   const resolvedStatusLabel = statusLabel ?? t('common.comingSoon');
-  const resolvedBackLabel = backLabel ?? t('common.back');
   const preview = (
     <div className="relative isolate flex min-h-[28rem] w-full items-center justify-center overflow-hidden rounded-[2rem] border border-[color:var(--ui-border)] bg-[color:var(--ui-bg-grouped)] p-4 shadow-[var(--ui-shadow-card)] sm:min-h-[34rem] sm:p-8">
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-80" style={{ background: 'radial-gradient(circle at 18% 12%, color-mix(in srgb, var(--ui-info) 17%, transparent), transparent 34%), radial-gradient(circle at 84% 86%, color-mix(in srgb, var(--ui-accent) 14%, transparent), transparent 38%)' }} />
@@ -70,10 +64,7 @@ export function FeatureAvailabilityPage({
     return (
       <div className="dashboard-page-scroll">
         <div className="dashboard-page-content dashboard-page-content-wide gap-6 pb-[calc(env(safe-area-inset-bottom)+6rem)] md:pb-10">
-          <header>
-            <p className="dashboard-page-eyebrow">{t('common.preview')}</p>
-            <h1 className="dashboard-page-title">{title}</h1>
-          </header>
+          <PageHeader title={title} />
           {preview}
         </div>
       </div>
@@ -82,17 +73,8 @@ export function FeatureAvailabilityPage({
 
   return (
     <div className="dashboard-page-content dashboard-page-content-wide">
-      {onBack ? (
-        <NestedPageHeader
-          title={title}
-          subtitle={description}
-          backLabel={resolvedBackLabel}
-          onBack={onBack}
-          scrollContainerRef={scrollContainerRef}
-          contentClassName="lg:!px-10"
-        />
-      ) : null}
-      <main className="px-4 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] pt-4 sm:px-6 sm:pb-6 sm:pt-5 lg:px-10">
+      <main className="flex flex-col gap-[22px] px-4 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] pt-[14px] sm:px-6 sm:pb-6 sm:pt-[26px] lg:px-10">
+        {onBack ? <PageHeader subpage title={title} detail={description} onBack={onBack} /> : null}
         {preview}
       </main>
     </div>

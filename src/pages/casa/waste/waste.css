@@ -1,0 +1,158 @@
+/*
+ * Rifiuti in Casa: only what the shared pieces do not draw. docs/design/app/casa.html (.tonight, .chip).
+ * The colours of the kinds come from the document of the Core; the drawing on them is white.
+ */
+.waste-sheet,
+.waste-page {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+/* "Stasera porta fuori": the kinds of tomorrow, large. */
+.waste-tonight {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  border-radius: 24px;
+  padding: 18px;
+}
+
+.waste-tonight-label {
+  color: var(--ui-text-secondary);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.waste-tonight-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.waste-tonight-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.waste-tonight-item > i {
+  display: flex;
+  height: 48px;
+  width: 48px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 14px;
+  color: var(--ui-accent-contrast);
+}
+
+.waste-tonight-items b {
+  color: var(--ui-text-primary);
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+
+.waste-tonight.is-none .waste-tonight-items b {
+  font-size: 20px;
+}
+
+.waste-tonight-when {
+  color: var(--ui-text-secondary);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+/* The kinds of a day of "Prossimi ritiri". */
+.waste-chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.waste-chip {
+  display: inline-flex;
+  height: 28px;
+  align-items: center;
+  gap: 6px;
+  border-radius: 14px;
+  padding: 0 10px 0 4px;
+  background: var(--control-track);
+  color: var(--ui-text-primary);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.waste-chip > i {
+  display: flex;
+  height: 20px;
+  width: 20px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 7px;
+  color: var(--ui-accent-contrast);
+}
+
+.waste-note {
+  margin: -8px 4px 0;
+  color: var(--ui-text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+/* The editor of a kind and of an exception: the fields one under the other, each with its caption. */
+.waste-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.waste-editor-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.waste-cap {
+  padding: 0 6px;
+  color: var(--ui-text-secondary);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.waste-editor-preview {
+  display: flex;
+  justify-content: center;
+}
+
+.waste-editor-preview > i {
+  display: flex;
+  height: 64px;
+  width: 64px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 19px;
+  color: var(--ui-accent-contrast);
+}
+
+.waste-editor-delete {
+  align-self: stretch;
+  color: var(--ui-danger);
+}
+
+.waste-note-small {
+  padding: 0 6px;
+  color: var(--ui-text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.waste-editor-date {
+  padding: 4px 12px 12px;
+}

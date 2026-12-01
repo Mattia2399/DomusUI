@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from collections.abc import Callable
 from copy import deepcopy
 from datetime import date, datetime, time, timedelta, timezone
-import logging
 from typing import Any
 
 from homeassistant.auth.models import User
@@ -19,9 +19,14 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from ..const import DOMAIN
-from ..notifications import DATA_NOTIFICATION_ROUTER, NotificationRouter
+from ..notifications import (
+    DATA_NOTIFICATION_ROUTER,
+    NotificationAppearance,
+    NotificationRouter,
+)
+from ..notifications.delivery import legacy_service_data
+from ..notifications.models import HEX_COLOR_PATTERN, MDI_ICON_PATTERN
 from .dispatch import async_send_to_recipients, build_waste_dedupe_key
-from .reminder_text import reminder_text
 from .models import (
     MODE_LEGACY,
     STORAGE_KEY,
@@ -37,6 +42,7 @@ from .models import (
     public_document,
     utc_now_iso,
 )
+from .reminder_text import reminder_text
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -45,6 +51,7 @@ WEEKDAY_TOKENS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 MAX_DISPATCH_LEDGER = 500
 TEST_TITLE = "Domus UI \u00b7 Test raccolta rifiuti"
 TEST_MESSAGE = "Le notifiche per la raccolta rifiuti sono configurate correttamente."
+AGGREGATE_APPEARANCE = NotificationAppearance(icon="mdi:recycle", color="#64748b")
 
 RouterProvider = Callable[[], NotificationRouter | None]
 
@@ -442,7 +449,9 @@ class WasteCollectionManager:
             "generatedAt": utc_now_iso(),
         }
 
-    async def _async_send_to_target(self, target: str, title: str, message: str) -> None:
+    async def _async_send_to_target(
+        self, target: str, title: str, message: str, appearance: NotificationAppearance | None = None
+    ) -> None:
         state = self.hass.states.get(target)
         if state is not None:
             if not self.hass.services.has_service("notify", "send_message"):
@@ -461,8 +470,21 @@ class WasteCollectionManager:
         await self.hass.services.async_call(
             "notify",
             service,
-            {"title": title, "message": message},
+            legacy_service_data(service, message, title, appearance),
             blocking=True,
+        )
+
+    def _appearance_for_events(self, events: list[CalendarEvent]) -> NotificationAppearance:
+        """Read the current Waste configuration, never a copied palette."""
+        type_ids = {self._event_type_id(event) for event in events}
+        if len(type_ids) != 1:
+            return AGGREGATE_APPEARANCE
+        waste_type = self._type_index().get(next(iter(type_ids)), {})
+        icon = waste_type.get("icon")
+        color = waste_type.get("color")
+        return NotificationAppearance(
+            icon=icon if isinstance(icon, str) and MDI_ICON_PATTERN.fullmatch(icon) else None,
+            color=color if isinstance(color, str) and HEX_COLOR_PATTERN.fullmatch(color) else None,
         )
 
     def _router(self) -> NotificationRouter:
@@ -487,7 +509,8 @@ class WasteCollectionManager:
             raise WasteCollectionOperationError("Nessun destinatario configurato.")
         # No dedupe key: every explicit test is a new one.
         return await async_send_to_recipients(
-            self._router(), notifications["recipients"], TEST_TITLE, TEST_MESSAGE, None
+            self._router(), notifications["recipients"], TEST_TITLE, TEST_MESSAGE, None,
+            AGGREGATE_APPEARANCE,
         )
 
     async def _async_test_legacy(self, targets: list[str]) -> dict[str, Any]:
@@ -497,7 +520,7 @@ class WasteCollectionManager:
         failed: list[dict[str, str]] = []
         for target in targets:
             try:
-                await self._async_send_to_target(target, TEST_TITLE, TEST_MESSAGE)
+                await self._async_send_to_target(target, TEST_TITLE, TEST_MESSAGE, AGGREGATE_APPEARANCE)
                 sent.append(target)
             except Exception as err:
                 failed.append({"target": target, "error": str(err)})
@@ -530,12 +553,13 @@ class WasteCollectionManager:
             ),
             self.hass.config.language,
         )
+        appearance = self._appearance_for_events(events)
         # One authority per configuration: exactly one of the two paths runs.
         if notifications["mode"] == MODE_LEGACY:
             return await self._async_dispatch_legacy(
-                collection_day, notifications["legacyTargets"], title, message, names
+                collection_day, notifications["legacyTargets"], title, message, names, appearance
             )
-        return await self._async_dispatch_recipients(collection_day, events, title, message, names)
+        return await self._async_dispatch_recipients(collection_day, events, title, message, names, appearance)
 
     async def _async_dispatch_recipients(
         self,
@@ -544,6 +568,7 @@ class WasteCollectionManager:
         title: str,
         message: str,
         names: list[str],
+        appearance: NotificationAppearance | None = None,
     ) -> dict[str, Any]:
         """Send the reminder to the chosen people; the router deduplicates per device."""
         recipients = self.document["notifications"]["recipients"]
@@ -559,6 +584,7 @@ class WasteCollectionManager:
             title,
             message,
             build_waste_dedupe_key(collection_day, type_ids),
+            appearance,
         )
         return {**result, "events": names}
 
@@ -569,6 +595,7 @@ class WasteCollectionManager:
         title: str,
         message: str,
         names: list[str],
+        appearance: NotificationAppearance | None = None,
     ) -> dict[str, Any]:
         """Previous behaviour, unchanged: technical targets with the Waste dispatch ledger."""
         sent: list[str] = []
@@ -579,7 +606,7 @@ class WasteCollectionManager:
             if ledger_key in ledger:
                 continue
             try:
-                await self._async_send_to_target(target, title, message)
+                await self._async_send_to_target(target, title, message, appearance)
             except Exception as err:
                 failed.append({"target": target, "error": str(err)})
                 continue

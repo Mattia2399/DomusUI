@@ -8,8 +8,8 @@ export interface FavoriteDevice {
   name: string;
   status: string;
   hasSettings?: boolean;
-  image: string;
-  imgClass: string;
+  image?: string;
+  imgClass?: string;
   isOn: boolean;
 }
 
@@ -168,8 +168,6 @@ const FAVORITES_SEED: FavoriteDevice[] = [
     id: 'thermostat',
     name: 'Thermostat',
     status: 'Opening',
-    image: 'https://images.unsplash.com/photo-1585060544812-6b45742d762f?w=300&h=300&fit=crop',
-    imgClass: 'mix-blend-screen opacity-80 scale-125',
     isOn: true,
   },
   {
@@ -177,8 +175,6 @@ const FAVORITES_SEED: FavoriteDevice[] = [
     name: 'Google Home Max Charcoal',
     status: 'Opening',
     hasSettings: true,
-    image: 'https://images.unsplash.com/photo-1543512214-318c7553f230?w=300&h=300&fit=crop',
-    imgClass: 'mix-blend-screen opacity-90 object-cover rounded-xl mt-2',
     isOn: true,
   },
   {
@@ -186,8 +182,6 @@ const FAVORITES_SEED: FavoriteDevice[] = [
     name: 'Philips Lighting 2',
     status: 'Closed',
     hasSettings: true,
-    image: 'https://images.unsplash.com/photo-1550989460-0adf9ea622e2?w=300&h=300&fit=crop',
-    imgClass: 'mix-blend-screen opacity-90 scale-110',
     isOn: false,
   },
   {
@@ -195,8 +189,6 @@ const FAVORITES_SEED: FavoriteDevice[] = [
     name: 'Nest Cam IQ Indoor',
     status: 'Opening',
     hasSettings: true,
-    image: 'https://images.unsplash.com/photo-1557322984-e689813740b2?w=300&h=300&fit=crop',
-    imgClass: 'mix-blend-screen opacity-90 scale-110',
     isOn: true,
   },
   {
@@ -204,8 +196,6 @@ const FAVORITES_SEED: FavoriteDevice[] = [
     name: 'Google Home',
     status: 'Opening',
     hasSettings: true,
-    image: 'https://images.unsplash.com/photo-1544244015-0df4b3ffc6b0?w=300&h=300&fit=crop',
-    imgClass: 'mix-blend-screen opacity-90 scale-110',
     isOn: true,
   },
 ];

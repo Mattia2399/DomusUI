@@ -17,82 +17,122 @@
   backdrop-filter: blur(30px) saturate(180%);
 }
 
-/* ---------- The header: ‹ · title · tools, and a small line under it. ---------- */
+/* The header (PageHeader, its round buttons and chips) is in pageHeader.css, loaded by PageHeader itself. */
 
-.page-header {
+/*
+ * ---------- The measures of a page: one rule for every new page ----------
+ * Margins, the space between the parts, the two columns, the sections and the grids of tiles are
+ * written here once. A page only says where its own pieces stand inside them; it never writes its
+ * own margins, gaps or columns again. docs/design/app/REGOLE-app.md §2 (Spazi della pagina).
+ */
+
+/* The content of a page: 14 px over it and 16 at the sides on a phone, 26/32 px on a wide page, 22 px between the parts. */
+.page-wrap {
+  display: flex;
+  width: 100%;
+  max-width: 1180px;
+  box-sizing: border-box;
+  flex-direction: column;
+  gap: 22px;
+  margin: 0 auto;
+  padding: 14px 16px var(--page-bar-space);
+  color: var(--ui-text-primary);
+  font-family: var(--ui-font-system);
+}
+
+/*
+ * The room under the page: the bar of a phone while it is there (BottomBarNav marks the page), else a
+ * little air, when the bar goes away on a page out of it (REGOLE-app.md §3). Both add
+ * - the safe area of the screen, as the older pages do (index.css, dashboard-page-scroll);
+ * - the strip a phone browser keeps under its own toolbar: the app is as tall as 100vh there, taller
+ *   than what is seen (100dvh), and without it the end of the page stays under the toolbar, out of
+ *   reach. On a computer the two are the same and the strip is 0.
+ */
+:root {
+  --page-hidden-strip: 0px;
+  --page-bar-space: calc(24px + env(safe-area-inset-bottom, 0px) + var(--page-hidden-strip));
+}
+
+/* Only where dvh is known: elsewhere the sum would be invalid and the page would lose all its room. */
+@supports (height: 100dvh) {
+  :root {
+    --page-hidden-strip: max(0px, calc(100vh - 100dvh));
+  }
+}
+
+:root[data-nav-bar-shown] {
+  --page-bar-space: calc(100px + env(safe-area-inset-bottom, 0px) + var(--page-hidden-strip));
+}
+
+/* A page of settings: the same, narrower. */
+.page-wrap.is-narrow {
+  max-width: 720px;
+}
+
+/* A part with its title over it (the title is .glass-list-head, as in GlassList): 8 px between them. */
+.page-section {
   display: flex;
   min-width: 0;
   flex-direction: column;
   gap: 8px;
-  color: var(--ui-text-primary);
-  font-family: var(--ui-font-display);
 }
 
-.page-header-row {
+/* Parts one under the other inside a column, 22 px apart as the parts of the page (Irrigazione: the photo and its small boxes). */
+.page-stack {
   display: flex;
-  min-height: 44px;
-  align-items: center;
+  min-width: 0;
+  flex-direction: column;
+  gap: 22px;
+}
+
+/* The main column and the side one, on a wide page: the state at the left, its list at the right. */
+.page-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 22px;
+  align-items: start;
+}
+
+/*
+ * Tiles: two in a row, four on a wide page (functions). `is-media` (cameras): three on a wide page.
+ * `is-wide` (locks, the cards of Stanze: a row with the ring, the name and the state): one in a row on
+ * a phone, where half of it would cut the state ("Chiusa · tieni premuto"), two on a wide page.
+ */
+.page-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
 }
 
-.page-header-title {
-  min-width: 0;
-  flex: 1;
-  margin: 0;
-  overflow: hidden;
-  font-size: 30px;
-  font-weight: 700;
-  letter-spacing: -0.025em;
-  line-height: 1.1;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  outline: none;
+.page-tiles.is-wide {
+  grid-template-columns: minmax(0, 1fr);
 }
 
-.page-header-tools {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 8px;
+/* In a subpage, whose column is narrower than the page: as many as fit, never less than 150 px. */
+.page-tiles.is-fill {
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
 }
 
-.page-header-detail {
-  margin: 0;
-  color: var(--ui-text-secondary);
-  font-family: var(--ui-font-system);
-  font-size: 15px;
-  font-weight: 500;
-  line-height: 1.35;
+@container page-content (min-width: 760px) {
+  .page-wrap {
+    padding: 26px 32px 48px;
+  }
+
+  .page-tiles:not(.is-fill) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .page-tiles.is-media:not(.is-fill) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .page-tiles.is-wide:not(.is-fill) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
-/* The round glass button: ‹, and the tools at the right (gear, pin, action). */
-.page-round-button {
-  display: flex;
-  height: 44px;
-  width: 44px;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  padding: 0;
-  color: var(--ui-text-primary);
-  cursor: pointer;
-  touch-action: manipulation;
-  transition: transform 160ms ease;
-}
-
-.page-round-button:active {
-  transform: scale(0.96);
-}
-
-.page-round-button:focus-visible {
-  outline: 2px solid var(--control-focus);
-  outline-offset: 2px;
-}
-
-/* A tool that stays on (the pin of a function kept in the bar): in the colour of the function. */
-.page-round-button[aria-pressed='true'] {
-  border-color: transparent;
-  background: var(--fn-accent);
-  color: var(--fn-on-fill);
+@container page-content (min-width: 1000px) {
+  .page-columns {
+    grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+  }
 }

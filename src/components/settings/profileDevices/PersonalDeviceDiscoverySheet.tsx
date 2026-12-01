@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { RefreshCw, SearchX } from 'lucide-react';
+import { GlassLoader } from '../../ui/GlassLoader';
 import { useI18n } from '../../../i18n/I18nProvider';
 import type { PersonalDevicesFeedback } from '../../../hooks/usePersonalDevices';
 import {
@@ -11,6 +12,7 @@ import {
 } from '../../../services/profileClient';
 import { DISCOVERY_STATUS_LABEL, PROFILE_ERROR_LABEL, sortDiscovery } from '../../../services/profileDevicesModel';
 import GlassBottomSheet from '../../ui/GlassBottomSheet';
+import { GlassSkeleton } from '../../ui/GlassSkeleton';
 import NotYourDeviceHelp from './NotYourDeviceHelp';
 import {
   DEVICE_KIND_ICON,
@@ -124,11 +126,7 @@ export function PersonalDeviceDiscoverySheet({
               onClick={() => void refresh()}
               disabled={busy}
             >
-              <RefreshCw
-                size={15}
-                aria-hidden="true"
-                className={state.status === 'loading' ? 'animate-spin motion-reduce:animate-none' : undefined}
-              />
+              {state.status === 'loading' ? <GlassLoader size="sm" /> : <RefreshCw size={15} aria-hidden="true" />}
               {t('profile.devices.discovery.refresh')}
             </button>
             <button type="button" className={`${footerButtonBase} ${neutralButtonClass}`} onClick={onClose}>
@@ -153,14 +151,7 @@ export function PersonalDeviceDiscoverySheet({
           ) : null}
 
           {state.status === 'loading' && devices.length === 0 ? (
-            <div className="space-y-2" aria-label={t('profile.devices.discovery.loading')} role="status">
-              {[0, 1].map((index) => (
-                <span
-                  key={index}
-                  className="block h-16 animate-pulse rounded-[1.1rem] bg-[color:var(--ui-fill-tertiary)] motion-reduce:animate-none"
-                />
-              ))}
-            </div>
+            <GlassSkeleton shape="rows" count={2} label={t('profile.devices.discovery.loading')} />
           ) : devices.length === 0 ? (
             state.status === 'ready' ? (
               <div className="px-2 py-6 text-center">

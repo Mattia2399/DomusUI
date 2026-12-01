@@ -1,0 +1,131 @@
+/*
+ * GlassSkeleton: the shape of the content while it loads (REGOLE-app.md §10). Grey parts on the soft
+ * fill of the controls, no glass of its own (it sits in a page, a panel or a sheet already in glass).
+ * Measures of GlassList and GlassListRow: block 24 px, rows 58 px, square icon 32 px / 10 px.
+ */
+.glass-skeleton {
+  min-width: 0;
+}
+
+.glass-skeleton-bone {
+  display: block;
+  background: var(--ui-fill-secondary);
+  animation: glass-skeleton-pulse 1.6s ease-in-out infinite;
+}
+
+.glass-skeleton-list {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 24px;
+  background: var(--control-soft);
+}
+
+.glass-skeleton-row {
+  position: relative;
+  display: flex;
+  min-height: 58px;
+  align-items: center;
+  gap: 12px;
+  padding: 0 16px;
+}
+
+/* The separator of the list, after the icon. */
+.glass-skeleton-row + .glass-skeleton-row::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 60px;
+  height: 1px;
+  background: var(--ui-separator);
+}
+
+.glass-skeleton-icon {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: 10px;
+}
+
+.glass-skeleton-lines {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.glass-skeleton-line {
+  width: 42%;
+  height: 12px;
+  border-radius: 6px;
+}
+
+.glass-skeleton-line.is-short {
+  width: 62%;
+  background: var(--ui-fill-tertiary);
+}
+
+.glass-skeleton-tile {
+  min-height: 96px;
+  border-radius: 22px;
+}
+
+.glass-skeleton-chart {
+  display: flex;
+  height: 180px;
+  align-items: flex-end;
+  gap: 8px;
+  border-radius: 22px;
+  padding: 20px;
+  background: var(--control-soft);
+}
+
+.glass-skeleton-bar {
+  flex: 1;
+  border-radius: 6px;
+}
+
+.glass-skeleton-chart-ring {
+  width: 152px;
+  height: 152px;
+  margin: auto;
+  border-radius: 50%;
+  background: none;
+  box-shadow: inset 0 0 0 28px var(--ui-fill-secondary);
+}
+
+.glass-skeleton-chart-line {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.glass-skeleton-chart-line path {
+  fill: none;
+  stroke: var(--ui-fill-secondary);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 4;
+  animation: glass-skeleton-pulse 1.6s ease-in-out infinite;
+}
+
+.glass-skeleton-card {
+  width: 100%;
+  height: 100%;
+  min-height: 96px;
+  border-radius: 24px;
+}
+
+@keyframes glass-skeleton-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glass-skeleton-bone,
+  .glass-skeleton-chart-line path {
+    animation: none;
+  }
+}

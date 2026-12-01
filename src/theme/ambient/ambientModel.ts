@@ -144,6 +144,24 @@ export function resolveAlarmAmbient(state: string | null | undefined): AmbientRe
   return { a, b, intensity: 'subtle', pulse: key === 'triggered' };
 }
 
+/** The tones of the shield of the Security page (pages/security/SecurityShield). */
+export type ShieldTone = 'rest' | 'armed' | 'warn' | 'alarm';
+
+const SHIELD_GLOWS: Record<ShieldTone, AmbientRequest> = {
+  rest: { a: '#3A3F4B', b: '#5E5CE6', intensity: 'subtle', pulse: false },
+  armed: { a: '#30D158', b: '#30D158', intensity: 'base', pulse: false },
+  warn: { a: '#FF9F0A', b: '#FF9F0A', intensity: 'base', pulse: false },
+  alarm: { a: '#FF453A', b: '#FF375F', intensity: 'base', pulse: true },
+};
+
+/**
+ * The glows of the Security page: the colour of its shield, so that the state is the colour of the
+ * whole page and not of a box. Grey at rest, green armed, orange while it counts, red set off.
+ */
+export function resolveShieldAmbient(tone: ShieldTone): AmbientRequest {
+  return SHIELD_GLOWS[tone];
+}
+
 /**
  * The dominant hue of a small image, as a glow colour: near black, near white
  * and grey pixels are ignored, the most frequent hue wins and is brought to a

@@ -5,12 +5,12 @@ import type { usePersonalDevices } from '../../../hooks/usePersonalDevices';
 import type { ProfileCallApi } from '../../../services/profileClient';
 import { PROFILE_ERROR_LABEL, buildDeviceRows, type PersonalDeviceRow } from '../../../services/profileDevicesModel';
 import GlassToggle from '../../ui/GlassToggle';
+import { GlassSkeleton } from '../../ui/GlassSkeleton';
 import ProfileGroup from '../ProfileGroup';
 import PersonalDeviceDiscoverySheet from './PersonalDeviceDiscoverySheet';
 import PersonalDeviceItem from './PersonalDeviceItem';
 import { RemoveDeviceDialog, RenameDeviceDialog } from './PersonalDeviceDialogs';
 import { accentButtonClass, footerButtonBase } from './deviceVisuals';
-import PersonalDevicesSkeleton from './PersonalDevicesSkeleton';
 
 export type PersonalDevicesAvailability = 'ready' | 'offline' | 'unsupported';
 
@@ -111,7 +111,7 @@ export function PersonalDevicesView({
         </div>
       );
     }
-    return <PersonalDevicesSkeleton label={t('profile.devices.loading')} />;
+    return <GlassSkeleton shape="rows" label={t('profile.devices.loading')} />;
   }
 
   const generalEnabled = snapshot.profile.notificationsEnabled;

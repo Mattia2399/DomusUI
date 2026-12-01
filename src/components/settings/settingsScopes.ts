@@ -1,10 +1,8 @@
 import type { TranslationKey } from '../../i18n/translations';
 import {
   DEVICE_APPEARANCE_ROUTE,
-  DEVICE_KIOSK_ROUTE,
   DEVICE_LANGUAGE_ROUTE,
-  DEVICE_POWER_ROUTE,
-  DEVICE_SCREENSAVER_ROUTE,
+  DEVICE_NAVIGATION_ROUTE,
   PROFILE_ROUTE,
 } from '../../navigation/settingsRoutes';
 import { HOUSE_ACCESS_ROUTE } from './settingsHouseAccessModel';
@@ -53,7 +51,6 @@ export type SettingsEntryId =
   | 'floors'
   | 'access'
   | 'security'
-  | 'waste'
   | 'connection'
   | 'devices'
   | 'entities'
@@ -61,17 +58,14 @@ export type SettingsEntryId =
   | 'data'
   | 'appearance'
   | 'language'
-  | 'screensaver'
-  | 'kiosk'
-  | 'power'
-  | 'attention'
-  | 'advanced';
+  | 'navigation'
+  | 'attention';
 
 export type SettingsEntry = Readonly<{
   id: SettingsEntryId;
   scope: Exclude<SettingsScope, 'profile'>;
   /** Only configurations without an app of their own appear on the Settings page. */
-  owner: Extract<SettingsOwner, 'core' | 'waste' | 'device_power'>;
+  owner: Extract<SettingsOwner, 'core'>;
   section: SettingsSectionId;
   route: string;
   /** Who may open it is the route's rule (navigation/routeAccess.ts), never a list of its own. */
@@ -144,22 +138,10 @@ export const SETTINGS_ENTRIES: readonly SettingsEntry[] = [
     scope: 'house',
     owner: 'core',
     section: 'house',
-    route: '/settings/safety',
+    route: '/security/settings',
     storage: 'ha_shared_house',
     titleKey: 'settings.security.title',
     descriptionKey: 'settings.security.subtitle',
-  },
-  {
-    // A Domus module with its own backend and Store, but no page of its own:
-    // this is its only configuration page, so it stays here.
-    id: 'waste',
-    scope: 'house',
-    owner: 'waste',
-    section: 'house',
-    route: '/settings/home/waste-collection',
-    storage: 'integration_store',
-    titleKey: 'waste.settings.title',
-    descriptionKey: 'waste.settings.cardSubtitle',
   },
   {
     // In a standalone browser the address and token are kept in this browser;
@@ -234,39 +216,15 @@ export const SETTINGS_ENTRIES: readonly SettingsEntry[] = [
     descriptionKey: 'settings.device.languageSubtitle',
   },
   {
-    // Shown and timed by this browser alone (docs/device-screensaver.md).
-    id: 'screensaver',
+    // The entries of the app bar, chosen on this browser only (docs/design/app/REGOLE-app.md §3).
+    id: 'navigation',
     scope: 'device',
     owner: 'core',
     section: 'device',
-    route: DEVICE_SCREENSAVER_ROUTE,
+    route: DEVICE_NAVIGATION_ROUTE,
     storage: 'browser_local',
-    titleKey: 'settings.device.screensaver',
-    descriptionKey: 'settings.device.screensaverSubtitle',
-  },
-  {
-    // A wall panel: the navigation of Domus hidden on this browser only.
-    // Not a lock and not a permission (docs/device-kiosk.md).
-    id: 'kiosk',
-    scope: 'device',
-    owner: 'core',
-    section: 'device',
-    route: DEVICE_KIOSK_ROUTE,
-    storage: 'browser_local',
-    titleKey: 'settings.device.kiosk',
-    descriptionKey: 'settings.device.kioskSubtitle',
-  },
-  {
-    // The charger of this device, switched by DomusOS in Home Assistant
-    // (docs/device-power-management.md); the browser only names the device.
-    id: 'power',
-    scope: 'device',
-    owner: 'device_power',
-    section: 'device',
-    route: DEVICE_POWER_ROUTE,
-    storage: 'integration_store',
-    titleKey: 'settings.device.power',
-    descriptionKey: 'settings.device.powerSubtitle',
+    titleKey: 'settings.device.navigation',
+    descriptionKey: 'settings.device.navigationSubtitle',
   },
   {
     // Saved in this browser today, although only an administrator changes it.
@@ -279,17 +237,6 @@ export const SETTINGS_ENTRIES: readonly SettingsEntry[] = [
     titleKey: 'settings.attention.title',
     descriptionKey: 'settings.attention.subtitle',
   },
-  {
-    // Developer mode and card sizing never leave this device.
-    id: 'advanced',
-    scope: 'device',
-    owner: 'core',
-    section: 'device',
-    route: '/settings/advanced',
-    storage: 'browser_local',
-    titleKey: 'settings.advanced.hubTitle',
-    descriptionKey: 'settings.advanced.hubSubtitle',
-  },
 ];
 
 /**
@@ -297,9 +244,9 @@ export const SETTINGS_ENTRIES: readonly SettingsEntry[] = [
  * the app's own address, and never on the Settings page.
  */
 export type AppOwnedSetting = Readonly<{
-  id: 'energy' | 'irrigation';
+  id: 'energy' | 'irrigation' | 'waste';
   scope: 'house';
-  owner: Exclude<SettingsOwner, 'core' | 'waste'>;
+  owner: Exclude<SettingsOwner, 'core'>;
   /** Where the app opens its configuration. */
   route: string;
   storage: SettingsStorage;
@@ -308,8 +255,10 @@ export type AppOwnedSetting = Readonly<{
 export const APP_OWNED_SETTINGS: readonly AppOwnedSetting[] = [
   // Reached from Consumption › Energy; the settings open inside the page.
   { id: 'energy', scope: 'house', owner: 'energy', route: '/consumi/energia', storage: 'integration_store' },
-  // Reached from App Gallery › Irrigation › Settings.
-  { id: 'irrigation', scope: 'house', owner: 'irrigation', route: '/appgallery/irrigation/settings', storage: 'integration_store' },
+  // Reached from Irrigazione › Impostazioni.
+  { id: 'irrigation', scope: 'house', owner: 'irrigation', route: '/irrigation/settings', storage: 'integration_store' },
+  // Casa › Rifiuti › Modifica il calendario: Rifiuti has no page, its configuration is a subpage of Casa.
+  { id: 'waste', scope: 'house', owner: 'waste', route: '/casa?waste=calendar', storage: 'integration_store' },
 ];
 
 export type ProfileEntryId = 'personal' | 'activity' | 'devices' | 'startupPanel' | 'security';

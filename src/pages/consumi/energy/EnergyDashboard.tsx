@@ -7,7 +7,6 @@ import {
   CarFront,
   ChevronRight,
   DatabaseZap,
-  LoaderCircle,
   RefreshCw,
   SlidersHorizontal,
   SunMedium,
@@ -17,6 +16,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import GlassSegmentSelect from '../../../components/ui/GlassSegmentSelect';
+import { GlassSkeleton } from '../../../components/ui/GlassSkeleton';
 import type { EnergyModuleId, EnergyModuleState, EnergyState } from '../../../services/energyCoreClient';
 import { EnergyHistoryChart } from './EnergyHistoryChart';
 import { PeriodKpis, PeriodMethod, PeriodTotals } from './EnergyPeriodAnalytics';
@@ -165,11 +165,11 @@ function ModuleTile({
 const MESSAGE_TEXT = 'mt-1 max-w-md text-xs leading-5 text-[color:var(--ui-text-secondary)]';
 const MESSAGE_ACTION = 'liquid-glass-control mt-4 flex min-h-10 items-center gap-1.5 rounded-full px-4 text-sm font-semibold text-[color:var(--ui-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--ui-accent)]';
 
-function HistoryMessage({ icon: Icon, spin = false, title, children }: { icon: LucideIcon; spin?: boolean; title: string; children?: React.ReactNode }) {
+function HistoryMessage({ icon: Icon, title, children }: { icon: LucideIcon; title: string; children?: React.ReactNode }) {
   return (
     <div role="status" className="mt-4 flex min-h-[15rem] flex-col items-center justify-center rounded-[1.4rem] border border-dashed border-[color:var(--ui-border)] px-6 py-6 text-center">
       <span className="liquid-glass-control flex h-12 w-12 items-center justify-center rounded-full">
-        <Icon className={`h-5 w-5 text-[color:var(--ui-text-secondary)] ${spin ? 'animate-spin motion-reduce:animate-none' : ''}`} aria-hidden="true" />
+        <Icon className="h-5 w-5 text-[color:var(--ui-text-secondary)]" aria-hidden="true" />
       </span>
       <h3 className="mt-4 max-w-md text-base font-semibold text-[color:var(--ui-text-primary)]">{title}</h3>
       {children}
@@ -217,7 +217,7 @@ function HistoryBody({ history, onOpenSettings }: { history: EnergyHistoryView; 
       </HistoryMessage>
     );
   }
-  if (!result) return <HistoryMessage icon={LoaderCircle} spin title={c('Caricamento dello storico…')} />;
+  if (!result) return <GlassSkeleton shape="chart" className="min-h-[15rem]" label={c('Caricamento dello storico…')} />;
 
   const state = historyState(result);
   switch (state.kind) {

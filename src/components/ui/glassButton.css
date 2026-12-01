@@ -120,6 +120,21 @@
   font-weight: 600;
 }
 
+/* The quiet pill: a second command beside the colour of the page ("Disinserisci" when armed). */
+.glass-btn-pill.is-quiet {
+  background: var(--control-track);
+  box-shadow: none;
+  color: var(--ui-text-primary);
+}
+
+/* The strong pill: a command that ends something ("Ferma"), black in light and white in dark, as the
+   active choice (DESIGN.md §4). GlassButton variant="pill" on. */
+.glass-btn-pill.is-on {
+  background: var(--control-on);
+  box-shadow: none;
+  color: var(--control-on-ink);
+}
+
 .glass-btn-pill.glass-btn-compact {
   height: 44px;
   padding: 0 18px;

@@ -1,7 +1,7 @@
 import React from 'react';
-import { ChevronLeft, Eye, EyeOff, MapPinHouse, Plus, Star, StarOff, Trash2 } from 'lucide-react';
-import { clsx } from 'clsx';
+import { Eye, EyeOff, MapPinHouse, Plus, Star, StarOff, Trash2 } from 'lucide-react';
 import GlassBottomSheet from '../../components/ui/GlassBottomSheet';
+import { PageHeader, PageHeaderChip } from '../../components/ui/PageHeader';
 import GlassSearchFilterBar from '../../components/ui/GlassSearchFilterBar';
 import { groupSectionPage, type SectionItem } from '../../components/devices/model/sectionRules';
 import { useDevicesTranslations } from '../../i18n/devicesTranslations';
@@ -109,31 +109,27 @@ export function SectionPage<T extends SectionItem>({
   return (
     <div ref={pageRef} className="rooms-page" role="dialog" aria-modal="true" aria-labelledby="rooms-page-title" data-testid="rooms-section-page">
       <div className="rooms-page-inner">
-        <div className="flex items-center justify-between gap-3">
-          <button type="button" className="dv-glass dv-round" aria-label={dt('back')} onClick={onClose}>
-            <ChevronLeft size={20} strokeWidth={2.4} aria-hidden="true" />
-          </button>
-          {canOrganize ? (
-            <button
-              type="button"
-              className={clsx('dv-glass rooms-pill !h-11 !rounded-[22px] !px-4 !text-[15px]', editing && '!bg-[color:var(--dv-pill-on)] !text-[color:var(--dv-pill-on-ink)]')}
-              aria-pressed={editing}
-              onClick={() => {
-                setEditing((value) => !value);
-                clearSelection();
-              }}
-            >
-              {editing ? dt('done') : dt('edit')}
-            </button>
-          ) : null}
-        </div>
-
-        <div className="flex flex-col gap-1">
-          <h1 id="rooms-page-title" className="m-0 text-[30px] font-bold tracking-[-0.03em]">
-            {title}
-          </h1>
-          <span className="dv-t2 text-sm font-medium">{subtitle}</span>
-        </div>
+        <PageHeader
+          subpage
+          title={title}
+          detail={subtitle}
+          onBack={onClose}
+          backLabel={dt('back')}
+          titleId="rooms-page-title"
+          tools={
+            canOrganize ? (
+              <PageHeaderChip
+                pressed={editing}
+                onClick={() => {
+                  setEditing((value) => !value);
+                  clearSelection();
+                }}
+              >
+                {editing ? dt('done') : dt('edit')}
+              </PageHeaderChip>
+            ) : undefined
+          }
+        />
 
         <GlassSearchFilterBar
           query={query}

@@ -3,6 +3,8 @@ import { Activity, Expand, Info, Move, RefreshCw, Video } from 'lucide-react';
 import { useI18n } from '../../../../i18n/I18nProvider';
 import CameraPtzJoystick, { type CameraPtzDirection } from '../../../camera/CameraPtzJoystick';
 import { GlassButton } from '../../../ui/GlassButton';
+import { GlassSkeleton } from '../../../ui/GlassSkeleton';
+import { GlassCameraViewerSkeleton } from '../../../ui/GlassCameraViewerSkeleton';
 import { GlassValueRows } from '../../../ui/GlassListRow';
 import type { PanelControl, PanelEntry, PanelSpec } from '../registry';
 import { relatedControl } from './related';
@@ -142,7 +144,7 @@ function useCameraSpec({ camera, roomName, commandsEnabled = true, onPtzMove, on
       new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(event.timestampMs),
     ] as const);
     const noEvents = camera.historyStatus === 'loading' ? (
-      <p className="panel-screen-note">{t('camera.events.loading')}</p>
+      <GlassSkeleton shape="rows" label={t('camera.events.loading')} />
     ) : (
       <>
         <p className="panel-screen-note">{camera.historyError || t('camera.events.historyUnavailable')}</p>
@@ -246,7 +248,7 @@ function useCameraSpec({ camera, roomName, commandsEnabled = true, onPtzMove, on
           </span>
         ) : null}
         {viewerOpen ? (
-          <React.Suspense fallback={null}>
+          <React.Suspense fallback={<GlassCameraViewerSkeleton title={camera.name} onClose={() => setViewerOpen(false)} />}>
             <CameraViewer
               isOpen
               cameras={[{ entityId, name: camera.name, statusLabel: camera.status ?? '', streamUrl: camera.streamUrl, snapshotUrl: camera.snapshotUrl, isOffline: camera.isOffline, supportsPtz: canPtz }]}

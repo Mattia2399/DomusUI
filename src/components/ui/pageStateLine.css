@@ -1,0 +1,30 @@
+/* The line of state under the title (PageStateLine): a dot, green, orange or grey, and what it says. */
+.page-state {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+}
+
+.page-state > i {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--state-ok);
+}
+
+.page-state.is-warn > i {
+  background: var(--state-warning);
+}
+
+.page-state.is-muted > i {
+  background: var(--ui-text-tertiary);
+}
+
+.page-state > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

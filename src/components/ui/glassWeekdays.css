@@ -1,0 +1,46 @@
+/* GlassWeekdays: seven buttons in one row, the chosen ones in the colour of the function. */
+.glass-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.glass-weekdays > button {
+  border: 0;
+  background: var(--control-track);
+  color: var(--ui-text-primary);
+  cursor: pointer;
+  transition: background-color 160ms ease, color 160ms ease;
+}
+
+.glass-weekdays.is-round > button {
+  aspect-ratio: 1;
+  width: 100%;
+  max-width: var(--control-hit-min);
+  justify-self: center;
+  border-radius: 50%;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.glass-weekdays.is-square > button {
+  height: var(--control-hit-min);
+  border-radius: 14px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.glass-weekdays > button.is-on {
+  background: var(--fn-accent);
+  color: var(--fn-on-fill);
+}
+
+.glass-weekdays > button:focus-visible {
+  outline: 2px solid var(--fn-accent);
+  outline-offset: 2px;
+}
+
+.glass-weekdays > button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}

@@ -9,6 +9,7 @@ import { PanelGroups } from './shell/PanelGroups';
 import { PanelHeader } from './shell/PanelHeader';
 import { PanelHero } from './shell/PanelHero';
 import { PanelShell, type PanelLive } from './shell/PanelShell';
+import { GlassSkeleton } from '../../ui/GlassSkeleton';
 
 /* A panel of any device: the entry of its kind, drawn by PanelView. It loads when it opens. */
 
@@ -90,7 +91,7 @@ function PanelSkeleton({ kind, input, status, closeLabel, onClose }: PanelProps 
       header={<PanelHeader name={name} status={status ?? ' '} closeLabel={closeLabel ?? dt('close')} onClose={onClose} />}
       hero={
         <PanelHero className={`is-${panelSkeletonOf(kind)}`}>
-          <span className={`panel-hero-empty is-${panelSkeletonOf(kind)}`} aria-busy="true" />
+          <GlassSkeleton shape="card" className={`panel-hero-empty is-${panelSkeletonOf(kind)}`} />
         </PanelHero>
       }
       groups={<PanelGroups groups={[]} />}

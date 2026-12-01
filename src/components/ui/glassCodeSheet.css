@@ -1,0 +1,46 @@
+/* The code sheet (GlassCodeSheet): the keypad or the field, centred, and what went wrong under it. */
+.glass-code-sheet {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 14px;
+}
+
+.glass-code-sheet > .glass-keypad {
+  align-self: center;
+  width: 100%;
+  max-width: 320px;
+}
+
+.glass-code-sheet-error {
+  margin: 0;
+  color: var(--state-error);
+  font-size: 14px;
+  font-weight: 600;
+  text-align: center;
+}
+
+/* The passkey of the device, under the code: a quiet command in the colour of the page. */
+.glass-code-sheet-device {
+  align-self: center;
+  min-height: 44px;
+  border: 0;
+  border-radius: 22px;
+  padding: 0 18px;
+  background: var(--control-track);
+  color: var(--fn-accent);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.glass-code-sheet-device:focus-visible {
+  outline: 2px solid var(--control-focus);
+  outline-offset: 2px;
+}
+
+.glass-code-sheet-device:disabled {
+  cursor: inherit;
+  opacity: 0.45;
+}

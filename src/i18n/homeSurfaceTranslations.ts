@@ -1,6 +1,6 @@
 export const homeSurfaceTranslations = {
   it: {
-    'navigation.edit.toggle': 'Attiva o disattiva modalità modifica', 'navigation.edit.exit': 'Esci da modifica', 'navigation.edit.enter': 'Modalità modifica', 'navigation.edit.unavailable': 'Modifica disponibile su Home, App Gallery e Sicurezza', 'navigation.settings.open': 'Apri impostazioni',
+    'navigation.edit.toggle': 'Attiva o disattiva modalità modifica', 'navigation.edit.exit': 'Esci da modifica', 'navigation.edit.enter': 'Modalità modifica', 'navigation.edit.unavailable': 'Modifica disponibile sulla Dashboard', 'navigation.settings.open': 'Apri impostazioni',
     'navigation.quick.change': 'Cambia',
     'navigation.quick.changeAria': 'Cambia la scheda rapida',
     'navigation.quick.add': 'Aggiungi una scheda rapida',
@@ -69,7 +69,7 @@ export const homeSurfaceTranslations = {
     'home.members.title': 'Membri', 'home.members.open': 'Apri pannello membri', 'home.members.avatar': 'Membro {name}', 'home.members.empty': 'Nessun membro disponibile.', 'home.card.open': 'Apri {name}', 'home.weather.open': 'Apri pannello meteo',
   },
   en: {
-    'navigation.edit.toggle': 'Toggle edit mode', 'navigation.edit.exit': 'Exit edit mode', 'navigation.edit.enter': 'Edit mode', 'navigation.edit.unavailable': 'Editing is available on Home, App Gallery and Security', 'navigation.settings.open': 'Open settings',
+    'navigation.edit.toggle': 'Toggle edit mode', 'navigation.edit.exit': 'Exit edit mode', 'navigation.edit.enter': 'Edit mode', 'navigation.edit.unavailable': 'Editing is available on the Dashboard', 'navigation.settings.open': 'Open settings',
     'navigation.quick.change': 'Change',
     'navigation.quick.changeAria': 'Change the quick card',
     'navigation.quick.add': 'Add a quick card',
@@ -138,7 +138,7 @@ export const homeSurfaceTranslations = {
     'home.members.title': 'Members', 'home.members.open': 'Open members panel', 'home.members.avatar': 'Member {name}', 'home.members.empty': 'No members available.', 'home.card.open': 'Open {name}', 'home.weather.open': 'Open weather panel',
   },
   fr: {
-    'navigation.edit.toggle': 'Activer ou désactiver le mode modification', 'navigation.edit.exit': 'Quitter la modification', 'navigation.edit.enter': 'Mode modification', 'navigation.edit.unavailable': 'La modification est disponible dans Accueil, Galerie d’apps et Sécurité', 'navigation.settings.open': 'Ouvrir les réglages',
+    'navigation.edit.toggle': 'Activer ou désactiver le mode modification', 'navigation.edit.exit': 'Quitter la modification', 'navigation.edit.enter': 'Mode modification', 'navigation.edit.unavailable': 'La modification est disponible sur le tableau de bord', 'navigation.settings.open': 'Ouvrir les réglages',
     'navigation.quick.change': 'Modifier',
     'navigation.quick.changeAria': 'Modifier la carte rapide',
     'navigation.quick.add': 'Ajouter une carte rapide',

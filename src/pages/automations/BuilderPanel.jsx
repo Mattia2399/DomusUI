@@ -2,13 +2,12 @@ import React from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ChevronDown, Clock3, Info, Plus, X } from 'lucide-react';
 import { clsx } from 'clsx';
-import { twMerge } from 'tailwind-merge';
 import { IconGlyph } from './IconGlyph';
 import GlassSegmentSelect from '../../components/ui/GlassSegmentSelect';
 import { useI18n } from '../../i18n/I18nProvider';
 
 function cn(...values) {
-  return twMerge(clsx(values));
+  return clsx(values);
 }
 
 function NarrativePill({ value, placeholder, onClick }) {

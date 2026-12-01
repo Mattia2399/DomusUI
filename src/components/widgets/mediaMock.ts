@@ -1,3 +1,4 @@
+import { DEMO_MEDIA_ARTWORK } from '../../demo/mediaArtwork';
 import type { MockEntityState, MockEntityStateMap } from '../../types/ha';
 import {
   MEDIA_FEATURE_ANNOUNCE,
@@ -139,8 +140,8 @@ export function createMediaPlayerMock(state: MediaPlayerMockState = 'playing'): 
     mediaEpisode: '5',
     mediaImageHash: 'mock-media-hash',
     mediaImageRemotelyAccessible: true,
-    mediaImageUrl: 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=1200&q=80&fit=crop',
-    mediaImageLocalUrl: '/media/local/mock-cover.jpg',
+    mediaImageUrl: DEMO_MEDIA_ARTWORK,
+    mediaImageLocalUrl: DEMO_MEDIA_ARTWORK,
     mediaPlaylist: 'Playlist serale',
     mediaSeason: '2',
     mediaSeriesTitle: 'Storie smart home',
@@ -165,8 +166,8 @@ export function createMediaPlayerMock(state: MediaPlayerMockState = 'playing'): 
       app_id: 'mock.media.app',
       app_name: 'Music Assistant',
       device_class: 'speaker',
-      entity_picture: 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=1200&q=80&fit=crop',
-      entity_picture_local: '/media/local/mock-cover.jpg',
+      entity_picture: DEMO_MEDIA_ARTWORK,
+      entity_picture_local: DEMO_MEDIA_ARTWORK,
       group_members: ['media_player.max_compat_media_player', 'media_player.kitchen_speaker'],
       is_volume_muted: false,
       media_album_artist: 'Dashboard Studio',
@@ -179,7 +180,7 @@ export function createMediaPlayerMock(state: MediaPlayerMockState = 'playing'): 
       media_episode: '5',
       media_image_hash: 'mock-media-hash',
       media_image_remotely_accessible: true,
-      media_image_url: 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=1200&q=80&fit=crop',
+      media_image_url: DEMO_MEDIA_ARTWORK,
       media_library: MEDIA_LIBRARY_ITEMS,
       media_playlist: 'Playlist serale',
       media_position: mediaPosition,

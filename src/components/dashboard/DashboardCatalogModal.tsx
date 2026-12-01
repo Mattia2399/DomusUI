@@ -559,3 +559,6 @@ export function DashboardCatalogModal({
 }
 
 export default DashboardCatalogModal;
+
+// The edit-only preview shares this already deferred catalog chunk.
+export { DashboardViewportPreviewBar } from './DashboardViewportPreviewBar';

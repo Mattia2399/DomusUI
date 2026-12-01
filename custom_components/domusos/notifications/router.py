@@ -48,12 +48,12 @@ from ..profile.models import DeviceNotInProfileError, PersonalDevice
 from ..profile.targets import EntityTarget, LegacyServiceTarget
 from .delivery import DELIVERY_TIMEOUT, DeliveryOutcome, async_send_target
 from .ledger import LedgerUnavailableError, NotificationLedger, delivery_fingerprint
-from .recipients import DevicePlan, RecipientInspector, RecipientPlan
 from .models import (
     DeliveryWarning,
     DeviceDeliveryResult,
     DeviceStatus,
     DispatchResult,
+    NotificationAppearance,
     NotificationRequest,
     RateLimitedError,
     Reason,
@@ -61,6 +61,7 @@ from .models import (
     RecipientStatus,
     summarize,
 )
+from .recipients import DevicePlan, RecipientInspector, RecipientPlan
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -81,6 +82,7 @@ class _Content:
     title: str | None
     source: str
     dedupe_key: str | None
+    appearance: NotificationAppearance | None = None
 
 
 class _KeyedLocks:
@@ -159,7 +161,7 @@ class NotificationRouter:
     async def async_send(self, request: NotificationRequest) -> DispatchResult:
         """Deliver ``request`` to each of its recipients and report every outcome."""
         request_id = uuid4().hex
-        content = _Content(request.message, request.title, request.source, request.dedupe_key)
+        content = _Content(request.message, request.title, request.source, request.dedupe_key, request.appearance)
         inspector = RecipientInspector(self.hass, self._profiles)
         results = await asyncio.gather(
             *(self._recipient(request_id, person_id, inspector, content) for person_id in request.recipients),
@@ -222,7 +224,14 @@ class NotificationRouter:
         inspector: RecipientInspector,
         content: _Content,
     ) -> RecipientResult:
-        return await self._follow(request_id, await inspector.async_plan(person_id), content)
+        return await self._follow(
+            request_id,
+            await inspector.async_plan(
+                person_id,
+                prefer_companion=bool(content.appearance and (content.appearance.icon or content.appearance.color)),
+            ),
+            content,
+        )
 
     async def _follow(self, request_id: str, plan: RecipientPlan, content: _Content) -> RecipientResult:
         """Send to every device of the plan that has a target; report the others as planned."""
@@ -304,7 +313,12 @@ class NotificationRouter:
         self, target: EntityTarget | LegacyServiceTarget, content: _Content
     ) -> DeliveryOutcome:
         async with self._semaphore:
-            return await self._send(self.hass, target, content.message, content.title, timeout=self._timeout)
+            if content.appearance is None:
+                return await self._send(self.hass, target, content.message, content.title, timeout=self._timeout)
+            return await self._send(
+                self.hass, target, content.message, content.title,
+                appearance=content.appearance, timeout=self._timeout,
+            )
 
     @staticmethod
     def _result(device_id: str, outcome: DeliveryOutcome) -> DeviceDeliveryResult:

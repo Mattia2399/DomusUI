@@ -1,5 +1,5 @@
 import clsx from 'clsx';
-import { Loader2 } from 'lucide-react';
+import { GlassLoader } from './GlassLoader';
 import { controlStateAria, controlStateClass, type GlassControlState } from './glassControl';
 
 export type GlassSwitchTone = 'green' | 'blue' | 'accent';
@@ -73,7 +73,7 @@ export function GlassSwitch({
           checked ? THUMB_OFFSET[size] : 'translate-x-0',
         )}
       >
-        {busy ? <Loader2 className="h-3 w-3 animate-spin text-black/45" /> : null}
+        {busy ? <GlassLoader size="sm" className="scale-75 text-[color:var(--ui-text-secondary)]" /> : null}
       </span>
     </button>
   );

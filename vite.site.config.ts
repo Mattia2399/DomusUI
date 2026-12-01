@@ -1,6 +1,7 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
 import { i18nCatalogPlugin } from './scripts/i18n-catalog-plugin';
 import { buildPresentationSiteCsp } from './src/security/contentSecurityPolicy';
@@ -20,7 +21,21 @@ export default defineConfig({
   // Host files copied verbatim to dist-site/ (_headers, robots.txt).
   publicDir: path.resolve(__dirname, 'site/public'),
   // Only the languages of its pages: the French app catalog is never published here.
-  plugins: [productionCspPlugin(buildPresentationSiteCsp()), i18nCatalogPlugin({ locales: ['it', 'en'] }), react(), tailwindcss()],
+  plugins: [
+    {
+      name: 'presentation-shared-styles',
+      buildStart() {
+        // Reuse canonical app styles without the app's scanner exclusions:
+        // those exclusions remove SiteNav's lg:flex even with explicit @source.
+        // Only this build reads the generated file; no app stylesheet changes.
+        const source = readFileSync(path.resolve(__dirname, 'src/assets/index.css'), 'utf8');
+        const shared = source.replace(/^@(?:import|config|source)\s[^\n]*\n/gm, '');
+        mkdirSync(path.resolve(__dirname, 'build'), { recursive: true });
+        writeFileSync(path.resolve(__dirname, 'build/presentation-shared.css'), shared);
+      },
+    },
+    productionCspPlugin(buildPresentationSiteCsp()), i18nCatalogPlugin({ locales: ['it', 'en'] }), react(), tailwindcss(),
+  ],
   define: {
     __APP_VERSION__: JSON.stringify(packageVersion),
   },
