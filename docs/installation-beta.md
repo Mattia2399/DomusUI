@@ -1,6 +1,6 @@
 # HACS installation
 
-Updated: 2026-09-28
+Updated: 2026-12-01
 
 HACS is the supported installation channel for Domus UI. The future official app will become the second supported method. Previous manual `/www` and `panel_custom` installations are considered legacy and are not part of the public installation path.
 
@@ -15,29 +15,29 @@ HACS is the supported installation channel for Domus UI. The future official app
 
 ## Installation
 
-1. Open the repository directly in HACS:
+Domus UI is in the default HACS store: you do not need to add a custom repository.
 
-   [![Open the repository in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Mattia2399&repository=DomusUI&category=integration)
+1. Open **HACS** in Home Assistant and search for **Domus UI**, or open it directly:
 
-2. If the link does not import the repository, open the custom repositories menu in HACS and add:
+   [![Open Domus UI in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Mattia2399&repository=DomusUI&category=integration)
 
-   ```text
-   https://github.com/Mattia2399/DomusUI
-   ```
+2. Download the latest **Domus UI** release.
+3. Restart Home Assistant from **Settings -> System -> Restart**.
+4. Go to **Settings -> Devices & services -> Add integration**.
+5. Search for **Domus UI** and confirm.
+6. Open **Domus UI** from the sidebar and complete onboarding.
 
-   Category: `Integration` (not `Dashboard`: Domus UI installs as an integration that registers its own panel).
-
-3. Download the latest **Domus UI** release.
-4. Restart Home Assistant from **Settings -> System -> Restart**.
-5. Go to **Settings -> Devices & services -> Add integration**.
-6. Search for **Domus UI** and confirm.
-7. Open **Domus UI** from the sidebar and complete onboarding.
+Domus UI installs as an **Integration** that registers its own panel, not as a HACS *Dashboard*.
 
 The integration registers the panel and frontend files automatically. You do not need to edit `configuration.yaml`, create a token, or copy files to `/config/www`.
 
+### If you added Domus UI as a custom repository
+
+Before Domus UI joined the default store, it was added by hand as a custom repository. You do not need to change anything: the installation keeps working and HACS keeps offering its updates.
+
 ### Optional startup panel
 
-Each Home Assistant user can open **Domus UI -> Profile -> Personal preferences** and enable **Open Domus UI on startup**. Domus UI updates only that authenticated user's Home Assistant frontend preference and preserves the other frontend settings. When disabled, it restores the previously selected panel if that panel still exists; otherwise it safely returns to the Home Assistant system default. The remembered previous panel is browser-local and contains only its URL path.
+Each Home Assistant user can open **Domus UI -> Profile -> Preferences** and enable **Open Domus UI on startup**. Domus UI updates only that authenticated user's Home Assistant frontend preference and preserves the other frontend settings. When disabled, it restores the previously selected panel if that panel still exists; otherwise it safely returns to the Home Assistant system default. The remembered previous panel is browser-local and contains only its URL path.
 
 ## First launch
 
@@ -71,7 +71,7 @@ See [Updates and rollback](update-and-rollback.md) for the complete procedure.
 
 Check these in order:
 
-1. **The HACS category must be `Integration`.** Domus UI is a dashboard, but it is installed as an integration. If the custom repository was added as `Dashboard`, HACS downloads the files to `/config/www/community/` and Home Assistant never sees the integration. Remove the repository from HACS, add it again with category `Integration`, and download it again.
+1. **The HACS category must be `Integration`.** Domus UI is a dashboard, but it is installed as an integration. If it was added by hand as a custom repository with category `Dashboard`, HACS downloads the files to `/config/www/community/` and Home Assistant never sees the integration. Remove that custom repository from HACS, then search for **Domus UI** in the HACS store and download it again.
 2. **The files must be in `/config/custom_components/domusos/`**, with `manifest.json` directly inside that folder.
 3. **Restart Home Assistant completely** from **Settings -> System -> Restart**. Reloading YAML is not enough, and HACS shows a pending restart until you do it.
 4. **Hard-refresh the browser**, or fully close and reopen the Home Assistant app: the list of integrations is cached.
