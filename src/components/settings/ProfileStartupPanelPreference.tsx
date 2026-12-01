@@ -10,6 +10,8 @@ import {
   type HaFrontendPreferencesCallApi,
 } from '../../services/haFrontendPreferences';
 import GlassToggle from '../ui/GlassToggle';
+import { GlassSkeleton } from '../ui/GlassSkeleton';
+import { GlassListRow } from '../ui/GlassListRow';
 
 type ProfileStartupPanelPreferenceProps = {
   runtimeMode: DashboardRuntimeMode;
@@ -17,6 +19,7 @@ type ProfileStartupPanelPreferenceProps = {
   haUserId?: string;
   onCallApi?: HaFrontendPreferencesCallApi;
   onNotify?: (type: 'info' | 'warning' | 'alert', message: string) => unknown;
+  inGlassList?: boolean;
 };
 
 export function ProfileStartupPanelPreference({
@@ -25,6 +28,7 @@ export function ProfileStartupPanelPreference({
   haUserId,
   onCallApi,
   onNotify,
+  inGlassList = false,
 }: ProfileStartupPanelPreferenceProps) {
   const { t } = useI18n();
   const requestVersionRef = useRef(0);
@@ -118,38 +122,50 @@ export function ProfileStartupPanelPreference({
     ? t('profile.startup.offline')
     : !haUserId || !onCallApi
       ? t('profile.startup.unavailable')
-      : status === 'loading'
-        ? t('profile.startup.loading')
-        : status === 'saving'
-          ? t('profile.startup.saving')
-          : status === 'error'
-            ? t('profile.startup.error')
-            : t('profile.startup.description');
+      : status === 'saving'
+        ? t('profile.startup.saving')
+        : status === 'error'
+          ? t('profile.startup.error')
+          : t('profile.startup.description');
+  const toggle = (
+    <GlassToggle
+      checked={checked}
+      onChange={handleChange}
+      disabled={!available || status === 'error'}
+      busy={status === 'saving' || status === 'loading'}
+      label={t('profile.startup.toggle')}
+      size="compact"
+      tone="green"
+    />
+  );
 
   return (
     <>
-      <div className="flex min-h-[4.4rem] w-full items-center gap-3 px-4 py-3">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[0.95rem] border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] text-[color:var(--ui-text-secondary)]">
-          <Home size={17} />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-sm font-semibold tracking-[-0.01em] text-[color:var(--ui-text-primary)]">
-            {t('profile.startup.title')}
-          </span>
-          <span className="mt-0.5 block text-xs leading-5 text-[color:var(--ui-text-secondary)]">
-            {description}
-          </span>
-        </span>
-        <GlassToggle
-          checked={checked}
-          onChange={handleChange}
-          disabled={!available || status === 'loading' || status === 'error'}
-          busy={status === 'saving'}
-          label={t('profile.startup.toggle')}
-          size="compact"
-          tone="accent"
+      {inGlassList ? (
+        <GlassListRow
+          title={t('profile.overview.startupTitle')}
+          note={status === 'ready' ? t('profile.overview.startupDetail') : description}
+          icon={<Home size={17} />}
+          iconShape="square"
+          tone="app"
+          trailing={toggle}
         />
-      </div>
+      ) : status === 'loading' ? <GlassSkeleton shape="rows" count={1} label={t('profile.startup.loading')} /> : (
+        <div className="flex min-h-[4.4rem] w-full items-center gap-3 px-4 py-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[0.95rem] border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] text-[color:var(--ui-text-secondary)]">
+            <Home size={17} />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-semibold tracking-[-0.01em] text-[color:var(--ui-text-primary)]">
+              {t('profile.startup.title')}
+            </span>
+            <span className="mt-0.5 block text-xs leading-5 text-[color:var(--ui-text-secondary)]">
+              {description}
+            </span>
+          </span>
+          {toggle}
+        </div>
+      )}
 
       {feedback ? (
         <div className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+5.75rem)] z-[220] flex justify-center px-3 md:bottom-6">

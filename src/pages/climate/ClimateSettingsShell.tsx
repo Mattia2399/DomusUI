@@ -19,6 +19,7 @@ import { ClimateConfigEditor } from './ClimateConfigEditor';
 import { useClimateConfigCopy } from './climateConfigCopy';
 import { ClimateRuntimePanel } from './ClimateRuntimePanel';
 import { ClimateProgramsEditor } from './ClimateProgramsEditor';
+import DeferredGlassLoader from '../../components/ui/DeferredGlassLoader';
 
 type Section = 'overview' | 'zones' | 'programs' | 'plant';
 
@@ -59,7 +60,7 @@ export default function ClimateSettingsShell({ callApi, connected, states, regis
     return () => { active = false; };
   }, [callApi, connected, reloadCount]);
 
-  if (loading) return <div className={`${PANEL} p-6`} role="status">{t('loading')}</div>;
+  if (loading) return <DeferredGlassLoader fn="climate" />;
   if (loadError || !configResponse) return <div className={`${PANEL} space-y-4 p-6`} role="alert"><p>{t('unavailable')}</p><GlassButton onClick={() => setReloadCount((value) => value + 1)}>{t('retry')}</GlassButton></div>;
   if (configResponse.state !== 'ready' && configResponse.state !== 'absent') return <div className={`${PANEL} space-y-4 p-6`} role="alert"><p>{t(configResponse.state)}</p><GlassButton onClick={() => setReloadCount((value) => value + 1)}>{t('retry')}</GlassButton></div>;
   if (editing && callApi) return <ClimateConfigEditor key={configResponse.revision} initialConfig={configResponse.config ?? emptyClimateConfig()} revision={configResponse.revision} callApi={callApi} states={states} registry={registry} onSaved={(response) => { setConfigResponse(response); setEditing(false); setPreview(false); }} onCancel={() => setEditing(false)} onReload={() => setReloadCount((value) => value + 1)} />;

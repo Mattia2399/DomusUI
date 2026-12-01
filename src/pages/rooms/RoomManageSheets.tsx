@@ -1,3 +1,4 @@
+import { GlassLoader } from '../../components/ui/GlassLoader';
 import React from 'react';
 import { Trash2, X } from 'lucide-react';
 import { clsx } from 'clsx';
@@ -87,9 +88,12 @@ export function RoomEditPanel({
   onSave,
   onDelete,
   onClose,
+  headless = false,
 }: {
   /** The room changed; null for a new one. */
   room: RoomTab | null;
+  /** In a GlassSheet, which already has the title and the X. */
+  headless?: boolean;
   area: HaArea | null;
   look: RoomLook;
   /** The glow the room has when none was chosen. */
@@ -126,12 +130,14 @@ export function RoomEditPanel({
 
   return (
     <div className="dv-panel" data-testid="rooms-room-edit">
-      <div className="flex items-center gap-3">
-        <h2 className="m-0 min-w-0 flex-1 truncate text-[19px] font-bold">{room ? rt('editRoom') : rt('newRoom')}</h2>
-        <button type="button" className="dv-round dv-round-sm" aria-label={rt('close')} onClick={onClose}>
-          <X size={15} strokeWidth={2.4} aria-hidden="true" />
-        </button>
-      </div>
+      {headless ? null : (
+        <div className="flex items-center gap-3">
+          <h2 className="m-0 min-w-0 flex-1 truncate text-[19px] font-bold">{room ? rt('editRoom') : rt('newRoom')}</h2>
+          <button type="button" className="dv-round dv-round-sm" aria-label={rt('close')} onClick={onClose}>
+            <X size={15} strokeWidth={2.4} aria-hidden="true" />
+          </button>
+        </div>
+      )}
 
       <div className="rooms-room-preview" aria-hidden="true" style={{ background: glowCss(preview) }}>
         <PreviewIcon size={26} strokeWidth={2} />
@@ -284,7 +290,7 @@ export function RoomEditPanel({
           disabled={busy || !valid}
           onClick={() => void onSave({ draft, look: { glow, hidden } }).then((done) => done && onClose())}
         >
-          {busy ? rt('saving') : room ? rt('save') : rt('createRoom')}
+          {busy ? <><GlassLoader size="sm" />{rt('saving')}</> : room ? rt('save') : rt('createRoom')}
         </button>
       </div>
     </div>

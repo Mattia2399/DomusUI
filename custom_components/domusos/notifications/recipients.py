@@ -122,7 +122,7 @@ class RecipientInspector:
     def _single(self, person_id: str) -> bool:
         return Counter(person.person_id for person in self.persons)[person_id] == 1
 
-    async def async_plan(self, person_id: str) -> RecipientPlan:
+    async def async_plan(self, person_id: str, *, prefer_companion: bool = False) -> RecipientPlan:
         """Resolve a person id live to its account, profile and devices."""
         resolution = resolve_person_id(self.persons, person_id)
         if resolution.status is ResolutionStatus.UNKNOWN:
@@ -144,7 +144,7 @@ class RecipientInspector:
         profile, reason = self.usable_profile(user_id)
         if profile is None:
             return RecipientPlan(person_id, reason)
-        return self.plan_profile(person_id, user_id, profile)
+        return self.plan_profile(person_id, user_id, profile, prefer_companion=prefer_companion)
 
     def usable_profile(self, user_id: str) -> tuple[DomusUserProfile | None, Reason | None]:
         """The persisted, active profile of a user, or why there is none."""
@@ -165,6 +165,8 @@ class RecipientInspector:
         user_id: str,
         profile: DomusUserProfile,
         only_device_id: str | None = None,
+        *,
+        prefer_companion: bool = False,
     ) -> RecipientPlan:
         """Apply the preference hierarchy, then check each wanted device live."""
         if not profile.notifications_enabled:
@@ -181,16 +183,18 @@ class RecipientInspector:
         if not due:
             return RecipientPlan(person_id, Reason.NOTIFICATIONS_DISABLED)
         inspector = DeviceInspector(self.hass, user_id, self._registrations)
-        return RecipientPlan(person_id, None, tuple(self._device(inspector, device) for device in due))
+        return RecipientPlan(person_id, None, tuple(self._device(inspector, device, prefer_companion) for device in due))
 
-    def _device(self, inspector: DeviceInspector, device: PersonalDevice) -> DevicePlan:
+    def _device(self, inspector: DeviceInspector, device: PersonalDevice, prefer_companion: bool = False) -> DevicePlan:
         status = inspector.live_status(device)
         if status is LiveStatus.UNVERIFIED:
             # Home Assistant no longer ties the device to this user: never send to it.
             return DevicePlan(device, reason=Reason.DEVICE_NOT_VERIFIED)
         if status is not LiveStatus.ACTIVE:
             return DevicePlan(device, reason=Reason.TARGET_UNAVAILABLE)
-        target = resolve_notification_target(self.hass, device.ha_device_id, self._registrations)
+        target = resolve_notification_target(
+            self.hass, device.ha_device_id, self._registrations, prefer_companion=prefer_companion
+        )
         if isinstance(target, AmbiguousTarget):
             return DevicePlan(device, reason=Reason.AMBIGUOUS_TARGET)
         if isinstance(target, (EntityTarget, LegacyServiceTarget)):

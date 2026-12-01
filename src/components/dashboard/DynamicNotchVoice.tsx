@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Loader2, Mic } from 'lucide-react';
+import { Mic } from 'lucide-react';
+import { GlassLoader } from '../ui/GlassLoader';
 import type { AssistantAgentClient } from '../../services/assistant/agentClients';
 import { useI18n } from '../../i18n/I18nProvider';
 
@@ -660,13 +661,7 @@ export function DynamicNotchVoice({ agentClient }: DynamicNotchVoiceProps) {
                 exit={{ opacity: 0, scale: 0.96 }}
                 transition={{ duration: 0.14 }}
               >
-                <motion.span
-                  className="flex h-7 w-7 items-center justify-center rounded-full border border-white/12 bg-white/[0.06] shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]"
-                  animate={{ rotate: 360 }}
-                  transition={{ duration: 0.82, repeat: Infinity, ease: 'linear' }}
-                >
-                  <Loader2 size={15} />
-                </motion.span>
+                <GlassLoader size="sm" />
               </motion.div>
             ) : null}
           </AnimatePresence>

@@ -1,0 +1,55 @@
+/* GlassSearchField: the search of a list (prototype .field). */
+.glass-search-field {
+  display: flex;
+  height: 48px;
+  align-items: center;
+  gap: 8px;
+  border-radius: 16px;
+  padding: 0 6px 0 14px;
+  background: var(--control-track);
+  color: var(--ui-text-secondary);
+}
+
+.glass-search-field:focus-within {
+  outline: 2px solid var(--control-focus);
+  outline-offset: 2px;
+}
+
+.glass-search-field > svg {
+  flex: none;
+}
+
+.glass-search-field input {
+  min-width: 0;
+  flex: 1;
+  border: 0;
+  background: none;
+  color: var(--ui-text-primary);
+  font: inherit;
+  font-size: 17px;
+  font-weight: 500;
+  outline: none;
+}
+
+.glass-search-field input::placeholder {
+  color: var(--ui-text-tertiary);
+}
+
+/* The browser's own × is replaced by ours, the same in every browser. */
+.glass-search-field input::-webkit-search-cancel-button {
+  appearance: none;
+}
+
+.glass-search-field button {
+  display: flex;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ui-text-secondary);
+  cursor: pointer;
+}

@@ -1,6 +1,6 @@
 # Feature status
 
-Updated: 2026-10-15
+Updated: 2026-12-01 (v1.6.0)
 
 This page distinguishes stable functionality from previews and planned work. **Operational** means that the primary path is implemented and covered by project tests; it does not guarantee compatibility with every Home Assistant hardware integration.
 
@@ -8,11 +8,11 @@ This page distinguishes stable functionality from previews and planned work. **O
 
 | Page        | Status           | Available experience                                                                               |
 | ----------- | ---------------- | -------------------------------------------------------------------------------------------------- |
-| Home        | Operational      | Dashboard, cards, contextual panels, builder, stacks, versions, and shared layout                  |
+| Home        | Operational with limitations | Dashboard, cards, contextual panels, builder, versions and shared layout; saved Stacks are read-only |
 | Rooms       | Operational      | Floor/room browsing and controls for entities authorized by HA                                     |
 | Security    | Operational      | Alarm hub, cameras, selectable sensors, and shared authorization                                   |
-| Consumption | Operational      | Views based on data actually available in HA                                                       |
-| Domus Energy Core | Operational in 1.5.0 | Read-only live energy, guided setup, multi-device installations, tariffs and Recorder-backed history charts |
+| Consumption | Included; UI coming soon | Complete main source and assets retained. Informational page and source sheets only; configuration disabled |
+| Domus Energy Core | Included; operational UI gated | Backend, engine and source retained unchanged from main; operational pages not routed. No configuration removal |
 | Profile     | Operational      | The top of Settings (one page): account, activity, My devices with personal notifications, startup panel and device confirmation |
 | Settings    | Operational      | Domus core configuration grouped by scope: Home (dashboard, rooms, people and access, security, waste collection), System (connections, devices, entities, status, backups) and This device (appearance, language, screensaver, kiosk mode, power and charging, attention, advanced); Energy and Irrigation are configured inside their apps; see [settings scopes](settings-scopes.md) |
 | App Gallery | Partial          | Launcher and Irrigation beta are available; Utility Room and Pool & Spa are marked as coming later |
@@ -24,12 +24,20 @@ This page distinguishes stable functionality from previews and planned work. **O
 | Device power and charging | Implemented, not released | Administrators keep a wall tablet's battery between two levels: DomusOS in Home Assistant switches the charger's smart plug on at or below the start level and off at or above the stop level, with hysteresis, a 60-second pause between commands and no command when the sensor or switch is unavailable. Settings › This device › Power and charging; see [device power management](device-power-management.md). Schedules and smart charging come later |
 | Domus Profile Core | Implemented, not released | Per-user profile store; Profile → My devices lets each user link the Companion App devices Home Assistant ties to their account, rename or remove them and set the general and per-device notification switches, with live status and presence shown read-only. A backend Notification Router (person-based, multi-device, with optional per-device deduplication), a self-only test notification command, an administrator-only recipient readiness list and a reusable person recipient picker are implemented; Waste Collection is the first feature using them. Other features, preference sync, category preferences, quiet hours and an inbox come in later phases |
 
+Domus 3D keeps the main's disabled **Try now** entry. The release preparation
+does not remove any future-feature source or asset, or introduce a route to it.
+
 ## Cards and controls
 
-The builder catalog currently offers **16 cards/elements**: 14 device widget
-types plus greeting/weather and scenes, and **3 stack containers** (vertical,
-horizontal and grid). Standalone Weather is not an additional selectable
-catalog entry. The website derives these counts from the catalog itself.
+The catalog definitions contain **16 cards/elements**: 14 device widget
+types plus greeting/weather and scenes. The **3 legacy Stack types** (vertical,
+horizontal and grid) remain readable in saved layouts, but Stack creation and
+editing are suspended in this release. Definitions are not a count of selectable
+entries. Standalone Weather is not an additional selectable catalog entry.
+
+The website discloses the existing read-only Stack gate. Groups are future work;
+this release does not enable them or
+rewrite saved Stack coordinates.
 
 | Family                 | Status                                 | Known limitations                                                                         |
 | ---------------------- | -------------------------------------- | ----------------------------------------------------------------------------------------- |
@@ -39,17 +47,16 @@ catalog entry. The website derives these counts from the catalog itself.
 | Climate, Cover, Vacuum | Operational, partially hardware-tested | Not every hardware and feature combination has been tested                                |
 | Fan, Humidifier        | Operational, partially hardware-tested | Controls adapt to capabilities exposed by the entity integration                          |
 | Calendar               | Operational                           | Recurrence authoring, aggregation, and advanced month interaction remain planned; waste collection rows are read-only and need the updated integration for their type icon and color |
-| Members                | Operational                            | Location map loads on demand when trackers provide coordinates; people without coordinates stay listed |
+| Members | Limited | Person list and optional local position diagram; no current CARTO tile requests |
 
-Desktop editing of tablet and phone layouts is available. Catalog, contextual
-panels and member maps load on demand. See [the changelog](../CHANGELOG.md)
+Desktop editing of tablet and phone layouts is available. Catalog and contextual panels load on demand. See [the changelog](../CHANGELOG.md)
 for released versions versus upcoming changes, and [Energy Core](energy-core.md)
 for its current limits. Historical energy costs and savings are not available.
 
 ## Planned for future releases
 
 - advanced Calendar recurrence, aggregation, and month interaction;
-- broader map and location management beyond the available member map;
+- external map tiles and broader location management;
 - shopping/Todo lists;
 - Utility Room and Pool & Spa apps;
 - redesigned Automation Builder;

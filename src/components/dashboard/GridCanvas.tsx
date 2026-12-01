@@ -4565,7 +4565,6 @@ export function GridCanvas({
           fallback={
             <DeferredGlassLoader
               label={t('home.catalog.title')}
-              description={t('route.loading.description')}
               overlay
             />
           }

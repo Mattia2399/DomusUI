@@ -9,9 +9,9 @@ import { measureSurfaces } from './metrics.mjs';
 
 /** Source areas, most specific first: the owner of a module is the first prefix it matches. */
 export const OWNERS = [
-  ['POWER', ['src/components/settings/DevicePowerSettings', 'src/services/devicePowerClient', 'src/i18n/devicePowerCopy', 'src/services/domusClientId']],
-  ['SCREENSAVER', ['src/components/screensaver/', 'src/components/settings/ScreensaverSettings', 'src/i18n/screensaverCopy']],
-  ['KIOSK', ['src/components/kiosk/', 'src/components/settings/KioskSettings', 'src/i18n/kioskCopy']],
+  ['POWER', ['src/components/settings/useDevicePowerPolicy', 'src/services/devicePowerClient', 'src/i18n/devicePowerCopy', 'src/services/domusClientId']],
+  ['SCREENSAVER', ['src/components/screensaver/', 'src/i18n/screensaverCopy']],
+  ['KIOSK', ['src/components/kiosk/', 'src/i18n/kioskCopy']],
   ['ENERGY', ['src/pages/consumi/', 'src/pages/Consumi', 'src/components/energy', 'src/services/energy', 'src/i18n/consumptionCopy']],
   ['IRRIGATION', ['src/components/apps/irrigation', 'src/i18n/irrigation', 'src/services/irrigation']],
   ['I18N', ['virtual:domus-i18n', 'src/i18n/']],

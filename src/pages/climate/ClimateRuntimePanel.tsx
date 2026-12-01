@@ -14,14 +14,106 @@ const words = {
   fr: { executeResult: 'Résultat de la commande', title: 'Intention et état Climat', detail: 'État observé et aperçu de décision. Aucune commande envoyée aux appareils.', mode: 'Mode maison', zoneMode: 'Mode de zone', control: 'Contrôle', manual: 'Manuel', auto: 'Automatique', heating: 'Chauffage', cooling: 'Rafraîchissement', off: 'Arrêt', follow: 'Suit la maison', target: 'Consigne pièce', current: 'Température actuelle', save: 'Appliquer', reload: 'Recharger', unavailable: 'État Climat indisponible.', pending: 'Programme automatique non configuré', unknown: 'Capteur ou consigne indisponible', satisfied: 'Température atteinte', needs_heating: 'Chauffage requis', needs_cooling: 'Rafraîchissement requis', candidates: 'Parcours compatibles', noCandidates: 'Aucun terminal compatible disponible', constraint: 'Contrainte humidité présente ; sécurité non évaluée', mismatch: 'Consigne appareil différente ; cause inconnue', conflict: 'État modifié. Rechargez avant de réessayer.', active: 'Profil actif', next: 'Prochain changement', scheduled: 'Selon le programme', noTarget: 'Aucune consigne dans le profil', sensorMissing: 'Capteur de température indisponible', timezoneMissing: 'Fuseau horaire de la maison indisponible', scheduleInvalid: 'Programme invalide', temporary: 'Temporaire', plannedTarget: 'Consigne programmée', program: 'Programme', untilNext: 'Jusqu’au prochain changement', for30: 'Pendant 30 minutes', for60: 'Pendant 1 heure', for120: 'Pendant 2 heures', untilTime: 'Jusqu’à…', until: 'Jusqu’à', clearOverride: 'Annuler la modification temporaire', applyOverride: 'Appliquer temporairement', expiry: 'Expiration', invalidTarget: 'Saisissez une consigne de 5° à 40°' },
 } as const;
 
-type OverrideChoice = 'next_schedule_event' | 'duration_30' | 'duration_60' | 'duration_120' | 'until_time';
+/** The words of the supervisory preview, in the three languages of the app (it had no French before). */
 
-function ExecutionPreview({ value, config, runtime, canControl, busy, onExecute }: { value: ClimateExecutionPreview; config: ClimateHouseConfig; runtime: ClimateExecutionRuntime | undefined; canControl: boolean; busy: boolean; onExecute: (plan: ClimateExecutionPlan) => void }) {
-  const { locale } = useI18n();
-  const it = locale === 'it';
-  const [confirm, setConfirm] = useState<string | null>(null);
-  useEffect(() => setConfirm(null), [value]);
-  const reasonLabels: Record<string, string> = it ? {
+const PREVIEW_WORDS = {
+  it: {
+    title: 'Anteprima controllo supervisore',
+    manualNote: 'Esecuzione manuale di test: la preview non invia comandi. Il controllo fisico è ',
+    armed: 'attivato.',
+    disabled: 'disattivato.',
+    autoUnavailable: 'Controllo automatico non disponibile',
+    alreadyAligned: 'Stato già allineato',
+    symbolicPlan: 'Piano simbolico disponibile',
+    desired: 'Desiderato',
+    observed: 'Osservato',
+    plannedActions: 'Azioni previste',
+    plan: 'Piano',
+    valid: 'valido',
+    unavailable: 'non disponibile',
+    requirements: 'Requisiti di esecuzione',
+    noActionRequired: 'nessuna azione richiesta',
+    met: 'soddisfatti',
+    unmet: 'non soddisfatti',
+    readyForAdapter: 'Pronto per adapter supervisore. Nessun comando inviato.',
+    planReadyValidation: 'Piano supervisore pronto. Validazione Home Assistant richiesta.',
+    technicalDetails: 'Dettagli tecnici',
+    command: 'Comando',
+    confirmReal: 'Conferma comando reale',
+    willSend: 'Domus invierà un comando reale a',
+    mode: 'Modalità',
+    target: 'Target',
+    actions: 'Azioni',
+    cancel: 'Annulla',
+    sendCommand: 'Esegui comando',
+    executePlan: 'Esegui piano',
+  },
+  en: {
+    title: 'Supervisory control preview',
+    manualNote: 'Manual test execution: the preview sends no commands. Physical control is ',
+    armed: 'armed.',
+    disabled: 'disabled.',
+    autoUnavailable: 'Automatic control unavailable',
+    alreadyAligned: 'Already aligned',
+    symbolicPlan: 'Symbolic plan available',
+    desired: 'Desired',
+    observed: 'Observed',
+    plannedActions: 'Planned actions',
+    plan: 'Plan',
+    valid: 'valid',
+    unavailable: 'unavailable',
+    requirements: 'Execution requirements',
+    noActionRequired: 'no action required',
+    met: 'met',
+    unmet: 'unmet',
+    readyForAdapter: 'Ready for a supervisory adapter. No command has been sent.',
+    planReadyValidation: 'Supervisory plan ready. Home Assistant validation required.',
+    technicalDetails: 'Technical details',
+    command: 'Command',
+    confirmReal: 'Confirm real command',
+    willSend: 'Domus will send a real command to',
+    mode: 'Mode',
+    target: 'Target',
+    actions: 'Actions',
+    cancel: 'Cancel',
+    sendCommand: 'Send command',
+    executePlan: 'Execute plan',
+  },
+  fr: {
+    title: 'Aperçu du contrôle superviseur',
+    manualNote: 'Exécution manuelle de test : l’aperçu n’envoie aucune commande. La commande physique est ',
+    armed: 'activée.',
+    disabled: 'désactivée.',
+    autoUnavailable: 'Contrôle automatique indisponible',
+    alreadyAligned: 'Déjà aligné',
+    symbolicPlan: 'Plan symbolique disponible',
+    desired: 'Souhaité',
+    observed: 'Observé',
+    plannedActions: 'Actions prévues',
+    plan: 'Plan',
+    valid: 'valide',
+    unavailable: 'indisponible',
+    requirements: 'Conditions d’exécution',
+    noActionRequired: 'aucune action requise',
+    met: 'remplies',
+    unmet: 'non remplies',
+    readyForAdapter: 'Prêt pour un adaptateur superviseur. Aucune commande envoyée.',
+    planReadyValidation: 'Plan superviseur prêt. Validation de Home Assistant requise.',
+    technicalDetails: 'Détails techniques',
+    command: 'Commande',
+    confirmReal: 'Confirmer la commande réelle',
+    willSend: 'Domus enverra une commande réelle à',
+    mode: 'Mode',
+    target: 'Consigne',
+    actions: 'Actions',
+    cancel: 'Annuler',
+    sendCommand: 'Envoyer la commande',
+    executePlan: 'Exécuter le plan',
+  },
+} as const;
+
+const REASON_LABELS = {
+  it: {
     delivery_strategy_required: 'Più sistemi compatibili per questa zona.',
     no_compatible_terminal: 'Nessun sistema compatibile per questa zona.',
     no_target: 'Manca un target ambiente.',
@@ -30,7 +122,8 @@ function ExecutionPreview({ value, config, runtime, canControl, busy, onExecute 
     endpoint_unavailable: 'Dispositivo non disponibile.',
     house_off: 'Clima della casa spento.',
     zone_off: 'Zona spenta.',
-  } : {
+  },
+  en: {
     delivery_strategy_required: 'Multiple compatible systems for this zone.',
     no_compatible_terminal: 'No compatible system for this zone.',
     no_target: 'Room target is missing.',
@@ -39,8 +132,21 @@ function ExecutionPreview({ value, config, runtime, canControl, busy, onExecute 
     endpoint_unavailable: 'Device unavailable.',
     house_off: 'House climate is off.',
     zone_off: 'Zone is off.',
-  };
-  const physicalLabels: Record<string, string> = it ? {
+  },
+  fr: {
+    delivery_strategy_required: 'Plusieurs systèmes compatibles pour cette zone.',
+    no_compatible_terminal: 'Aucun système compatible pour cette zone.',
+    no_target: 'La consigne de la pièce manque.',
+    sensor_invalid: 'Température de la pièce indisponible.',
+    sensor_unit_unknown: 'Unité du capteur inconnue.',
+    endpoint_unavailable: 'Appareil indisponible.',
+    house_off: 'Le climat de la maison est éteint.',
+    zone_off: 'Zone éteinte.',
+  },
+} as const;
+
+const PHYSICAL_LABELS = {
+  it: {
     linux_ha_validation_required: 'Validazione Home Assistant su Linux richiesta.',
     endpoint_not_owned: 'Dispositivo configurato per il solo monitoraggio.',
     sensor_freshness_unknown: 'Freschezza del sensore non verificata.',
@@ -57,7 +163,8 @@ function ExecutionPreview({ value, config, runtime, canControl, busy, onExecute 
     target_outside_endpoint_range: 'Il target è fuori dal range del dispositivo.',
     sensor_outside_plausible_range: 'Temperatura ambiente fuori dal range plausibile.',
     execution_disabled: 'Controllo fisico disattivato.',
-  } : {
+  },
+  en: {
     linux_ha_validation_required: 'Linux Home Assistant validation required.',
     endpoint_not_owned: 'Device is configured for monitoring only.',
     sensor_freshness_unknown: 'Sensor freshness is unverified.',
@@ -74,27 +181,57 @@ function ExecutionPreview({ value, config, runtime, canControl, busy, onExecute 
     target_outside_endpoint_range: 'The target is outside the device range.',
     sensor_outside_plausible_range: 'Room temperature is outside the plausible range.',
     execution_disabled: 'Physical control is disabled.',
-  };
+  },
+  fr: {
+    linux_ha_validation_required: 'Validation de Home Assistant sous Linux requise.',
+    endpoint_not_owned: 'Appareil configuré pour la seule surveillance.',
+    sensor_freshness_unknown: 'Fraîcheur du capteur non vérifiée.',
+    sensor_stale: 'Mesure du capteur plus ancienne que l’âge maximal configuré.',
+    hydronic_dependency_unmanaged: 'Dépendance hydraulique non gérée.',
+    unsupported_direct_actuator: 'Commande directe de l’actionneur non prise en charge.',
+    composite_execution_not_supported: 'Appareil composite non pris en charge.',
+    condensation_safety_not_implemented: 'Protection anticondensation indisponible.',
+    shared_equipment_coordination_required: 'Coordination de l’équipement partagé indisponible.',
+    delivery_strategy_required: 'Stratégie de distribution nécessaire.',
+    no_command_required: 'L’appareil est déjà aligné.',
+    plan_stale: 'Le plan n’est plus à jour.',
+    unsupported_hvac_mode: 'Le mode demandé n’est pas pris en charge par l’appareil.',
+    target_outside_endpoint_range: 'La consigne est hors de la plage de l’appareil.',
+    sensor_outside_plausible_range: 'Température de la pièce hors de la plage plausible.',
+    execution_disabled: 'Commande physique désactivée.',
+  },
+} as const;
+
+type OverrideChoice = 'next_schedule_event' | 'duration_30' | 'duration_60' | 'duration_120' | 'until_time';
+
+function ExecutionPreview({ value, config, runtime, canControl, busy, onExecute }: { value: ClimateExecutionPreview; config: ClimateHouseConfig; runtime: ClimateExecutionRuntime | undefined; canControl: boolean; busy: boolean; onExecute: (plan: ClimateExecutionPlan) => void }) {
+  const { locale } = useI18n();
+  const lang = locale === 'it' || locale === 'fr' ? locale : 'en';
+  const p = PREVIEW_WORDS[lang];
+  const [confirm, setConfirm] = useState<string | null>(null);
+  useEffect(() => setConfirm(null), [value]);
+  const reasonLabels: Record<string, string> = REASON_LABELS[lang];
+  const physicalLabels: Record<string, string> = PHYSICAL_LABELS[lang];
   return <section className={`${PANEL} p-4 sm:p-5`} data-climate-execution-preview="true">
-    <h3 className="text-base font-semibold">{it ? 'Anteprima controllo supervisore' : 'Supervisory control preview'}</h3>
-    <p className={`mt-1 text-xs ${MUTED}`}>{it ? 'Esecuzione manuale di test: la preview non invia comandi. Il controllo fisico è ' : 'Manual test execution: the preview sends no commands. Physical control is '}{runtime?.armed ? (it ? 'attivato.' : 'armed.') : (it ? 'disattivato.' : 'disabled.')}</p>
+    <h3 className="text-base font-semibold">{p.title}</h3>
+    <p className={`mt-1 text-xs ${MUTED}`}>{p.manualNote}{runtime?.armed ? (p.armed) : (p.disabled)}</p>
     <div className="mt-4 grid gap-3 sm:grid-cols-2">{value.plans.map((plan) => <article key={plan.zoneId} className="rounded-2xl border border-[color:var(--ui-border)] p-3 text-sm">
       <strong>{config.zones.find((zone) => zone.id === plan.zoneId)?.name ?? plan.zoneId}</strong>
-      <p className={`mt-1 text-xs ${MUTED}`}>{plan.status === 'blocked' || plan.status === 'unresolved' ? (it ? 'Controllo automatico non disponibile' : 'Automatic control unavailable') : plan.status === 'noop' ? (it ? 'Stato già allineato' : 'Already aligned') : (it ? 'Piano simbolico disponibile' : 'Symbolic plan available')}</p>
+      <p className={`mt-1 text-xs ${MUTED}`}>{plan.status === 'blocked' || plan.status === 'unresolved' ? (p.autoUnavailable) : plan.status === 'noop' ? (p.alreadyAligned) : (p.symbolicPlan)}</p>
       {plan.reasons[0] && reasonLabels[plan.reasons[0]] && <p className="mt-1 text-xs">{reasonLabels[plan.reasons[0]]}</p>}
-      {plan.desired && <p className="mt-2">{it ? 'Desiderato' : 'Desired'}: {plan.desired.hvacMode} · {plan.desired.targetTemperature} {plan.desired.temperatureUnit}</p>}
-      {plan.observed && <p>{it ? 'Osservato' : 'Observed'}: {plan.observed.hvacMode} · {plan.observed.targetTemperature ?? '—'} {plan.observed.temperatureUnit}</p>}
-      {plan.actions.length > 0 && <p className="mt-2 text-xs">{it ? 'Azioni previste' : 'Planned actions'}: {plan.actions.map((action) => `${action.kind} ${action.value}`).join(' → ')}</p>}
-      <div className="mt-3 border-t border-current/10 pt-2 text-xs"><p className="font-semibold">{it ? 'Piano' : 'Plan'}: {plan.status === 'eligible' || plan.status === 'noop' ? (it ? 'valido' : 'valid') : (it ? 'non disponibile' : 'unavailable')}</p><p className="mt-1 font-semibold">{it ? 'Requisiti di esecuzione' : 'Execution requirements'}: {plan.status === 'noop' ? (it ? 'nessuna azione richiesta' : 'no action required') : plan.physicalExecutionAllowed ? (it ? 'soddisfatti' : 'met') : (it ? 'non soddisfatti' : 'unmet')}</p>{plan.physicalExecutionAllowed && <p className="mt-1">{it ? 'Pronto per adapter supervisore. Nessun comando inviato.' : 'Ready for a supervisory adapter. No command has been sent.'}</p>}{plan.status === 'eligible' && plan.physicalBlockers.length === 1 && plan.physicalBlockers[0] === 'linux_ha_validation_required' && <p className="mt-1">{it ? 'Piano supervisore pronto. Validazione Home Assistant richiesta.' : 'Supervisory plan ready. Home Assistant validation required.'}</p>}{plan.physicalBlockers.length > 0 && <ul className="mt-1 list-disc space-y-1 pl-4">{plan.physicalBlockers.map((blocker) => <li key={blocker}>{physicalLabels[blocker] ?? reasonLabels[blocker] ?? blocker}</li>)}</ul>}</div>
-      <details className="mt-2 text-xs"><summary>{it ? 'Dettagli tecnici' : 'Technical details'}</summary><p>endpoint: {plan.endpointId ?? '—'} · status: {plan.status}</p><p>reason: {plan.reasons.join(', ') || '—'}</p><p>physical: {plan.physicalExecutionAllowed ? 'allowed' : 'blocked'}</p></details>
-      {runtime?.zones[plan.zoneId]?.currentCorrelation && <p className="mt-2 text-xs" data-climate-command-status={runtime.zones[plan.zoneId].currentCorrelation?.status}>{it ? 'Comando' : 'Command'}: {runtime.zones[plan.zoneId].currentCorrelation?.status}{runtime.zones[plan.zoneId].currentCorrelation?.failureReason ? ` · ${runtime.zones[plan.zoneId].currentCorrelation?.failureReason}` : ''}</p>}
+      {plan.desired && <p className="mt-2">{p.desired}: {plan.desired.hvacMode} · {plan.desired.targetTemperature} {plan.desired.temperatureUnit}</p>}
+      {plan.observed && <p>{p.observed}: {plan.observed.hvacMode} · {plan.observed.targetTemperature ?? '—'} {plan.observed.temperatureUnit}</p>}
+      {plan.actions.length > 0 && <p className="mt-2 text-xs">{p.plannedActions}: {plan.actions.map((action) => `${action.kind} ${action.value}`).join(' → ')}</p>}
+      <div className="mt-3 border-t border-current/10 pt-2 text-xs"><p className="font-semibold">{p.plan}: {plan.status === 'eligible' || plan.status === 'noop' ? (p.valid) : (p.unavailable)}</p><p className="mt-1 font-semibold">{p.requirements}: {plan.status === 'noop' ? (p.noActionRequired) : plan.physicalExecutionAllowed ? (p.met) : (p.unmet)}</p>{plan.physicalExecutionAllowed && <p className="mt-1">{p.readyForAdapter}</p>}{plan.status === 'eligible' && plan.physicalBlockers.length === 1 && plan.physicalBlockers[0] === 'linux_ha_validation_required' && <p className="mt-1">{p.planReadyValidation}</p>}{plan.physicalBlockers.length > 0 && <ul className="mt-1 list-disc space-y-1 pl-4">{plan.physicalBlockers.map((blocker) => <li key={blocker}>{physicalLabels[blocker] ?? reasonLabels[blocker] ?? blocker}</li>)}</ul>}</div>
+      <details className="mt-2 text-xs"><summary>{p.technicalDetails}</summary><p>endpoint: {plan.endpointId ?? '—'} · status: {plan.status}</p><p>reason: {plan.reasons.join(', ') || '—'}</p><p>physical: {plan.physicalExecutionAllowed ? 'allowed' : 'blocked'}</p></details>
+      {runtime?.zones[plan.zoneId]?.currentCorrelation && <p className="mt-2 text-xs" data-climate-command-status={runtime.zones[plan.zoneId].currentCorrelation?.status}>{p.command}: {runtime.zones[plan.zoneId].currentCorrelation?.status}{runtime.zones[plan.zoneId].currentCorrelation?.failureReason ? ` · ${runtime.zones[plan.zoneId].currentCorrelation?.failureReason}` : ''}</p>}
       {canControl && runtime?.armed && plan.physicalExecutionAllowed && plan.actions.length > 0 && <div className="mt-3">
-        {confirm === plan.zoneId ? <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs" role="group" aria-label={it ? 'Conferma comando reale' : 'Confirm real command'}>
-          <p className="font-semibold">{it ? 'Domus invierà un comando reale a' : 'Domus will send a real command to'} {config.endpoints.find((endpoint) => endpoint.id === plan.endpointId)?.name ?? plan.entityId}.</p>
-          <p>{it ? 'Modalità' : 'Mode'}: {plan.desired?.hvacMode} · {it ? 'Target' : 'Target'}: {plan.desired?.targetTemperature} {plan.desired?.temperatureUnit}</p>
-          <p>{it ? 'Azioni' : 'Actions'}: {plan.actions.map((action) => `${action.kind} ${action.value}`).join(' → ')}</p>
-          <div className="mt-2 flex gap-2"><button type="button" className="liquid-glass-control min-h-10 rounded-xl px-3" onClick={() => setConfirm(null)}>{it ? 'Annulla' : 'Cancel'}</button><button type="button" disabled={busy} className="liquid-glass-control min-h-10 rounded-xl px-3 font-semibold" onClick={() => { setConfirm(null); onExecute(plan); }}>{it ? 'Esegui comando' : 'Send command'}</button></div>
-        </div> : <button type="button" disabled={busy} onClick={() => setConfirm(plan.zoneId)} className="liquid-glass-control min-h-10 rounded-xl px-3 text-xs font-semibold">{it ? 'Esegui piano' : 'Execute plan'}</button>}
+        {confirm === plan.zoneId ? <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs" role="group" aria-label={p.confirmReal}>
+          <p className="font-semibold">{p.willSend} {config.endpoints.find((endpoint) => endpoint.id === plan.endpointId)?.name ?? plan.entityId}.</p>
+          <p>{p.mode}: {plan.desired?.hvacMode} · {p.target}: {plan.desired?.targetTemperature} {plan.desired?.temperatureUnit}</p>
+          <p>{p.actions}: {plan.actions.map((action) => `${action.kind} ${action.value}`).join(' → ')}</p>
+          <div className="mt-2 flex gap-2"><button type="button" className="liquid-glass-control min-h-10 rounded-xl px-3" onClick={() => setConfirm(null)}>{p.cancel}</button><button type="button" disabled={busy} className="liquid-glass-control min-h-10 rounded-xl px-3 font-semibold" onClick={() => { setConfirm(null); onExecute(plan); }}>{p.sendCommand}</button></div>
+        </div> : <button type="button" disabled={busy} onClick={() => setConfirm(plan.zoneId)} className="liquid-glass-control min-h-10 rounded-xl px-3 text-xs font-semibold">{p.executePlan}</button>}
       </div>}
     </article>)}</div>
   </section>;

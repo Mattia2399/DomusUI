@@ -136,6 +136,53 @@ async def websocket_start_zone(
         _send_error(connection, msg["id"], err)
 
 
+@websocket_api.websocket_command({
+    vol.Required("type"): f"{WS_PREFIX}/start_program",
+    vol.Required("program_id"): str,
+    vol.Optional("request_id"): str,
+})
+@websocket_api.async_response
+async def websocket_start_program(hass: HomeAssistant, connection: websocket_api.ActiveConnection,
+                                  msg: dict[str, Any]) -> None:
+    try:
+        result = await _manager(hass).async_start_program(
+            msg["program_id"], connection.user, request_id=msg.get("request_id")
+        )
+        connection.send_result(msg["id"], result)
+    except Exception as err:
+        _send_error(connection, msg["id"], err)
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): f"{WS_PREFIX}/skip_next",
+    vol.Optional("program_id"): str,
+})
+@websocket_api.async_response
+async def websocket_skip_next(hass: HomeAssistant, connection: websocket_api.ActiveConnection,
+                              msg: dict[str, Any]) -> None:
+    try:
+        connection.send_result(msg["id"], await _manager(hass).async_skip_next(
+            msg.get("program_id"), connection.user
+        ))
+    except Exception as err:
+        _send_error(connection, msg["id"], err)
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): f"{WS_PREFIX}/cancel_skip",
+    vol.Required("skip_id"): str,
+})
+@websocket_api.async_response
+async def websocket_cancel_skip(hass: HomeAssistant, connection: websocket_api.ActiveConnection,
+                                msg: dict[str, Any]) -> None:
+    try:
+        connection.send_result(msg["id"], await _manager(hass).async_cancel_skip(
+            msg["skip_id"], connection.user
+        ))
+    except Exception as err:
+        _send_error(connection, msg["id"], err)
+
+
 @websocket_api.websocket_command(
     {
         vol.Required("type"): f"{WS_PREFIX}/stop_zone",
@@ -207,12 +254,51 @@ async def websocket_prepare_legacy_removal(
         _send_error(connection, msg["id"], err)
 
 
+@websocket_api.websocket_command({
+    vol.Required("type"): f"{WS_PREFIX}/preview_legacy_migration",
+    vol.Required("config"): dict,
+    vol.Required("expected_revision"): vol.All(int, vol.Range(min=0)),
+})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def websocket_preview_legacy_migration(hass, connection, msg):
+    """Read-only inventory bound to the authenticated administrator."""
+    try:
+        connection.send_result(msg["id"], await _manager(hass).async_preview_legacy_migration(
+            msg["config"], msg["expected_revision"], connection.user,
+        ))
+    except Exception as err:
+        _send_error(connection, msg["id"], err)
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): f"{WS_PREFIX}/confirm_legacy_migration",
+    vol.Required("token"): vol.All(str, vol.Length(min=32, max=32)),
+    vol.Required("confirmed"): vol.In([True]),
+})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def websocket_confirm_legacy_migration(hass, connection, msg):
+    """Only an explicit confirmation can hand over a legacy scheduler."""
+    try:
+        connection.send_result(msg["id"], await _manager(hass).async_confirm_legacy_migration(
+            msg["token"], connection.user, confirmed=msg["confirmed"],
+        ))
+    except Exception as err:
+        _send_error(connection, msg["id"], err)
+
+
 WEBSOCKET_COMMANDS = (
+    websocket_preview_legacy_migration,
+    websocket_confirm_legacy_migration,
     websocket_get_config,
     websocket_save_config,
     websocket_get_state,
     websocket_subscribe,
     websocket_start_zone,
+    websocket_start_program,
+    websocket_skip_next,
+    websocket_cancel_skip,
     websocket_stop_zone,
     websocket_pause,
     websocket_resume,
@@ -248,6 +334,18 @@ async def async_register_irrigation_api(hass: HomeAssistant) -> None:
             call.data["zone_id"], await _service_user(hass, call), reason="service_stop"
         )
 
+    async def handle_start_program(call: ServiceCall) -> None:
+        await _manager(hass).async_start_program(
+            call.data["program_id"], await _service_user(hass, call),
+            source="service", request_id=call.data.get("request_id"),
+        )
+
+    async def handle_skip_next(call: ServiceCall) -> None:
+        await _manager(hass).async_skip_next(call.data.get("program_id"), await _service_user(hass, call))
+
+    async def handle_cancel_skip(call: ServiceCall) -> None:
+        await _manager(hass).async_cancel_skip(call.data["skip_id"], await _service_user(hass, call))
+
     async def handle_pause(call: ServiceCall) -> None:
         await _manager(hass).async_pause(await _service_user(hass, call))
 
@@ -274,6 +372,15 @@ async def async_register_irrigation_api(hass: HomeAssistant) -> None:
     register_service(
         hass, "stop_irrigation_zone", handle_stop, schema=vol.Schema({vol.Required("zone_id"): str})
     )
+    register_service(hass, "start_irrigation_program", handle_start_program, schema=vol.Schema({
+        vol.Required("program_id"): str, vol.Optional("request_id"): str,
+    }))
+    register_service(hass, "skip_next_irrigation", handle_skip_next, schema=vol.Schema({
+        vol.Optional("program_id"): str,
+    }))
+    register_service(hass, "cancel_irrigation_skip", handle_cancel_skip, schema=vol.Schema({
+        vol.Required("skip_id"): str,
+    }))
     register_service(hass, "pause_irrigation", handle_pause)
     register_service(hass, "resume_irrigation", handle_resume)
     register_service(hass, "stop_all_irrigation", handle_stop_all)

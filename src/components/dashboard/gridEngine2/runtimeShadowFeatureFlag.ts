@@ -25,7 +25,8 @@ export function isGridEngine2RuntimeGeometryInspectEnabled(environment: RuntimeS
     && environment.VITE_GRID_ENGINE_2_RUNTIME_GEOMETRY_INSPECT === 'true';
 }
 
-export const GRID_ENGINE_2_RUNTIME_SHADOW_ENABLED = isGridEngine2RuntimeShadowEnabled(import.meta.env);
+// `import.meta.env.DEV` read at build time: the production build drops the runtime shadow diagnostics.
+export const GRID_ENGINE_2_RUNTIME_SHADOW_ENABLED = import.meta.env.DEV && isGridEngine2RuntimeShadowEnabled(import.meta.env);
 export const GRID_ENGINE_2_RUNTIME_SHADOW_ID_DETAILS_ENABLED =
   isGridEngine2RuntimeShadowIdDetailsEnabled(import.meta.env);
 export const GRID_ENGINE_2_RUNTIME_SHADOW_RECONCILIATION_ENABLED =

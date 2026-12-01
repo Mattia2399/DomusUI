@@ -14,6 +14,8 @@ export type GlassListProps = {
   detail?: ReactNode;
   /** A small capital caption over the block, as in the Settings. Instead of a title. */
   caption?: ReactNode;
+  /** A small command at the right of the caption ("Modifica" of a floor). */
+  captionAction?: { label: string; onPress: () => void; ariaLabel?: string; disabled?: boolean };
   /** "Tutte ›": opens the whole list as a subpage. */
   more?: { label: string; onPress: () => void };
   /** "Tutti i sensori · 12 ›": a last row inside the block, in the colour of the function, that opens the whole list. */
@@ -30,7 +32,7 @@ export type GlassListProps = {
  * A group of rows in one block of glass, with separators inside: the lists of the new pages.
  * docs/design/app/sicurezza.html (.sec, .list, .li) and impostazioni.html (.gr, .cap, .foot).
  */
-export function GlassList({ children, title, detail, caption, more, allRow, footer, headingLevel = 2, ariaLabel, className }: GlassListProps) {
+export function GlassList({ children, title, detail, caption, captionAction, more, allRow, footer, headingLevel = 2, ariaLabel, className }: GlassListProps) {
   const Heading = headingLevel === 2 ? 'h2' : 'h3';
   const titleId = useId();
   const hasHead = Boolean(title || detail || more);
@@ -52,7 +54,14 @@ export function GlassList({ children, title, detail, caption, more, allRow, foot
           ) : null}
         </div>
       ) : null}
-      {caption ? <span className="glass-list-caption">{caption}</span> : null}
+      {caption && captionAction ? (
+        <div className="glass-list-caption-row">
+          <span className="glass-list-caption">{caption}</span>
+          <button type="button" className="glass-list-caption-action" aria-label={captionAction.ariaLabel} disabled={captionAction.disabled} onClick={captionAction.onPress}>
+            {captionAction.label}
+          </button>
+        </div>
+      ) : caption ? <span className="glass-list-caption">{caption}</span> : null}
       <div className="glass-list page-glass">
         {children}
         {allRow ? (

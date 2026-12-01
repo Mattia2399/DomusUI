@@ -1,0 +1,77 @@
+/*
+ * Impostazioni of Irrigazione: measures of docs/design/irrigazione/irrigazione-prototipo.html (pSet: .panel,
+ * .segm, .list; sheetZEdit). The captions, the steps and the quiet delete come from irrigationPrograms.css.
+ */
+.irr-settings {
+  display: flex;
+  max-width: 680px;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.irr-settings-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  border-radius: 20px;
+  padding: 12px 14px;
+  background: var(--ui-fill-secondary);
+  color: var(--ui-text-secondary);
+  font-size: 14px;
+}
+
+.irr-settings-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border-radius: 24px;
+  padding: 14px;
+}
+
+.irr-settings-panel.is-list {
+  padding: 4px 4px;
+}
+
+.irr-settings-panel-note {
+  padding: 0 4px;
+  color: var(--ui-text-secondary);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.irr-zone-name {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.irr-zone-name > :last-child {
+  min-width: 0;
+  flex: 1;
+}
+
+.irr-zone-icon {
+  display: flex;
+  width: 48px;
+  height: 48px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 16px;
+  background: var(--fn-accent-soft);
+  color: var(--fn-accent);
+}
+
+.irr-zone-icons {
+  justify-content: flex-start;
+}
+
+/* "Trovato da solo" beside the entity the app would choose (prototype sheetPick). */
+.irr-found {
+  color: var(--fn-accent);
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 600;
+  white-space: nowrap;
+}

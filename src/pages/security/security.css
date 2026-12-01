@@ -1,0 +1,210 @@
+/*
+ * The layout of the Security page (docs/design/app/sicurezza.html): where its pieces stand, and the
+ * shield. The other pieces (PageHeader, GlassList, GlassFeatureRow, GlassCameraTile, GlassSheet) and
+ * their colours come from src/components/ui.
+ */
+
+.security-top-main {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.security-feedback {
+  margin: 0;
+  color: var(--ui-text-secondary);
+  font-size: 14px;
+  font-weight: 500;
+  text-align: center;
+}
+
+/* ---------- The shield: on the page, no box; its colour also fills the page (Dynamic background). ---------- */
+
+.security-shield {
+  --shield-tone: var(--dv-t3, #8e8e93);
+  display: flex;
+  box-sizing: border-box;
+  flex-direction: column;
+  gap: 18px;
+  padding: 8px 0 4px;
+}
+
+.security-shield[data-tone='armed'] {
+  --shield-tone: var(--fn-security);
+}
+
+.security-shield[data-tone='warn'] {
+  --shield-tone: var(--state-warning);
+}
+
+.security-shield[data-tone='alarm'] {
+  --shield-tone: var(--state-error);
+}
+
+.security-shield-ring {
+  position: relative;
+  display: flex;
+  width: 168px;
+  height: 168px;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto;
+  border-radius: 50%;
+  color: var(--shield-tone);
+  transition: color 0.4s;
+}
+
+.security-shield-ring::before {
+  position: absolute;
+  inset: 0;
+  border: 2px solid color-mix(in srgb, var(--shield-tone) 55%, transparent);
+  border-radius: 50%;
+  content: '';
+}
+
+.security-shield-ring::after {
+  position: absolute;
+  inset: 18px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--shield-tone) 20%, transparent);
+  box-shadow: 0 0 48px -6px var(--shield-tone);
+  content: '';
+}
+
+.security-shield-ring > svg {
+  position: relative;
+  z-index: 1;
+}
+
+.security-shield.is-pulse .security-shield-ring::before {
+  animation: security-shield-pulse 1.6s ease-out infinite;
+}
+
+@keyframes security-shield-pulse {
+  from {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+
+  to {
+    opacity: 0;
+    transform: scale(1.35);
+  }
+}
+
+.security-shield-state {
+  text-align: center;
+}
+
+.security-shield-state > b {
+  display: block;
+  font-family: var(--ui-font-display);
+  font-size: 32px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.security-shield[data-tone='alarm'] .security-shield-state > b {
+  color: var(--state-error);
+}
+
+.security-shield-state > span {
+  color: var(--ui-text-secondary);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.security-shield-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.security-shield-actions .glass-btn-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* While it counts to disarm: the command in the colour of attention. */
+.security-shield[data-state='entry'] .glass-btn-pill:not(.is-quiet) {
+  background: var(--state-warning);
+  box-shadow: 0 14px 30px -16px var(--state-warning);
+}
+
+/* Set off: the command in red. */
+.security-shield[data-tone='alarm'] .glass-btn-pill {
+  background: var(--state-error);
+  box-shadow: 0 14px 30px -16px var(--state-error);
+  color: var(--state-error-ink, #fff);
+}
+
+/* ---------- Doors and windows, locks, cameras ---------- */
+
+/* A door or a window open: its icon and its value in the colour of attention. */
+.glass-list .glass-list-row.security-row-open .glass-list-row-icon {
+  background: color-mix(in srgb, var(--state-warning) 20%, transparent);
+  color: var(--state-warning);
+}
+
+.glass-list .glass-list-row.security-row-open > em {
+  color: var(--state-warning);
+  font-weight: 600;
+}
+
+/* The locks are the cards of Stanze (SecurityCard): the height of their row there (.rooms-grid). */
+.security-locks {
+  grid-auto-rows: 82px;
+}
+
+/* The › of a lock tile in the middle of its height, as in the rows of the page. */
+.security-locks .dv-chevron {
+  top: 50%;
+  right: 16px;
+  transform: translateY(-50%);
+}
+
+.security-locks .dv-tile-inner {
+  padding-right: 36px;
+}
+
+.security-row-alarm .glass-list-row-icon {
+  background: color-mix(in srgb, var(--state-error) 18%, transparent);
+  color: var(--state-error);
+}
+
+/* The previews of the cameras on the page: two on a phone, three on a wide page (page-tiles is-media). */
+.security-cameras > :nth-child(3) {
+  display: none;
+}
+
+@container page-content (min-width: 760px) {
+  .security-cameras > :nth-child(3) {
+    display: block;
+  }
+}
+
+/* ---------- The sheets (the emergency row is GlassHoldButton danger, red by itself) ---------- */
+
+/* The emergency row (decided in phase 0): red, held to confirm. */
+.security-sheet-warn {
+  margin: 12px 0 0;
+  border-radius: 16px;
+  padding: 12px 14px;
+  background: color-mix(in srgb, var(--state-warning) 16%, transparent);
+  color: var(--state-warning);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .security-shield.is-pulse .security-shield-ring::before {
+    animation: none;
+  }
+
+  .security-shield-ring {
+    transition: none;
+  }
+}

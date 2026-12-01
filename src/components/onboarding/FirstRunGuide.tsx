@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import clsx from 'clsx';
 import { useI18n } from '../../i18n/I18nProvider';
 import type { TranslationKey } from '../../i18n/translations';
@@ -68,7 +69,7 @@ export function FirstRunGuide({
     titleRef.current?.focus({ preventScroll: true });
   }, [index]);
 
-  return (
+  const sheet = (
     <div
       className={clsx('frg-sheet', variant === 'controls' && 'is-top')}
       role="dialog"
@@ -110,6 +111,10 @@ export function FirstRunGuide({
       </div>
     </div>
   );
+  // About the controls it goes over the sheet of the panel, which is on document.body: inside the Home
+  // (isolation: isolate) no z-index could lift it above, and on a phone it stayed covered and untouchable.
+  if (variant === 'controls' && typeof document !== 'undefined') return createPortal(sheet, document.body);
+  return sheet;
 }
 
 export default FirstRunGuide;

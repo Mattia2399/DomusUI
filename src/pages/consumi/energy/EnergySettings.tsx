@@ -1,5 +1,6 @@
 import React from 'react';
-import { Battery, CarFront, Home, LoaderCircle, Search, SunMedium, TowerControl, type LucideIcon } from 'lucide-react';
+import { Battery, CarFront, Home, Search, SunMedium, TowerControl, type LucideIcon } from 'lucide-react';
+import { GlassLoader } from '../../../components/ui/GlassLoader';
 import type { MockEntityStateMap } from '../../../types/ha';
 import {
   ENERGY_MODULES,
@@ -26,6 +27,7 @@ import { ERROR_TEXT, ModuleEditor } from './EnergyModuleEditor';
 import { GROUP, ROW, TARIFF_HINT, TariffFields, tariffForm, tariffFromForm, type TariffForm } from './EnergyTariffFields';
 import { MODULE_META, UI } from './energyModel';
 import { useConsumptionCopy } from '../../../i18n/consumptionCopy';
+import { GlassSkeleton } from '../../../components/ui/GlassSkeleton';
 
 const ICONS: Record<EnergyModuleId, LucideIcon> = {
   grid: TowerControl,
@@ -51,7 +53,7 @@ function Group({ title, description, children }: { title: string; description: s
 
 function StatusLine({ status }: { status: Status }) {
   const { c } = useConsumptionCopy();
-  if (status.saving) return <p role="status" className={`flex items-center gap-2 ${UI.muted}`}><LoaderCircle className={UI.spin} aria-hidden="true" /> {c('Salvataggio…')}</p>;
+  if (status.saving) return <p role="status" className={`flex items-center gap-2 ${UI.muted}`}><GlassLoader size="sm" /> {c('Salvataggio…')}</p>;
   if (!status.message) return null;
   return <p role={status.error ? 'alert' : 'status'} className={status.error ? ERROR_TEXT : 'text-xs text-[color:var(--ui-success)]'}>{status.message}</p>;
 }
@@ -96,7 +98,7 @@ export default function EnergySettings({
 
   if (loadError) return <p role="alert" className={`liquid-glass-card p-5 ${UI.body}`}>{loadError}</p>;
   if (!profile || (editableAsV1(profile) && !supportsProfileV2(profile) && !draft)) {
-    return <p role="status" className={`flex items-center gap-2 ${UI.body}`}><LoaderCircle className={UI.spin} aria-hidden="true" /> {c('Caricamento impostazioni…')}</p>;
+    return <GlassSkeleton shape="rows" label={c('Caricamento impostazioni…')} />;
   }
 
   const v1 = editableAsV1(profile) && !supportsProfileV2(profile) && draft ? { profile: profile.profile, draft } : null;

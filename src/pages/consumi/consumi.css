@@ -1,0 +1,18 @@
+/*
+ * The layout of the Consumi page: only where its pieces stand. The pieces (PageHeader, GlassFeatureRow,
+ * GlassIntroSheet) and their colours come from src/components/ui and glassTokens.css (--fn-energy,
+ * --fn-water, --fn-gas).
+ */
+
+/* Energia, Acqua and Gas: one under the other on a phone, side by side on a wide page. */
+.consumi-sources {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+@container page-content (min-width: 760px) {
+  .consumi-sources {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

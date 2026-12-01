@@ -1,0 +1,236 @@
+/*
+ * GlassLoader: the rings of docs/design/app/caricamenti.html ("Anelli con icona").
+ * Adapted from Uiverse.io by mobinkakei - https://uiverse.io/mobinkakei/pink-deer-76
+ * MIT License, Copyright (c) mobinkakei (Mobeen)
+ *
+ * The colour is the one of the function (--glass-loader-color, set by GlassLoader from
+ * functionIcons.tsx), the app's when there is none; the ring behind is that colour on the track.
+ */
+.glass-loader {
+  --glass-loader-color: var(--fn-app);
+  --glass-loader-back: color-mix(in srgb, var(--glass-loader-color) 22%, var(--control-track, transparent));
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--ui-font-system);
+}
+
+.glass-loader[data-size='md'] {
+  width: 86px;
+  height: 86px;
+}
+
+.glass-loader[data-size='sm'] {
+  --glass-loader-color: currentColor;
+  --glass-loader-back: color-mix(in srgb, var(--glass-loader-color) 25%, transparent);
+  width: 18px;
+  height: 18px;
+}
+
+.glass-loader-ring {
+  position: absolute;
+  overflow: visible;
+}
+
+.glass-loader-ring circle {
+  fill: none;
+  stroke-width: 6px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transform: rotate(-100deg);
+  transform-origin: center;
+}
+
+.glass-loader-ring .is-back {
+  stroke: var(--glass-loader-back);
+}
+
+.glass-loader-ring .is-front {
+  stroke: var(--glass-loader-color);
+}
+
+.glass-loader-ring.is-outer {
+  width: 86px;
+  height: 86px;
+}
+
+.glass-loader-ring.is-outer circle {
+  stroke-dasharray: 62.75 188.25;
+}
+
+.glass-loader-ring.is-outer .is-back {
+  animation: glass-loader-outer 1.8s ease infinite 0.3s;
+}
+
+.glass-loader-ring.is-outer .is-front {
+  animation: glass-loader-outer 1.8s ease infinite 0.15s;
+}
+
+.glass-loader-ring.is-middle {
+  width: 60px;
+  height: 60px;
+}
+
+.glass-loader-ring.is-middle circle {
+  stroke-dasharray: 42.5 127.5;
+}
+
+.glass-loader-ring.is-middle .is-back {
+  animation: glass-loader-middle 1.8s ease infinite 0.25s;
+}
+
+.glass-loader-ring.is-middle .is-front {
+  animation: glass-loader-middle 1.8s ease infinite 0.1s;
+}
+
+.glass-loader-ring.is-inner {
+  width: 34px;
+  height: 34px;
+}
+
+.glass-loader-ring.is-inner circle {
+  stroke-dasharray: 22 66;
+}
+
+.glass-loader-ring.is-inner .is-back {
+  animation: glass-loader-inner 1.8s ease infinite 0.2s;
+}
+
+.glass-loader-ring.is-inner .is-front {
+  animation: glass-loader-inner 1.8s ease infinite 0.05s;
+}
+
+/* The ring of a button: one ring, the outer one, drawn small. */
+.glass-loader[data-size='sm'] .glass-loader-ring.is-outer {
+  width: 18px;
+  height: 18px;
+}
+
+.glass-loader[data-size='sm'] .glass-loader-ring circle {
+  stroke-width: 2.5px;
+  stroke-dasharray: 11.78 35.34;
+}
+
+.glass-loader[data-size='sm'] .glass-loader-ring.is-outer .is-back,
+.glass-loader[data-size='sm'] .glass-loader-ring.is-outer .is-front {
+  animation-name: glass-loader-small;
+}
+
+.glass-loader-icon {
+  position: relative;
+  display: flex;
+  width: 26px;
+  height: 26px;
+  color: var(--glass-loader-color);
+}
+
+/* After 3 s, under the rings without moving them: the text with the coloured glint of the prototype. */
+.glass-loader-slow {
+  position: absolute;
+  top: calc(100% + 14px);
+  left: 50%;
+  width: max-content;
+  max-width: min(80vw, 320px);
+  transform: translateX(-50%);
+  color: var(--ui-text-secondary);
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0.2px;
+  line-height: 20px;
+  text-align: center;
+}
+
+.glass-loader-slow::after {
+  content: attr(data-text);
+  position: absolute;
+  inset: 0;
+  color: var(--glass-loader-color);
+  animation: glass-loader-glint 3.6s ease infinite;
+}
+
+@keyframes glass-loader-outer {
+  0% { stroke-dashoffset: 25; }
+  25% { stroke-dashoffset: 0; }
+  65% { stroke-dashoffset: 301; }
+  80%, 100% { stroke-dashoffset: 276; }
+}
+
+@keyframes glass-loader-middle {
+  0% { stroke-dashoffset: 17; }
+  25% { stroke-dashoffset: 0; }
+  65% { stroke-dashoffset: 204; }
+  80%, 100% { stroke-dashoffset: 187; }
+}
+
+@keyframes glass-loader-inner {
+  0% { stroke-dashoffset: 9; }
+  25% { stroke-dashoffset: 0; }
+  65% { stroke-dashoffset: 106; }
+  80%, 100% { stroke-dashoffset: 97; }
+}
+
+@keyframes glass-loader-small {
+  0% { stroke-dashoffset: 4.7; }
+  25% { stroke-dashoffset: 0; }
+  65% { stroke-dashoffset: 56.5; }
+  80%, 100% { stroke-dashoffset: 51.8; }
+}
+
+@keyframes glass-loader-glint {
+  0% { clip-path: inset(0 100% 0 0); }
+  50% { clip-path: inset(0); }
+  100% { clip-path: inset(0 0 0 100%); }
+}
+
+/* Reduce motion: nothing moves; the rings stay still and soft, the glint of the text goes. */
+@media (prefers-reduced-motion: reduce) {
+  .glass-loader-ring circle {
+    animation: none !important;
+    stroke-dasharray: none !important;
+  }
+
+  .glass-loader-ring .is-front {
+    opacity: 0.35;
+  }
+
+  .glass-loader-slow::after {
+    display: none;
+    animation: none;
+  }
+}
+
+/*
+ * The loader of the start of a page of the app (ExperienceGate): it stands already where the loader of
+ * the page will be, in the middle of the content beside the side bar, so the hand-over does not move it.
+ * The side bar and the gaps of the frame (MainBoard, LeftSidebar) by breakpoint: the content starts
+ * 80 / 100 / 112 / 124 px from the left and ends 10 / 16 / 20 / 20 px from the right.
+ */
+.glass-loader-start-area {
+  padding-left: 0;
+}
+
+@media (min-width: 768px) {
+  .glass-loader-start-area {
+    padding-left: 70px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .glass-loader-start-area {
+    padding-left: 84px;
+  }
+}
+
+@media (min-width: 1280px) {
+  .glass-loader-start-area {
+    padding-left: 92px;
+  }
+}
+
+@media (min-width: 1536px) {
+  .glass-loader-start-area {
+    padding-left: 104px;
+  }
+}

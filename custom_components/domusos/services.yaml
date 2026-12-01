@@ -26,6 +26,32 @@ stop_irrigation_zone:
       selector:
         text:
 
+start_irrigation_program:
+  fields:
+    program_id:
+      required: true
+      example: mattina
+      selector:
+        text:
+    request_id:
+      required: false
+      selector:
+        text:
+
+skip_next_irrigation:
+  fields:
+    program_id:
+      required: false
+      selector:
+        text:
+
+cancel_irrigation_skip:
+  fields:
+    skip_id:
+      required: true
+      selector:
+        text:
+
 pause_irrigation: {}
 
 resume_irrigation: {}

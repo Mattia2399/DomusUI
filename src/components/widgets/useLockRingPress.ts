@@ -107,7 +107,12 @@ export function useLockRingPress({ mode, canOpenAfterUnlock, onUnlock, onLock, o
         setLap1(1);
         haptic(12);
         const started = optionsRef.current.onUnlock();
-        if (started === false || !optionsRef.current.canOpenAfterUnlock) {
+        // Waiting for a confirmation or a code: nothing went yet, so no "unlocked" outcome.
+        if (started === false) {
+          finish(null);
+          return;
+        }
+        if (!optionsRef.current.canOpenAfterUnlock) {
           finish('unlock');
           return;
         }

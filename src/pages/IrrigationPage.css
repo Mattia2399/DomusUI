@@ -1,0 +1,35 @@
+/*
+ * The local tokens of Irrigazione, written once (DESIGN.md §4): the colour of rain and the words and
+ * commands over a photo. Everything else uses the app tokens. The lights of the background are those
+ * of the app (Dynamic background): the page asks for them with useAmbient (resolveIrrigationAmbient).
+ */
+.irrigation-page {
+  --irr-rain: #5e5ce6;
+  /* Over a photo: white words and commands, a dark veil at the bottom. */
+  --irr-photo-ink: #ffffff;
+  --irr-photo-ink-2: rgb(255 255 255 / 0.88);
+  --irr-photo-glass: rgb(255 255 255 / 0.2);
+  --irr-photo-track: rgb(255 255 255 / 0.28);
+  --irr-photo-pill: #ffffff;
+  --irr-photo-pill-ink: #0b0b0f;
+  --irr-photo-ground: #1b2a22;
+  --irr-photo-shadow: rgb(0 0 0 / 0.6);
+  --irr-photo-shade: linear-gradient(to top, rgb(0 0 0 / 0.6), rgb(0 0 0 / 0.14) 60%, rgb(0 0 0 / 0.24));
+  --irr-photo-rain-tint: linear-gradient(rgb(38 52 110 / 0.5), rgb(20 28 70 / 0.3));
+  --irr-photo-rain-drop: rgb(220 230 255 / 0.3);
+  --irr-photo-fault-tint: linear-gradient(to top, rgb(200 40 30 / 0.5), transparent 70%);
+}
+
+.dashboard-theme-dark .irrigation-page {
+  --irr-rain: #7d7aff;
+}
+
+.irrigation-subpage-grid {
+  grid-template-columns: minmax(0, 1fr) !important;
+}
+
+.irrigation-subpage-grid > * {
+  grid-column: 1 / -1 !important;
+  min-width: 0;
+}
+

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Check, RefreshCw, Save, SaveOff } from 'lucide-react';
+import { Check, Save, SaveOff } from 'lucide-react';
+import { GlassLoader } from '../ui/GlassLoader';
 import type { DashboardLayoutSaveStatus } from '../../hooks/useDashboardLayoutPersistence';
 import { useI18n } from '../../i18n/I18nProvider';
 
@@ -91,7 +92,7 @@ export function DashboardSaveIndicator({ status, embedded = false }: DashboardSa
       }
     >
       {isSaving ? (
-        <RefreshCw size={14} className="animate-spin" aria-hidden />
+        <GlassLoader size="sm" />
       ) : isError || isDirty ? (
         <SaveOff size={14} aria-hidden />
       ) : (

@@ -1,4 +1,4 @@
-"""Device timers: a device that switches itself off after a few minutes.
+"""Device timers: immediate or future device start, followed by switch-off.
 
 One timer per entity: when it ends, the server turns the device off, with no
 Domus UI open. This module is plain Python on purpose: no Home Assistant
@@ -20,6 +20,7 @@ TIMER_DOMAINS = frozenset({"switch", "fan", "humidifier", "light"})
 MIN_MINUTES = 1
 MAX_MINUTES = 24 * 60
 MAX_TIMERS = 200
+MAX_SCHEDULE_DAYS = 30
 
 _ENTITY_ID = re.compile(r"^[a-z0-9_]+\.[a-z0-9_]+$")
 _USER_ID = re.compile(r"^[a-f0-9]{32}$")
@@ -80,19 +81,28 @@ class DeviceTimer:
     ends_at: datetime
     # Who set it: the switch-off is attributed to them.
     user_id: str | None
+    # A future start has not switched the device on yet. Old stored timers omit this field.
+    pending: bool = False
 
     @classmethod
     def start(cls, entity_id: str, minutes: int, now: datetime, user_id: str | None) -> DeviceTimer:
         return cls(entity_id, minutes, now, now + timedelta(minutes=minutes), user_id)
 
+    @classmethod
+    def schedule(cls, entity_id: str, minutes: int, starts_at: datetime, user_id: str | None) -> DeviceTimer:
+        return cls(entity_id, minutes, starts_at, starts_at + timedelta(minutes=minutes), user_id, True)
+
     def to_storage(self) -> dict[str, Any]:
-        return {
+        result = {
             "entity_id": self.entity_id,
             "minutes": self.minutes,
             "started_at": self.started_at.isoformat(),
             "ends_at": self.ends_at.isoformat(),
             "user_id": self.user_id,
         }
+        if self.pending:
+            result["pending"] = True
+        return result
 
     def view(self) -> dict[str, Any]:
         """What a client sees; never who set it."""
@@ -117,6 +127,23 @@ def parse_timer_request(entity_id: Any, minutes: Any) -> tuple[str, int]:
     return entity_id, minutes
 
 
+def parse_schedule_request(entity_id: Any, minutes: Any, starts_at: Any, now: datetime) -> tuple[str, int, datetime]:
+    """A future start with an explicit UTC offset, up to 30 days ahead."""
+    entity_id, minutes = parse_timer_request(entity_id, minutes)
+    if not isinstance(starts_at, str) or len(starts_at) > 64:
+        raise InvalidTimerError("Choose a date and time with a time zone", "starts_at")
+    try:
+        target = datetime.fromisoformat(starts_at.replace("Z", "+00:00"))
+    except ValueError as err:
+        raise InvalidTimerError("Choose a valid date and time", "starts_at") from err
+    if target.tzinfo is None:
+        raise InvalidTimerError("Choose a date and time with a time zone", "starts_at")
+    target = target.astimezone(UTC)
+    if not timedelta(0) < target - now.astimezone(UTC) <= timedelta(days=MAX_SCHEDULE_DAYS):
+        raise InvalidTimerError("Choose a start within the next 30 days", "starts_at")
+    return entity_id, minutes, target
+
+
 def _moment(value: Any) -> datetime:
     if not isinstance(value, str):
         raise InvalidStoredDocumentError("A time is not text")
@@ -130,8 +157,11 @@ def _moment(value: Any) -> datetime:
 
 
 def parse_stored_timer(raw: Any) -> DeviceTimer:
-    if not isinstance(raw, Mapping) or set(raw) != _TIMER_KEYS:
+    if not isinstance(raw, Mapping) or set(raw) not in (_TIMER_KEYS, _TIMER_KEYS | {"pending"}):
         raise InvalidStoredDocumentError("A timer has unexpected fields")
+    pending = raw.get("pending", False)
+    if not isinstance(pending, bool) or ("pending" in raw and not pending):
+        raise InvalidStoredDocumentError("A timer has an invalid pending state")
     try:
         entity_id, minutes = parse_timer_request(raw["entity_id"], raw["minutes"])
     except InvalidTimerError as err:
@@ -142,7 +172,7 @@ def parse_stored_timer(raw: Any) -> DeviceTimer:
     started_at, ends_at = _moment(raw["started_at"]), _moment(raw["ends_at"])
     if ends_at != started_at + timedelta(minutes=minutes):
         raise InvalidStoredDocumentError("A timer does not end when it should")
-    return DeviceTimer(entity_id, minutes, started_at, ends_at, user_id)
+    return DeviceTimer(entity_id, minutes, started_at, ends_at, user_id, pending)
 
 
 def parse_stored_document(raw: Any) -> dict[str, DeviceTimer]:

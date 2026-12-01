@@ -11,7 +11,7 @@ export const PAGE_COLUMN_MIN_WIDTH = 760;
 export type PageLayout = 'sheet' | 'column';
 
 /** The functions with a colour of their own (glassTokens.css, data-fn). */
-export type PageFunction = 'security' | 'irrigation' | 'climate' | 'energy' | 'waste';
+export type PageFunction = 'security' | 'irrigation' | 'climate' | 'energy' | 'water' | 'gas' | 'waste';
 
 export function pageLayoutFor(width: number): PageLayout {
   return width >= PAGE_COLUMN_MIN_WIDTH ? 'column' : 'sheet';

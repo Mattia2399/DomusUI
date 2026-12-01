@@ -12,6 +12,7 @@ from .models import (
     DeviceStatus,
     DispatchResult,
     InvalidNotificationRequestError,
+    NotificationAppearance,
     NotificationError,
     NotificationRequest,
     NotificationRouterUnavailableError,
@@ -19,6 +20,8 @@ from .models import (
     Reason,
     RecipientResult,
     RecipientStatus,
+    overall_status,
+    person_summary,
 )
 from .router import NotificationRouter
 
@@ -32,6 +35,7 @@ __all__ = [
     "DispatchResult",
     "InvalidNotificationRequestError",
     "LedgerStatus",
+    "NotificationAppearance",
     "NotificationError",
     "NotificationLedger",
     "NotificationRequest",
@@ -41,4 +45,6 @@ __all__ = [
     "Reason",
     "RecipientResult",
     "RecipientStatus",
+    "overall_status",
+    "person_summary",
 ]

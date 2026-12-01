@@ -1,14 +1,15 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { clsx } from 'clsx';
 import { Bell, DoorClosed, Footprints, Home, Moon, Plane, RectangleVertical, Shield, ShieldAlert, ShieldOff, ShieldPlus, type LucideIcon } from 'lucide-react';
 import { usePanelsTranslations } from '../../../i18n/panelsTranslations';
 import { useI18n } from '../../../i18n/I18nProvider';
 import { useCan } from '../../../security/AccessControlProvider';
 import type { MockEntityStateMap } from '../../../types/ha';
+import { GlassSheetSkeleton } from '../../ui/GlassSheetSkeleton';
+import { GlassCameraViewerSkeleton } from '../../ui/GlassCameraViewerSkeleton';
 import { normalizeAlarmState } from '../../../utils/alarmUtils';
 import type { AlarmActionAuthOptions } from '../../../utils/alarmSecurityPolicy';
-import SecurityAuthModal from '../../security/SecurityAuthModal';
-import { useAlarmGate, type AlarmActionResult, type AlarmGateAction } from '../../settings/useAlarmGate';
+import { useAlarmAuthorization, type AlarmAuthorization, type AlarmDeviceAuth } from '../../security/useAlarmAuthorization';
 import { buildCameraCardModel } from '../../widgets/cameraCardModel';
 import type { Widget } from '../../../types/dashboardModels';
 import {
@@ -31,6 +32,26 @@ import { PanelFrame } from './shell/PanelFrame';
 import type { PanelLive } from './shell/PanelShell';
 import '../theme/panelLive.css';
 import '../theme/panels.css';
+
+const AlarmCodeSheet = React.lazy(() => import('../../security/AlarmCodeSheet'));
+
+/** What a command returns: false when it did not go. */
+export type AlarmActionResult = boolean | void | Promise<boolean | void>;
+
+/** The command of each state the panel can ask. */
+const COMMAND_OF_STATE: Record<string, keyof AlarmPanelCommands> = {
+  disarmed: 'disarm',
+  armed_home: 'home',
+  armed_away: 'away',
+  armed_night: 'night',
+  armed_vacation: 'vacation',
+  armed_custom_bypass: 'custom_bypass',
+  triggered: 'trigger',
+};
+
+/** How it was authorised, told to the command so that the Dashboard does not ask it again. */
+const authOptionsOf = (how: AlarmAuthorization): AlarmActionAuthOptions | undefined =>
+  how === 'code' ? { manualCodeVerified: true } : how === 'device' ? { deviceAuthVerified: true } : undefined;
 
 /*
  * The alarm: its modes, what is open before arming it, the time to leave, and
@@ -110,7 +131,15 @@ export function AlarmPanel({ alarm, haStates, commands, onAuthorizeDeviceAuth, c
   const [cameraId, setCameraId] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
 
-  const gate = useAlarmGate<AlarmGateAction>({ alarm, onAuthorizeDeviceAuth });
+  // The passkey of the device as the Dashboard gives it: its check also says whether it can be used.
+  const deviceAuth = useMemo<AlarmDeviceAuth>(
+    () => ({
+      isEnrolled: true,
+      isBiometricAvailable: async () => Boolean(onAuthorizeDeviceAuth),
+      authenticate: (label) => (onAuthorizeDeviceAuth ? onAuthorizeDeviceAuth(label) : Promise.resolve(false)),
+    }),
+    [onAuthorizeDeviceAuth],
+  );
 
   const triggered = state === 'triggered';
   const arming = state === 'arming';
@@ -120,6 +149,24 @@ export function AlarmPanel({ alarm, haStates, commands, onAuthorizeDeviceAuth, c
   const moving = arming || pending || disarming;
 
   const entityId = findAlarmEntityId(haStates, attributes);
+  // What a command asks, the same as /security and the Alarm card (useAlarmAuthorization).
+  const authorization = useAlarmAuthorization({
+    target: {
+      entityId: entityId ?? alarm.name,
+      attributes,
+      codeArmRequired: alarm.codeArmRequired,
+      profile: { entityId: entityId ?? alarm.name, unlockCode: alarm.unlockCode, localExtraCode: alarm.localExtraCode, requireDeviceConfirmation: alarm.requireAuthToDisarm },
+      auditContext: alarm.name || t('alarm.fallback'),
+    },
+    deviceAuth,
+    run: async (nextState, haCode, how) => {
+      const command = COMMAND_OF_STATE[nextState];
+      if (!command) return false;
+      const done = await commands[command](haCode, authOptionsOf(how));
+      return done !== false;
+    },
+    available: !(state === 'unavailable' || state === 'unknown'),
+  });
   const areaOf = registry?.entityAreaByEntityId ?? null;
   const area = entityId ? areaOf?.[entityId] ?? null : null;
   const house = alarmHouseOf(haStates, areaOf, area);
@@ -151,15 +198,23 @@ export function AlarmPanel({ alarm, haStates, commands, onAuthorizeDeviceAuth, c
   const armMode = modeOfState(state) ?? (arming ? modeOfState(String(attributes?.next_state ?? attributes?.arm_mode ?? '')) : null);
   const tint = triggered ? ALERT_RGB : armMode ? MODE_LOOK[armMode].rgb : null;
 
-  const disarmAction: AlarmGateAction = { id: 'disarm', label: pt('amModeDisarm'), state: 'disarmed', onPress: commands.disarm };
-  const armAction = (mode: AlarmModeId): AlarmGateAction => ({ id: mode, label: pt(MODE_LOOK[mode].label), state: `armed_${mode}`, onPress: commands[mode] });
+  const disarm = () => authorization.request('disarmed');
+  const arm = (mode: AlarmModeId) => authorization.request(`armed_${mode}`);
+  /** The command the code sheet confirms. */
+  const sheetTitle = (() => {
+    const asked = authorization.auth.pendingAlarmState ?? '';
+    if (asked === 'disarmed') return t('securityPage.action.disarm');
+    if (asked === 'triggered') return t('securityPage.sheet.triggerTitle');
+    const mode = modeOfState(asked);
+    return mode ? t('securityPage.sheet.armAction', { mode: pt(MODE_LOOK[mode].label) }) : t('securityPage.action.arm');
+  })();
 
   const pickMode = (mode: AlarmModeId) => {
     if (openings.length > 0) {
       setAskingMode(mode);
       return;
     }
-    gate.open(armAction(mode));
+    arm(mode);
   };
 
   const silence = async () => {
@@ -255,11 +310,11 @@ export function AlarmPanel({ alarm, haStates, commands, onAuthorizeDeviceAuth, c
       ) : null}
 
       {triggered && canControl ? (
-        <button type="button" className="dv-pn-big dv-pn-wide" onClick={() => gate.open(disarmAction)}>{pt('amStop')}</button>
+        <button type="button" className="dv-pn-big dv-pn-wide" onClick={disarm}>{pt('amStop')}</button>
       ) : null}
 
       {pending && canControl ? (
-        <button type="button" className="dv-pn-big dv-pn-wide" onClick={() => gate.open(disarmAction)}>{t('alarm.action.disarm')}</button>
+        <button type="button" className="dv-pn-big dv-pn-wide" onClick={disarm}>{t('alarm.action.disarm')}</button>
       ) : null}
 
       {!triggered && canControl ? (
@@ -272,7 +327,7 @@ export function AlarmPanel({ alarm, haStates, commands, onAuthorizeDeviceAuth, c
             disabled={moving || unavailable}
             onClick={() => {
               setAskingMode(null);
-              if (armMode) gate.open(disarmAction);
+              if (armMode) disarm();
             }}
           >
             <ShieldOff size={20} strokeWidth={2} aria-hidden="true" />
@@ -312,7 +367,7 @@ export function AlarmPanel({ alarm, haStates, commands, onAuthorizeDeviceAuth, c
                 type="button"
                 className="dv-pn-pill is-on"
                 onClick={() => {
-                  gate.open(armAction(askingMode));
+                  arm(askingMode);
                   setAskingMode(null);
                 }}
               >
@@ -333,7 +388,7 @@ export function AlarmPanel({ alarm, haStates, commands, onAuthorizeDeviceAuth, c
           {left !== null && delay ? (
             <span className="dv-pn-bar" aria-hidden="true"><i style={{ width: `${(left / delay) * 100}%` }} /></span>
           ) : null}
-          {canControl ? <button type="button" className="dv-pn-pill" onClick={() => gate.open(disarmAction)}>{pt('cancel')}</button> : null}
+          {canControl ? <button type="button" className="dv-pn-pill" onClick={disarm}>{pt('cancel')}</button> : null}
         </div>
       ) : null}
 
@@ -377,16 +432,21 @@ export function AlarmPanel({ alarm, haStates, commands, onAuthorizeDeviceAuth, c
           type="button"
           className="dv-pn-sm dv-pn-wide text-[color:var(--dv-red)]"
           disabled={moving || unavailable}
-          onClick={() => gate.open({ id: 'trigger', label: t('alarm.action.trigger'), state: 'triggered', onPress: commands.trigger })}
+          onClick={() => authorization.request('triggered')}
         >
           {t('alarm.action.sos')}
         </button>
       ) : null}
 
-      <SecurityAuthModal {...gate.modalProps} usePortal={false} inline />
+      {authorization.auth.isOpen ? (
+        <React.Suspense fallback={<GlassSheetSkeleton title={sheetTitle} onClose={authorization.auth.close} />}>
+          {/* The one code sheet of the alarm, over the panel (decided 2026-11-20). */}
+          <AlarmCodeSheet auth={authorization.auth} title={sheetTitle} />
+        </React.Suspense>
+      ) : null}
 
       {cameraId ? (
-        <React.Suspense fallback={null}>
+        <React.Suspense fallback={<GlassCameraViewerSkeleton title={cameraItems.find((item) => item.entityId === cameraId)?.name} onClose={() => setCameraId(null)} />}>
           <CameraViewer
             isOpen
             cameras={cameraItems}

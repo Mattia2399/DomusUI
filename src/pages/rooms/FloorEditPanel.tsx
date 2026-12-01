@@ -3,9 +3,12 @@ import { Layers, Trash2, X } from 'lucide-react';
 import { useRoomsTranslations } from '../../i18n/roomsTranslations';
 import { useI18n } from '../../i18n/I18nProvider';
 import { TextField, type FloorChoice, type FloorDraft } from './RoomManageSheets';
+import { GlassLoader } from '../../components/ui/GlassLoader';
 
-export function FloorEditPanel({ floor, haFields, roomCount, busy, error, onSave, onDelete, onClose }: {
+export function FloorEditPanel({ floor, haFields, roomCount, busy, error, onSave, onDelete, onClose, headless = false }: {
   floor: FloorChoice | null;
+  /** In a GlassSheet, which already has the title and the X. */
+  headless?: boolean;
   haFields: boolean;
   roomCount: number;
   busy: boolean;
@@ -32,12 +35,14 @@ export function FloorEditPanel({ floor, haFields, roomCount, busy, error, onSave
 
   return (
     <div className="dv-panel" data-testid="rooms-floor-edit">
-      <div className="flex items-center gap-3">
-        <h2 className="m-0 min-w-0 flex-1 truncate text-[19px] font-bold">{floor ? floor.name : rt('newFloor')}</h2>
-        <button type="button" className="dv-round dv-round-sm" aria-label={rt('close')} onClick={onClose}>
-          <X size={15} strokeWidth={2.4} aria-hidden="true" />
-        </button>
-      </div>
+      {headless ? null : (
+        <div className="flex items-center gap-3">
+          <h2 className="m-0 min-w-0 flex-1 truncate text-[19px] font-bold">{floor ? floor.name : rt('newFloor')}</h2>
+          <button type="button" className="dv-round dv-round-sm" aria-label={rt('close')} onClick={onClose}>
+            <X size={15} strokeWidth={2.4} aria-hidden="true" />
+          </button>
+        </div>
+      )}
       <div className="dv-card flex items-center gap-3">
         <span className="dv-icon-button pointer-events-none !h-10 !w-10 !rounded-[13px]" aria-hidden="true"><Layers size={18} /></span>
         <span className="min-w-0 truncate text-[15px] font-semibold">{trimmedName || rt('newFloor')}</span>
@@ -69,7 +74,7 @@ export function FloorEditPanel({ floor, haFields, roomCount, busy, error, onSave
         <button type="button" className="rooms-sheet-button flex-1" onClick={onClose}>{rt('cancel')}</button>
         <button type="button" className="rooms-sheet-button is-primary flex-[2]" disabled={busy || !valid}
           onClick={() => void onSave(draft).then((done) => done && onClose())}>
-          {busy ? rt('saving') : floor ? rt('save') : rt('create')}
+          {busy ? <><GlassLoader size="sm" />{rt('saving')}</> : floor ? rt('save') : rt('create')}
         </button>
       </div>
     </div>

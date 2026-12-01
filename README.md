@@ -18,7 +18,7 @@
 
 | Visual builder                                                                | Truly responsive layouts                                                        | Home Assistant native                                                               |
 | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| Cards, stacks, drag and drop, sizing, and configuration without writing YAML. | Dedicated desktop, tablet, and mobile grids, synchronized across the same home. | HACS installation, HA sessions, permissions, and commands authorized by the server. |
+| Cards, drag and drop, sizing, and configuration without writing YAML; saved Stacks are read-only in v1.6.0. | Dedicated desktop, tablet, and mobile grids, synchronized across the same home. | HACS installation, HA sessions, permissions, and commands authorized by the server. |
 
 | Explicit security                                                                   | Consistent experience                                               | Diagnostics and recovery                                               |
 | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------- |
@@ -27,11 +27,11 @@
 ## Why Domus UI
 
 - One home layout shared and synchronized across devices.
-- Authoritative shared reset: an old browser cache cannot accidentally restore a deleted layout.
+- Shared reset markers protect normal cache hydration; the legacy storage protocol has no atomic server-side compare-and-swap.
 - Separate desktop, tablet, and mobile grids with drag and drop and undo/redo.
 - Responsive cards and contextual panels for the main Home Assistant entity domains.
 - Guided onboarding, isolated Demo mode, and connection through the authenticated Home Assistant session.
-- A visual builder with catalog, stacks, breakpoint-aware sizing, and related-device configuration.
+- A visual builder with catalog, breakpoint-aware sizing, and related-device configuration. Saved Stacks remain visible but are read-only in v1.6.0; creating or editing Stacks is suspended.
 - Light and dark themes, glass surfaces, and touch-friendly controls.
 - Centralized permissions: Home Assistant remains the authority for identity, roles, and commands.
 - An optional per-user startup preference can open Domus UI after Home Assistant sign-in; disabling it restores the previous available panel or the Home Assistant system default.
@@ -62,13 +62,14 @@ No `configuration.yaml` changes, manual tokens, or `/www` copies are required. S
 
 | Area                     | Status       | Notes                                                                          |
 | ------------------------ | ------------ | ------------------------------------------------------------------------------ |
-| Home and Builder         | Operational  | Shared layout, Edit Mode, catalog, stacks, versions, and recovery              |
+| Home and Builder         | Operational with limitations | Shared layout, Edit Mode, catalog, versions and recovery; saved Stacks are read-only |
 | Rooms                    | Operational  | Floors, rooms, devices, and controls authorized by HA                          |
 | Security                 | Operational  | Alarm, cameras, and sensors; not a replacement for a certified security system |
-| Consumption              | Operational  | Summaries based on data exposed by HA entities                                 |
+| Consumption              | Coming soon  | Energy, Water and Gas are presented; nothing to set up yet. Saved configuration is kept |
+| Climate                  | Coming soon  | Presented in Casa; its configuration arrives with a future update. Saved configuration is kept |
 | Profile and Settings     | Operational  | Personal preferences separated from home-wide configuration                    |
 | App Gallery              | Partial      | Irrigation is in beta; Utility Room and Pool & Spa are in development          |
-| Automations              | Coming later | The incomplete interface is not exposed as a usable feature                    |
+| Automations              | Coming soon  | Presented in Casa; the editor arrives with a future update                     |
 | Calendar                | Operational  | Native Domus UI calendar plus compatible Home Assistant calendar entities      |
 | Map and Lists           | Planned      | Scheduled for future releases                                                  |
 
@@ -85,6 +86,10 @@ Detailed status and verified hardware limitations are documented in [Feature sta
 Sensor, Light, Switch, Fan, Humidifier, Climate, Alarm, Lock, Cover, Camera, Media Player, Vacuum, Calendar, and Members. Cards adapt their content and layout to the available size. Some capabilities depend on the attributes, supported features, and services actually exposed by the device's Home Assistant integration.
 
 ## Security and privacy
+
+Version 1.6.0 bundles its demo artwork and no longer requests member-map
+tiles from `tiles.basemaps.cartocdn.com`. See the external-provider notes in
+[Security and privacy](docs/security-and-privacy.md) when upgrading from older versions.
 
 - Tokens, PINs, Alarm/Lock codes, and passkeys are excluded from layouts, backups, and synchronization.
 - Demo mode and the real home use separate storage spaces.

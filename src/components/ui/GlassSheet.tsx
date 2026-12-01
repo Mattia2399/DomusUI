@@ -2,10 +2,11 @@
  * Which sheet to use: GlassSheet is the sheet of the new pages (level 3 and quick actions),
  * inside a PageFrame. GlassBottomSheet stays for the existing pages and is not used in new ones.
  */
-import { useRef, type ReactNode } from 'react';
+import React, { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { ChevronLeft } from 'lucide-react';
 import { GlassButton } from './GlassButton';
 import GlassModal from './GlassModal';
-import { usePageFrame } from './PageFrame';
+import { usePageFrame, type PageFunction } from './PageFrame';
 import { useI18n } from '../../i18n/I18nProvider';
 import './pageFrame.css';
 
@@ -14,6 +15,8 @@ export type GlassSheetAction = {
   /** At the left of the label. */
   icon?: ReactNode;
   onPress: () => void;
+  /** It cannot be done now: a start in the past. */
+  disabled?: boolean;
 };
 
 export type GlassSheetProps = {
@@ -29,29 +32,96 @@ export type GlassSheetProps = {
   note?: ReactNode;
   /** Other commands at the bottom, when the main one is not enough. */
   footer?: ReactNode;
-  /** Spoken name of the X; "Chiudi finestra" when not given. */
+  /** Spoken name of the close control; "Indietro" in a contained detail, "Chiudi finestra" elsewhere. */
   closeLabel?: string;
+  /**
+   * Its shape when no PageFrame is around, as over a panel: from the bottom, or a column at the right.
+   * `auto`: a column where the screen is wide, from the bottom on a phone (the pages of Settings).
+   */
+  layout?: 'sheet' | 'column' | 'auto';
+  /** Over something already open, as a panel. */
+  zIndex?: number;
+  /** The colour of the action and of the tint, when it is a device's and not a function's: a sheet is in a portal and cannot inherit it. */
+  accent?: { color: string; ink: string };
+  /** The function it belongs to, when the page around is not that function's: Rifiuti over Casa. */
+  fn?: PageFunction;
 };
 
 /**
  * A sheet: the third level and the quick actions (choose a mode, type a code, start a zone).
- * In a narrow page it rises from the bottom; in a wide one it opens as a column at the right.
+ * In a narrow page it rises from the bottom. On a wide page, a detail opened from a subpage
+ * or device panel replaces that surface's content; a sheet opened directly from the page
+ * still uses a column at the right.
  * The shape comes from the page around (PageFrame), not from the window; with no PageFrame it
- * rises from the bottom. Closed by the X, Esc and a tap outside. Built on GlassModal: portal,
+ * rises from the bottom. Closed by the visible control or Esc, and outside when it has a scrim.
+ * Built on GlassModal: portal,
  * theme, focus kept inside and given back. When it opens the focus goes to the sheet, not to the
  * X: the ring of the focus shows only with the keyboard. docs/design/app/REGOLE-app.md §4.
  */
-export function GlassSheet({ isOpen, onClose, title, detail, children, action, note, footer, closeLabel }: GlassSheetProps) {
+/** The width from which a sheet opens as a column: the one of the panels of Stanze (phone up to 760 px). */
+const WIDE_QUERY = '(min-width: 761px)';
+
+function useWideScreen(active: boolean) {
+  const read = () => active && typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(WIDE_QUERY).matches;
+  const [wide, setWide] = React.useState(read);
+  React.useEffect(() => {
+    if (!active || typeof window === 'undefined' || typeof window.matchMedia !== 'function') return undefined;
+    const list = window.matchMedia(WIDE_QUERY);
+    const update = () => setWide(list.matches);
+    update();
+    list.addEventListener?.('change', update);
+    return () => list.removeEventListener?.('change', update);
+  }, [active]);
+  return wide;
+}
+
+export function GlassSheet({ isOpen, onClose, title, detail, children, action, note, footer, closeLabel, layout: askedLayout, zIndex, accent, fn }: GlassSheetProps) {
   const { t } = useI18n();
   const frame = usePageFrame();
-  const layout = frame?.layout ?? 'sheet';
+  const wide = useWideScreen(askedLayout === 'auto');
+  const ownLayout = askedLayout === 'auto' ? (wide ? 'column' : 'sheet') : askedLayout;
+  const layout = ownLayout ?? frame?.layout ?? 'sheet';
   const contentRef = useRef<HTMLDivElement>(null);
+  const anchorRef = useRef<HTMLSpanElement>(null);
+  // undefined means that the host has not been resolved yet. Do not paint a column
+  // on the body while the portal is moving into the existing surface.
+  const [surface, setSurface] = useState<HTMLElement | null | undefined>(undefined);
+  const openRef = useRef(isOpen);
+  openRef.current = isOpen;
+  const embedded = layout === 'column' && Boolean(surface);
+
+  // A detail opened from a subpage or device panel takes that surface's place on wide screens.
+  // The anchor stays in the React tree so the existing page and panel state remain intact.
+  useLayoutEffect(() => {
+    if (isOpen && layout === 'column') {
+      const nearest = anchorRef.current?.closest<HTMLElement>('.page-subpage, .panel-shell');
+      setSurface(nearest?.classList.contains('panel-shell')
+        ? nearest.closest<HTMLElement>('.context-sidebar, .device-context-surface, .dv-panel-side, [role="dialog"]') ?? nearest
+        : nearest ?? null);
+    } else if (layout !== 'column') {
+      setSurface(null);
+    }
+  }, [isOpen, layout]);
+
+  useLayoutEffect(() => {
+    if (!embedded || !surface) return undefined;
+    const scrollTop = surface.scrollTop;
+    surface.scrollTop = 0;
+    surface.classList.add('has-context-detail', 'is-context-detail-transitioning');
+    return () => {
+      surface.classList.remove('has-context-detail', 'is-context-detail-transitioning');
+      surface.scrollTop = scrollTop;
+    };
+  }, [embedded, surface]);
+  useLayoutEffect(() => {
+    if (!isOpen && embedded && surface) surface.classList.add('is-context-detail-transitioning');
+  }, [isOpen, embedded, surface]);
   const bottom =
     action || note || footer ? (
       <>
         {footer}
         {action ? (
-          <GlassButton variant="pill" className="page-sheet-action" onClick={action.onPress}>
+          <GlassButton variant="pill" className="page-sheet-action" disabled={action.disabled} onClick={action.onPress}>
             {action.icon ? (
               <span aria-hidden="true" className="flex">
                 {action.icon}
@@ -64,27 +134,38 @@ export function GlassSheet({ isOpen, onClose, title, detail, children, action, n
       </>
     ) : undefined;
   return (
-    <GlassModal
-      // Inside a page, it waits for the page to know its width: it opens with its shape, never with the other.
-      isOpen={isOpen && (frame ? frame.measured : true)}
-      onClose={onClose}
-      title={title}
-      description={detail}
-      footer={bottom}
-      closeLabel={closeLabel ?? t('common.closeDialog')}
-      initialFocusRef={contentRef}
-      overlayData={{ layout, fn: frame?.fn }}
-      panelMotion={layout === 'column' ? 'side' : 'rise'}
-      className="page-sheet-overlay"
-      panelClassName="page-sheet"
-      bodyClassName="page-sheet-body"
-      footerClassName="page-sheet-footer"
-      backdropClassName="page-sheet-scrim"
-    >
-      <div ref={contentRef} tabIndex={-1} className="page-sheet-content">
-        {children}
-      </div>
-    </GlassModal>
+    <>
+      <span ref={anchorRef} hidden aria-hidden="true" />
+      <GlassModal
+        // Inside a page, it waits for the page to know its width: it opens with its shape, never with the other.
+        isOpen={isOpen && (frame && !ownLayout ? frame.measured : true) && (layout !== 'column' || surface !== undefined)}
+        onClose={onClose}
+        title={title}
+        description={detail}
+        footer={bottom}
+        closeLabel={closeLabel ?? t(embedded ? 'common.back' : 'common.closeDialog')}
+        closeIcon={embedded ? <ChevronLeft size={22} strokeWidth={2} /> : undefined}
+        portalTarget={embedded ? surface : undefined}
+        onExitComplete={() => {
+          if (!openRef.current && layout === 'column') setSurface(undefined);
+        }}
+        onEnterComplete={() => surface?.classList.remove('is-context-detail-transitioning')}
+        initialFocusRef={contentRef}
+        overlayData={{ layout: embedded ? 'embedded' : layout, fn: fn ?? frame?.fn }}
+        zIndex={zIndex}
+        panelStyle={accent ? ({ '--fn-accent': accent.color, '--fn-on-fill': accent.ink } as React.CSSProperties) : undefined}
+        panelMotion={layout === 'column' ? 'side' : 'rise'}
+        className="page-sheet-overlay"
+        panelClassName="page-sheet"
+        bodyClassName="page-sheet-body"
+        footerClassName="page-sheet-footer"
+        backdropClassName="page-sheet-scrim"
+      >
+        <div ref={contentRef} tabIndex={-1} className="page-sheet-content">
+          {children}
+        </div>
+      </GlassModal>
+    </>
   );
 }
 

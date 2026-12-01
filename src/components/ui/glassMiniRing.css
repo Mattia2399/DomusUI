@@ -1,0 +1,112 @@
+/*
+ * The small ring, on its own: it loads with GlassMiniRing and nothing else, so a
+ * panel can show one without the other readings. Its colours: glassTokens.css.
+ */
+
+.glass-mini-ring {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 12px;
+  color: var(--control-ink);
+}
+
+.glass-mini-ring.is-compact {
+  min-height: 32px;
+  gap: 8px;
+}
+
+.glass-mini-ring svg {
+  display: block;
+  height: 32px;
+  width: 32px;
+  flex: none;
+}
+
+.glass-mini-ring.is-compact svg {
+  height: 24px;
+  width: 24px;
+}
+
+.glass-mini-ring circle {
+  fill: none;
+  stroke-width: 9;
+  stroke-linecap: round;
+}
+
+.glass-mini-ring-track {
+  stroke: var(--control-track);
+}
+
+.glass-mini-ring > span {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.glass-mini-ring > b {
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.glass-mini-ring.is-hero {
+  display: flex;
+  width: 100%;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+}
+
+.glass-mini-ring.is-hero svg {
+  height: min(50%, 200px);
+  width: auto;
+  aspect-ratio: 1;
+}
+
+.glass-mini-ring.is-hero > span {
+  flex: none;
+  font-size: 17px;
+}
+
+.glass-mini-ring.is-hero > b {
+  font-size: 40px;
+}
+
+/* The value inside the ring, as the time left on a timer. Its size: --mini-ring-size. */
+.glass-mini-ring.is-centered {
+  position: relative;
+  display: grid;
+  min-height: 0;
+  height: var(--mini-ring-size, 56px);
+  width: var(--mini-ring-size, 56px);
+  flex: none;
+  place-items: center;
+}
+
+.glass-mini-ring.is-centered svg {
+  grid-area: 1 / 1;
+  height: 100%;
+  width: 100%;
+}
+
+.glass-mini-ring.is-centered > b {
+  grid-area: 1 / 1;
+  font-size: calc(var(--mini-ring-size, 56px) * 0.24);
+}
+
+.glass-mini-ring.is-centered > span {
+  position: absolute;
+  height: 1px;
+  width: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

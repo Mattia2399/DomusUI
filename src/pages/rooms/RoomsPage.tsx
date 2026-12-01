@@ -1,4 +1,5 @@
 import React from 'react';
+import { GlassSheetSkeleton } from '../../components/ui/GlassSheetSkeleton';
 import { ChevronDown, ChevronRight, House, Plug, Plus } from 'lucide-react';
 import {
   assignRoomAreaTargets,
@@ -67,6 +68,8 @@ import { canHaveTimer } from '../../components/devices/model/deviceTimer';
 import type { LightModel } from '../../components/devices/model/light';
 import type { SectionItem } from '../../components/devices/model/sectionRules';
 import GlassConfirmDialog from '../../components/ui/GlassConfirmDialog';
+import { GlassSheet } from '../../components/ui/GlassSheet';
+import DeferredGlassLoader from '../../components/ui/DeferredGlassLoader';
 import { PanelServicesProvider, type PanelApiCall } from '../../components/devices/panels/panelServicesContext';
 import type { PanelLive } from '../../components/devices/panels/shell/PanelShell';
 import { PanelHost } from '../../components/devices/panels/PanelHost';
@@ -81,16 +84,7 @@ import { useI18n } from '../../i18n/I18nProvider';
 import { useAmbient } from '../../theme/ambient/AmbientProvider';
 import { resolveRoomAmbient } from '../../theme/ambient/ambientModel';
 import { useRoomPictureColor } from '../../theme/ambient/roomPictureColor';
-import {
-  DEMO_MEDIA_TRACKS,
-  DEMO_PROTECTED_ENTITIES,
-  DEMO_ROOM_READINGS,
-  DEMO_ROOMS,
-  DEMO_STATES,
-  demoPlugEnergy,
-  demoSecurityHistory,
-  demoSensorSeries,
-} from './demoRoomsFixtures';
+import type * as DemoRoomsFixtures from './demoRoomsFixtures';
 import type { FloorChoice, FloorDraft, RoomSheetResult } from './RoomManageSheets';
 import type { ManagedRoom, ManageTab } from './RoomsManagePage';
 import {
@@ -144,9 +138,14 @@ import { useLightCommands } from './useLightCommands';
 import { useRoomsRegistry } from './useRoomsRegistry';
 import { useHouseEnvironmentSnapshot } from './useHouseEnvironmentSnapshot';
 import type { HouseTopology } from '../../services/houseCore';
+import { useLockCodeGate } from '../../components/security/useLockCodeGate';
+import type { LockSecurityProfile } from '../../services/lockSecurityProfiles';
+import type { AuthUserContext } from '../../hooks/useDeviceAuth';
 import './rooms.css';
 
 const SettingsHouseStructurePage = React.lazy(() => import('./SettingsHouseStructurePage'));
+// The code sheet of a lock: only when a lock asks for one.
+const GlassCodeSheet = React.lazy(() => import('../../components/ui/GlassCodeSheet'));
 
 /*
  * The Rooms page, on the Rooms board of the design: the head of the room,
@@ -173,6 +172,10 @@ export type RoomsPageProps = {
   onNavigate?: (path: string) => void;
   navigationRoute?: string;
   onAreasChanged?: (areas: HaArea[]) => void;
+  /** The Dashboard cards of the locks: what they ask before opening (utils/lockSecurityPolicy). */
+  lockSecurityProfiles?: readonly LockSecurityProfile[];
+  /** Whose passkey confirms on this device. */
+  deviceAuthUser?: Partial<AuthUserContext> | null;
 };
 
 const PHONE_QUERY = '(max-width: 760px)';
@@ -308,7 +311,50 @@ function withoutIds(byRoom: Record<string, string[]>, roomId: string, ids: strin
   return next;
 }
 
-export function RoomsPage({
+type DemoFixtures = typeof DemoRoomsFixtures;
+const NO_ROOM_BY_ENTITY: Record<string, string> = {};
+
+/* The data of the demo: only in demo mode, loaded once and kept for the next visit. */
+let loadedDemoFixtures: DemoFixtures | null = null;
+/** Loads the data of the demo; once loaded, Rooms in demo mode opens at once. */
+export const loadDemoFixtures = () =>
+  import('./demoRoomsFixtures').then((fixtures) => {
+    loadedDemoFixtures = fixtures;
+    return fixtures;
+  });
+
+/** What Rooms shows while it loads: the same screen as when the rooms of Home Assistant are on their way. */
+function RoomsLoadingScreen() {
+  return (
+    <div className="rooms-dashboard dashboard-page-scroll" data-testid="rooms">
+      <DeferredGlassLoader fn="rooms" />
+    </div>
+  );
+}
+
+/**
+ * Rooms. In demo mode its data (rooms, states, histories, tracks) loads only now, apart from the page:
+ * until it is there, the loading screen of Rooms. A change of mode starts the page again.
+ */
+export function RoomsPage(props: RoomsPageProps) {
+  const demo = props.runtimeMode === 'demo';
+  const [fixtures, setFixtures] = React.useState<DemoFixtures | null>(loadedDemoFixtures);
+  React.useEffect(() => {
+    if (!demo || fixtures) return undefined;
+    let live = true;
+    void loadDemoFixtures().then((loaded) => {
+      if (live) setFixtures(loaded);
+    });
+    return () => {
+      live = false;
+    };
+  }, [demo, fixtures]);
+  if (demo && !fixtures) return <RoomsLoadingScreen />;
+  return <RoomsPageView key={props.runtimeMode ?? 'real'} {...props} demoFixtures={demo ? fixtures : null} />;
+}
+
+function RoomsPageView({
+  demoFixtures,
   runtimeMode = 'real',
   isLoading = false,
   haConnected,
@@ -323,10 +369,14 @@ export function RoomsPage({
   onNavigate,
   navigationRoute,
   onAreasChanged,
-}: RoomsPageProps) {
+  lockSecurityProfiles,
+  deviceAuthUser,
+}: RoomsPageProps & { demoFixtures: DemoFixtures | null }) {
   const rt = useRoomsTranslations();
   const dt = useDevicesTranslations();
   const demo = runtimeMode === 'demo';
+  // In demo mode RoomsPage gives the data of the demo; otherwise null.
+  const fx = demoFixtures;
   const phone = usePhoneLayout();
   // The demo keeps its own copy of what is saved, so organising it is always allowed.
   const canOrganize = canManageRooms || demo;
@@ -336,8 +386,8 @@ export function RoomsPage({
   const registry = useRoomsRegistry(haConnected, onCallApi, !demo);
   const houseSnapshot = useHouseEnvironmentSnapshot(haConnected && !demo, onCallApi, registry.topology, haStates);
   // The demo's plugs ask before turning off until the demo is changed.
-  const { protectedIds, setProtectedIds } = useProtectedEntities(runtimeMode, canOrganize, demo ? DEMO_PROTECTED_ENTITIES : NO_IDS);
-  const [demoRoomByEntity, setDemoRoomByEntity] = React.useState<Record<string, string>>(DEMO_ROOMS);
+  const { protectedIds, setProtectedIds } = useProtectedEntities(runtimeMode, canOrganize, fx?.DEMO_PROTECTED_ENTITIES ?? NO_IDS);
+  const [demoRoomByEntity, setDemoRoomByEntity] = React.useState<Record<string, string>>(() => fx?.DEMO_ROOMS ?? NO_ROOM_BY_ENTITY);
   const [selectedFloorId, setSelectedFloorId] = React.useState('all');
   const [sectionOpen, setSectionOpen] = React.useState<SectionKey | null>(null);
   const [panel, setPanel] = React.useState<{ kind: PanelKind; id: string } | null>(null);
@@ -354,14 +404,14 @@ export function RoomsPage({
   // How the home is laid out (room order and looks, local floors, sections), and the rooms and
   // floors changed from the page; the areas show those changes at once.
   const { layout, updateLayout } = useRoomLayout(runtimeMode, canOrganize, demo ? DEMO_LAYOUT : EMPTY_LAYOUT);
-  const [roomSheet, setRoomSheet] = React.useState<{ room: RoomTab | null } | null>(null);
+  const [roomSheet, setRoomSheet] = React.useState<{ room: RoomTab | null; floorId?: string } | null>(null);
   const [floorSheet, setFloorSheet] = React.useState<{ floor: FloorChoice | null } | null>(null);
   const settingsFloors = navigationRoute?.split(/[?#]/, 1)[0] === '/settings/floors';
   const routeParams = new URLSearchParams(navigationRoute?.split('?')[1]);
   const routeTab = routeParams.get('manage');
-  const requestedManageTab: ManageTab | null = settingsFloors ? 'floors'
-    : routeTab === 'rooms' || routeTab === 'floors' || routeTab === 'sections' ? routeTab : null;
+  // Impostazioni › Piani e stanze is its own page (SettingsHouseStructurePage), never the sheet of Gestisci.
   const fromSettings = settingsFloors || routeParams.get('from') === 'settings';
+  const requestedManageTab: ManageTab | null = !fromSettings && (routeTab === 'rooms' || routeTab === 'floors' || routeTab === 'sections') ? routeTab : null;
   const [manageTab, setManageTab] = React.useState<ManageTab | null>(requestedManageTab);
   const management = useRoomManagement({
     demo,
@@ -427,7 +477,7 @@ export function RoomsPage({
     setError(null);
   }, [activeRoom?.id]);
 
-  const states = demo ? DEMO_STATES : haStates;
+  const states = fx ? fx.DEMO_STATES : haStates;
   const lights = useLightCommands({ demo, states, onCallService });
   const roomOf = React.useCallback(
     (entityId: string): string | null => (demo ? demoRoomByEntity[entityId] : registry.entityAreaByEntityId[entityId]) ?? null,
@@ -459,6 +509,7 @@ export function RoomsPage({
   }, []);
   const deviceTimers = useDeviceTimers({
     demo,
+    connected: haConnected,
     // Lights have their own commands; the demo switches them as the integration would.
     isOn: (entityId) => (entityId.startsWith('light.') ? lights.modelOf(entityId)?.on ?? false : devices.modelOf(entityId)?.on ?? false),
     onCallApi,
@@ -474,6 +525,11 @@ export function RoomsPage({
   }, [timerNotice]);
   const setDeviceTimer = (entityId: string, minutes: number) => {
     void deviceTimers.setTimer(entityId, minutes).then((done) => {
+      if (!done) setTimerNotice(dt('timerFailed'));
+    });
+  };
+  const scheduleDeviceTimer = (entityId: string, startsAt: number, minutes: number) => {
+    void deviceTimers.scheduleTimer(entityId, startsAt, minutes).then((done) => {
       if (!done) setTimerNotice(dt('timerFailed'));
     });
   };
@@ -524,7 +580,7 @@ export function RoomsPage({
   }, [lockPending, registry.registryEntityById, securityIds, states]);
   const securityModelOf = React.useCallback((entityId: string) => securityModels.get(entityId) as SecurityModel, [securityModels]);
 
-  const commandLock = async (model: SecurityModel, command: LockCommand) => {
+  const commandLock = async (model: SecurityModel, command: LockCommand, code?: string): Promise<boolean> => {
     const entityId = model.entityId;
     const from = `${states[entityId]?.state ?? ''}`;
     const moving = applyLockCommand(model, command).lock as LockState;
@@ -552,13 +608,26 @@ export function RoomsPage({
       } else {
         timers.push(window.setTimeout(() => settle(command === 'lock' ? 'locked' : 'unlocked'), DEMO_LOCK_MS));
       }
-      return;
+      return true;
     }
-    const call = lockServiceCall(model, command);
+    const call = lockServiceCall(model, command, code);
     const done = onCallService ? await onCallService(call.domain, call.service, call.data).catch(() => false) : false;
     if (!done) forget(moving);
     else window.setTimeout(() => forget(moving), LOCK_WAIT_MS);
+    return done;
   };
+
+  // Opening a lock asks first, the same as everywhere (utils/lockSecurityPolicy): holding the ring
+  // is the confirmation; a code, when one is needed, comes in the code sheet after the gesture.
+  const lockGate = useLockCodeGate({
+    states,
+    profiles: lockSecurityProfiles,
+    deviceAuthUser,
+    confirmedByGesture: true,
+    run: (entityId, command, code) => commandLock(securityModelOf(entityId), command, code),
+  });
+  const requestLock = (entityId: string, command: LockCommand) =>
+    lockGate.request(entityId, securityModelOf(entityId).name, command) ? undefined : false;
 
   const protectedSet = React.useMemo(() => new Set(protectedIds), [protectedIds]);
 
@@ -604,7 +673,7 @@ export function RoomsPage({
     (model) => model.name,
   );
   // The cards draw the last 24 hours; a detail draws the period chosen in it.
-  const sensorDemoSeries = demo ? demoSensorSeries : undefined;
+  const sensorDemoSeries = fx?.demoSensorSeries;
   const roomSensorHistory = useSensorHistory({
     entityIds: sensorItems.filter((item) => item.model.kind !== 'smoke').map((item) => item.id),
     hours: 24,
@@ -752,7 +821,7 @@ export function RoomsPage({
 
   /** A media command; the demo, which has no player to ask, moves through its own tracks. */
   const actOnMedia = (entityId: string, action: MediaAction) => {
-    const tracks = demo ? DEMO_MEDIA_TRACKS[entityId] : undefined;
+    const tracks = fx?.DEMO_MEDIA_TRACKS[entityId];
     if (tracks && (action.type === 'next' || action.type === 'previous')) {
       const model = media.modelOf(entityId);
       const index = Math.max(0, tracks.findIndex(([title]) => title === model.title));
@@ -856,8 +925,8 @@ export function RoomsPage({
   );
 
   const houseReading = houseSnapshot?.rooms.find((room) => room.roomId === activeRoom?.id);
-  const readings = demo
-    ? (activeRoom && DEMO_ROOM_READINGS[activeRoom.id]) || {}
+  const readings = fx
+    ? (activeRoom && fx.DEMO_ROOM_READINGS[activeRoom.id]) || {}
     : activeRoom?.source === 'ha'
       ? { temperature: houseReading?.temperature.available ? houseReading.temperature.value : undefined,
           humidity: houseReading?.humidity.available ? houseReading.humidity.value : undefined }
@@ -1016,6 +1085,7 @@ export function RoomsPage({
       model={item.model}
       format="U×2"
       timer={deviceTimers.timers[item.id]}
+      scheduledTimer={deviceTimers.scheduled[item.id]}
       timerNow={deviceTimers.now}
       editing={context.editing}
       selected={context.selected}
@@ -1030,6 +1100,7 @@ export function RoomsPage({
       format="U×2"
       protectedPlug={protectedSet.has(item.id)}
       timer={deviceTimers.timers[item.id]}
+      scheduledTimer={deviceTimers.scheduled[item.id]}
       timerNow={deviceTimers.now}
       editing={context.editing}
       selected={context.selected}
@@ -1084,7 +1155,7 @@ export function RoomsPage({
     () => (panelPlugId ? findEnergySource(panelPlugId, states, powerSensorOf(panelPlugId), deviceIdOf) : null),
     [deviceIdOf, panelPlugId, powerSensorOf, states],
   );
-  const panelEnergy = usePlugEnergy({ source: panelEnergySource, onCallApi, demoEnergy: demo ? demoPlugEnergy : undefined });
+  const panelEnergy = usePlugEnergy({ source: panelEnergySource, onCallApi, demoEnergy: fx?.demoPlugEnergy });
   const panelClimate = panel?.kind === 'climate' ? climates.modelOf(panel.id) : null;
   const panelSensor = panel?.kind === 'sensors' ? sensorModelOf(panel.id) ?? null : null;
   const renderScene = (item: RoomSceneItem, context: { editing: boolean; selected: boolean; onSelect: () => void }) => (
@@ -1123,7 +1194,7 @@ export function RoomsPage({
       selected={context.selected}
       hiddenItem={item.hidden}
       onOpen={() => (item.model.kind === 'camera' ? setCameraOpenId(item.id) : setPanel({ kind: 'security', id: item.id }))}
-      onLockCommand={(command) => void commandLock(securityModelOf(item.id), command)}
+      onLockCommand={(command) => requestLock(item.id, command)}
       onSelect={context.onSelect}
     />
   );
@@ -1145,7 +1216,7 @@ export function RoomsPage({
     entityId: panelSecurity && (panelSecurity.kind === 'lock' || demo) && panelSecurity.kind !== 'camera' ? panelSecurity.entityId : null,
     changedAt: panelSecurity?.changedAt,
     onCallApi,
-    demoHistory: demo ? demoSecurityHistory : undefined,
+    demoHistory: fx?.demoSecurityHistory,
   });
 
   // Who changes what: an area needs Home Assistant; the demo's own rooms change their look, not their name.
@@ -1154,9 +1225,10 @@ export function RoomsPage({
   const temperatureSensors = sensorOptionsOf(haStates, registry.topology, 'temperature');
   const humiditySensors = sensorOptionsOf(haStates, registry.topology, 'humidity');
   const sheetRoom = roomSheet?.room ?? null;
-  const newRoom = () => {
+  /** A new room; from Impostazioni › Piani e stanze, already on the floor of its group. */
+  const newRoom = (floorId?: string) => {
     management.clearError();
-    setRoomSheet({ room: null });
+    setRoomSheet({ room: null, floorId });
   };
   const openManage = () => {
     management.clearError();
@@ -1240,8 +1312,34 @@ export function RoomsPage({
   const showClimate = shows('climate') && (roomClimates.length > 0 || hasClimate);
   const showSensors = shows('sensors') && sensorItems.length > 0;
 
+  // The editors of a room and of a floor: from Impostazioni in its sheet, in Stanze in the panel of the page.
+  const editorSheet = (isOpen: boolean, onClose: () => void, title: string, body: React.ReactNode) => (fromSettings ? (
+    <GlassSheet layout="auto" isOpen={isOpen} onClose={onClose} title={title}>{body}</GlassSheet>
+  ) : (
+    <PanelHost fitContent presentation={phone ? 'sheet' : 'dialog'} isOpen={isOpen} onClose={onClose} title={title}>{body}</PanelHost>
+  ));
+
   const roomSheetLayer = (
     <>
+      {lockGate.sheet.isOpen ? (
+        <React.Suspense fallback={<GlassSheetSkeleton title={lockGate.sheet.title} onClose={lockGate.sheet.close} />}>
+          <GlassCodeSheet
+            isOpen
+            onClose={lockGate.sheet.close}
+            title={lockGate.sheet.title}
+            mode={lockGate.sheet.mode}
+            codeLabel={t('home.security.lockCode')}
+            confirmLabel={lockGate.sheet.confirmLabel}
+            deleteLabel={t('lockCode.delete')}
+            showLabel={t('lockCode.show')}
+            hideLabel={t('lockCode.hide')}
+            note={lockGate.sheet.note}
+            error={lockGate.sheet.error}
+            busy={lockGate.sheet.busy}
+            onSubmit={lockGate.sheet.submit}
+          />
+        </React.Suspense>
+      ) : null}
       {manageTab && !fromSettings ? (
         <Deferred>
           <RoomsManagePage
@@ -1257,7 +1355,7 @@ export function RoomsPage({
             busy={management.busy}
             error={roomSheet || floorSheet ? null : management.error}
             onClose={closeManage}
-            onNewRoom={newRoom}
+            onNewRoom={() => newRoom()}
             onEditRoom={openEditRoom}
             onMoveRoom={reorderRoom}
             onNewFloor={openNewFloor}
@@ -1284,59 +1382,57 @@ export function RoomsPage({
         </Deferred>
       ) : null}
 
-      <PanelHost fitContent presentation={phone ? 'sheet' : 'dialog'} isOpen={Boolean(floorSheet)} onClose={() => setFloorSheet(null)} title={floorSheet?.floor?.name ?? rt('newFloor')}>
-        {floorSheet ? (
-          <Deferred>
-            <FloorEditPanel
-              key={floorSheet.floor?.id ?? 'new'}
-              floor={floorSheet.floor}
-              haFields={haConnected && !demo}
-              roomCount={floorSheet.floor ? managedRooms.filter((room) => room.floorId === floorSheet.floor?.id).length : 0}
-              busy={management.busy}
-              error={management.error}
-              onSave={(draft: FloorDraft) => floorSheet.floor
-                ? management.updateFloor(floorSheet.floor.id, draft)
-                : management.createFloor(draft)}
-              onDelete={async () => {
-                if (!floorSheet.floor) return false;
-                const floorId = floorSheet.floor.id;
-                const done = await management.deleteFloor(floorId);
-                if (done && !haConnected) updateLayout((current) => ({
-                  ...current,
-                  looks: Object.fromEntries(Object.entries(current.looks).map(([id, look]) => [id, look.floor === floorId ? { ...look, floor: null } : look])),
-                }));
-                return done;
-              }}
-              onClose={() => setFloorSheet(null)}
-            />
-          </Deferred>
-        ) : null}
-      </PanelHost>
+      {editorSheet(Boolean(floorSheet), () => setFloorSheet(null), floorSheet?.floor?.name ?? rt('newFloor'), floorSheet ? (
+        <Deferred>
+          <FloorEditPanel
+            key={floorSheet.floor?.id ?? 'new'}
+            floor={floorSheet.floor}
+            haFields={haConnected && !demo}
+            roomCount={floorSheet.floor ? managedRooms.filter((room) => room.floorId === floorSheet.floor?.id).length : 0}
+            busy={management.busy}
+            error={management.error}
+            onSave={(draft: FloorDraft) => floorSheet.floor
+              ? management.updateFloor(floorSheet.floor.id, draft)
+              : management.createFloor(draft)}
+            onDelete={async () => {
+              if (!floorSheet.floor) return false;
+              const floorId = floorSheet.floor.id;
+              const done = await management.deleteFloor(floorId);
+              if (done && !haConnected) updateLayout((current) => ({
+                ...current,
+                looks: Object.fromEntries(Object.entries(current.looks).map(([id, look]) => [id, look.floor === floorId ? { ...look, floor: null } : look])),
+              }));
+              return done;
+            }}
+            onClose={() => setFloorSheet(null)}
+            headless={fromSettings}
+          />
+        </Deferred>
+      ) : null)}
 
-      <PanelHost fitContent presentation={phone ? 'sheet' : 'dialog'} isOpen={Boolean(roomSheet)} onClose={() => setRoomSheet(null)} title={sheetRoom ? rt('editRoom') : rt('newRoom')}>
-        {roomSheet ? (
-          <Deferred>
-            <RoomEditPanel
-              key={sheetRoom?.id ?? 'new'}
-              room={sheetRoom}
-              area={sheetRoom?.source === 'ha' ? areaById.get(sheetRoom.id) ?? null : null}
-              look={sheetRoom ? layout.looks[sheetRoom.id] ?? {} : {}}
-              fallbackGlow={sheetRoom ? glowOfRoom(sheetRoom) : ROOM_GLOWS[0]}
-              haFields={sheetRoom ? sheetRoom.source === 'ha' : management.canManageHa}
-              nameLocked={sheetRoom !== null && DEMO_ROOM_IDS.has(sheetRoom.id)}
-              floors={management.floors}
-              sensors={{ temperature: temperatureSensors, humidity: humiditySensors }}
-              canHide={sheetRoom !== null && visibleRooms.some((tab) => tab.id !== sheetRoom.id)}
-              canDelete={sheetRoom !== null && !DEMO_ROOM_IDS.has(sheetRoom.id) && (sheetRoom.source === 'ha' || allRoomTabs.length > 1)}
-              busy={management.busy}
-              error={management.error}
-              onSave={(result) => saveRoomSheet(sheetRoom, result)}
-              onDelete={() => (sheetRoom ? deleteRoomSheet(sheetRoom) : Promise.resolve(false))}
-              onClose={() => setRoomSheet(null)}
-            />
-          </Deferred>
-        ) : null}
-      </PanelHost>
+      {editorSheet(Boolean(roomSheet), () => setRoomSheet(null), sheetRoom ? rt('editRoom') : rt('newRoom'), roomSheet ? (
+        <Deferred>
+          <RoomEditPanel
+            key={sheetRoom?.id ?? 'new'}
+            room={sheetRoom}
+            area={sheetRoom?.source === 'ha' ? areaById.get(sheetRoom.id) ?? null : null}
+            look={sheetRoom ? layout.looks[sheetRoom.id] ?? {} : roomSheet.floorId !== undefined ? { floor: roomSheet.floorId || null } : {}}
+            fallbackGlow={sheetRoom ? glowOfRoom(sheetRoom) : ROOM_GLOWS[0]}
+            haFields={sheetRoom ? sheetRoom.source === 'ha' : management.canManageHa}
+            nameLocked={sheetRoom !== null && DEMO_ROOM_IDS.has(sheetRoom.id)}
+            floors={management.floors}
+            sensors={{ temperature: temperatureSensors, humidity: humiditySensors }}
+            canHide={sheetRoom !== null && visibleRooms.some((tab) => tab.id !== sheetRoom.id)}
+            canDelete={sheetRoom !== null && !DEMO_ROOM_IDS.has(sheetRoom.id) && (sheetRoom.source === 'ha' || allRoomTabs.length > 1)}
+            busy={management.busy}
+            error={management.error}
+            onSave={(result) => saveRoomSheet(sheetRoom, result)}
+            onDelete={() => (sheetRoom ? deleteRoomSheet(sheetRoom) : Promise.resolve(false))}
+            onClose={() => setRoomSheet(null)}
+            headless={fromSettings}
+          />
+        </Deferred>
+      ) : null)}
     </>
   );
 
@@ -1357,26 +1453,24 @@ export function RoomsPage({
           onBack={() => onNavigate?.('/settings')}
           onNewRoom={newRoom}
           onEditRoom={openEditRoom}
-          onMoveRoom={reorderRoom}
           onNewFloor={openNewFloor}
           onEditFloor={openEditFloor}
-          onMoveFloor={(floorId, direction) => void management.moveFloor(floorId, direction)}
+          sheets={roomSheetLayer}
           />
         </Deferred>
-        {roomSheetLayer}
       </>
     );
   }
 
   if (roomTabs.length === 0) {
+    if (isLoading || (haConnected && registry.status === 'loading')) return <RoomsLoadingScreen />;
     return (
       <div className="rooms-dashboard dashboard-page-scroll" data-testid="rooms">
         <div className="dashboard-page-content dashboard-page-content-wide flex min-h-[calc(100dvh-5rem)] items-center justify-center px-4">
           <section className="dashboard-content-surface flex w-full max-w-xl flex-col items-center rounded-[2rem] px-6 py-10 text-center">
             <House size={24} aria-hidden="true" className="text-[color:var(--ui-text-secondary)]" />
             <h1 className="mt-5 text-2xl font-semibold tracking-tight text-[color:var(--ui-text-primary)]">
-              {isLoading || (haConnected && registry.status === 'loading') ? rt('loadingRooms') :
-                registry.status === 'unauthorized' ? t('dashboard.save.error.server_unauthorized') :
+              {registry.status === 'unauthorized' ? t('dashboard.save.error.server_unauthorized') :
                   registry.status === 'unavailable' || registry.status === 'disconnected' ? rt('haUnavailable') : rt('noRooms')}
             </h1>
             {registry.status === 'ready' || demo ? <p className="mt-2 max-w-md text-sm text-[color:var(--ui-text-secondary)]">{rt('noRoomsDescription')}</p> : null}
@@ -1385,7 +1479,7 @@ export function RoomsPage({
             ) : null}
             {!isLoading && (registry.status === 'ready' || demo || !haConnected) && management.canManage ? (
               <div className="mt-6 flex flex-wrap justify-center gap-2">
-                <button type="button" className="rooms-sheet-button is-primary !px-5" onClick={newRoom}>
+                <button type="button" className="rooms-sheet-button is-primary !px-5" onClick={() => newRoom()}>
                   <Plus size={16} strokeWidth={2.4} aria-hidden="true" />
                   {rt('newRoom')}
                 </button>
@@ -1415,7 +1509,7 @@ export function RoomsPage({
             activeRoomId={activeRoom?.id ?? ''}
             onSelectRoom={setActiveRoomId}
             chips={chips}
-            onNewRoom={management.canManage ? newRoom : undefined}
+            onNewRoom={management.canManage ? () => newRoom() : undefined}
             onAddDevice={canMove ? () => setAddOpen(true) : undefined}
             onManage={management.canManage ? openManage : undefined}
           />
@@ -1604,6 +1698,7 @@ export function RoomsPage({
                 model={item.model}
                 format="U×2"
                 timer={deviceTimers.timers[item.id]}
+                scheduledTimer={deviceTimers.scheduled[item.id]}
                 timerNow={deviceTimers.now}
                 editing={context.editing}
                 selected={context.selected}
@@ -1637,6 +1732,7 @@ export function RoomsPage({
                 format="U×2"
                 protectedPlug={protectedSet.has(item.id)}
                 timer={deviceTimers.timers[item.id]}
+                scheduledTimer={deviceTimers.scheduled[item.id]}
                 timerNow={deviceTimers.now}
                 editing={context.editing}
                 selected={context.selected}
@@ -1752,8 +1848,10 @@ export function RoomsPage({
                   extras: lightExtrasOf(states[panelLight.entityId]),
                   onAction: (action: LightAction) => lights.act(panelLight.entityId, action),
                   timer: deviceTimers.timers[panelLight.entityId],
+                  scheduledTimer: deviceTimers.scheduled[panelLight.entityId],
                   timerNow: deviceTimers.now,
                   onSetTimer: deviceTimers.available && deviceTimers.domains.has('light') ? (minutes: number) => setDeviceTimer(panelLight.entityId, minutes) : undefined,
+                  onScheduleTimer: deviceTimers.canSchedule && deviceTimers.domains.has('light') ? (startsAt: number, minutes: number) => scheduleDeviceTimer(panelLight.entityId, startsAt, minutes) : undefined,
                   onExtraAction: (action: LightExtraAction) => {
                     const { domain, service, data } = lightExtraCall(panelLight.entityId, action);
                     void onCallService?.(domain, service, data);
@@ -1792,8 +1890,10 @@ export function RoomsPage({
                       : undefined,
                   energy: panelEnergy.energy,
                   timer: deviceTimers.timers[panelDevice.entityId],
+                  scheduledTimer: deviceTimers.scheduled[panelDevice.entityId],
                   timerNow: deviceTimers.now,
                   onSetTimer: deviceTimers.available && canHaveTimer(panelDevice) ? (minutes: number) => setDeviceTimer(panelDevice.entityId, minutes) : undefined,
+                    onScheduleTimer: deviceTimers.canSchedule && canHaveTimer(panelDevice) ? (startsAt: number, minutes: number) => scheduleDeviceTimer(panelDevice.entityId, startsAt, minutes) : undefined,
                   onSetTariff:
                     panelEnergy.tariff === 'missing' && canManageRooms && onNavigate
                       ? () => {
@@ -1887,7 +1987,7 @@ export function RoomsPage({
                 roomName={activeRoom?.name}
                 history={panelSecurityHistory}
                 live={live}
-                onLockCommand={(command) => void commandLock(securityModelOf(panelSecurity.entityId), command)}
+                onLockCommand={(command) => requestLock(panelSecurity.entityId, command)}
                 onClose={() => setPanel(null)}
               />
             ) : (

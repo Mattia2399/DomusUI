@@ -94,6 +94,28 @@ async def websocket_set_timer(
 
 @websocket_api.websocket_command(
     {
+        vol.Required("type"): f"{WS_PREFIX}/schedule_timer",
+        vol.Required("entity_id"): str,
+        vol.Required("starts_at"): str,
+        vol.Required("minutes"): int,
+    }
+)
+@websocket_api.async_response
+async def websocket_schedule_timer(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Switch on at an offset-aware time and off after a custom duration."""
+    try:
+        result = await _manager(hass).async_schedule_timer(
+            connection.user, msg["entity_id"], msg["starts_at"], msg["minutes"]
+        )
+        connection.send_result(msg["id"], result)
+    except Exception as err:  # noqa: BLE001 - always answer the client
+        _send_error(connection, msg["id"], err)
+
+
+@websocket_api.websocket_command(
+    {
         vol.Required("type"): f"{WS_PREFIX}/cancel_timer",
         vol.Required("entity_id"): str,
     }
@@ -114,6 +136,7 @@ WEBSOCKET_COMMANDS = (
     websocket_get_state,
     websocket_subscribe,
     websocket_set_timer,
+    websocket_schedule_timer,
     websocket_cancel_timer,
 )
 

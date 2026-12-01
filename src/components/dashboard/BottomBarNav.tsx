@@ -1,11 +1,13 @@
+import { useEffect } from 'react';
 import type { SidebarQuickPath } from '../../hooks/useProfileSettings';
+import { getApplicationRoute, type ApplicationRouteId } from '../../navigation/applicationRoutes';
+import { activeNavigationIndex, isProfileTabRoute } from '../../navigation/activeNavigation';
+import { navigationBarRoutes, useNavigationBar } from '../../navigation/navigationBarPreferences';
 import { useAccessControl } from '../../security/AccessControlProvider';
 import type { HaConnectionStatus } from '../../services/haConnectionState';
 import { useI18n } from '../../i18n/I18nProvider';
 import {
   getDashboardNavigationIcon,
-  isDashboardNavigationEntryActive,
-  PRIMARY_DASHBOARD_ROUTE_IDS,
   resolveDashboardNavigationEntries,
 } from './dashboardNavigation';
 import { DashboardProfileAvatar } from './DashboardProfileAvatar';
@@ -15,7 +17,6 @@ type BottomBarNavProps = {
   isPushedByDrawer?: boolean;
   isEditMode: boolean;
   quickPaths: SidebarQuickPath[];
-  selectedPathId?: string | null;
   activeRoute?: string;
   isSettingsActive?: boolean;
   onPathClick: (entry: SidebarQuickPath) => void;
@@ -25,6 +26,11 @@ type BottomBarNavProps = {
   userAvatarUrl?: string;
   userName?: string;
   haStatus?: HaConnectionStatus;
+  /**
+   * The look of the bar in Impostazioni › Barra di navigazione: these entries, in the page and not
+   * fixed at the bottom, and out of reach (a picture of the bar, not a second bar).
+   */
+  preview?: { entries: readonly ApplicationRouteId[] };
 };
 
 type BottomBarPrimaryAction = {
@@ -35,7 +41,6 @@ export function BottomBarNav({
   isPushedByDrawer = false,
   isEditMode,
   quickPaths,
-  selectedPathId = null,
   activeRoute,
   isSettingsActive = false,
   onPathClick,
@@ -44,36 +49,60 @@ export function BottomBarNav({
   userAvatarUrl,
   userName,
   haStatus = 'disconnected',
+  preview,
 }: BottomBarNavProps) {
   const { t } = useI18n();
   const { can } = useAccessControl();
-  const primaryActions = resolveDashboardNavigationEntries(
-    quickPaths,
-    PRIMARY_DASHBOARD_ROUTE_IDS,
-    t,
-    can,
-  ).map((entry) => ({ entry }) satisfies BottomBarPrimaryAction);
-
-  const activeStates = primaryActions.map(({ entry }) =>
-    isDashboardNavigationEntryActive({ entry, isEditMode, selectedPathId, activeRoute }),
+  // Dashboard, then the entries chosen on this device (the first 3), then the photo.
+  const deviceEntries = useNavigationBar();
+  const barRoutes = navigationBarRoutes(preview?.entries ?? deviceEntries, 'phone');
+  const primaryActions = resolveDashboardNavigationEntries(quickPaths, barRoutes, t, can).map(
+    (entry) => ({ entry }) satisfies BottomBarPrimaryAction,
   );
-  // The drop sits under the active destination: one of the routes, or Settings last.
-  const activeIndex = isSettingsActive ? primaryActions.length : activeStates.indexOf(true);
+
+  // The page in view among the entries of this device.
+  // Read once, on the entries before access filters them, so the bar does not blink while access loads.
+  const barPaths = barRoutes.map((id) => getApplicationRoute(id).path);
+  const barIndex = activeNavigationIndex(barPaths, activeRoute, { casaForFunctions: false });
+  const entryIndex = barIndex < 0 ? -1 : primaryActions.findIndex(({ entry }) => entry.path === barPaths[barIndex]);
+  // The photo is the page it opens (Impostazioni itself); its pages are not in the bar.
+  const onProfile = isProfileTabRoute(activeRoute);
+  const profileActive = isSettingsActive && barIndex < 0 && onProfile;
+  // The drop sits under the active destination: one of the routes, or the photo last.
+  const activeIndex = profileActive ? primaryActions.length : entryIndex;
+  // On a phone the bar is there only on its own pages; elsewhere the page has the ‹ (REGOLE-app.md §3).
+  const hidden = !preview && barIndex < 0 && !onProfile;
+  useEffect(() => {
+    if (preview || typeof document === 'undefined') return undefined;
+    // The page leaves the bar its room only while the bar is there (pageKit.css, --page-bar-space).
+    document.documentElement.toggleAttribute('data-nav-bar-shown', !hidden);
+    return () => document.documentElement.removeAttribute('data-nav-bar-shown');
+  }, [hidden, preview]);
   const tabClassName = (active: boolean) =>
     `group relative z-10 flex h-12 min-w-0 items-center justify-center rounded-full transition-[color,transform] duration-[420ms] ease-[cubic-bezier(0.34,1.56,0.64,1)] active:scale-[0.94] ${
       active
-        ? 'scale-110 text-[color:var(--ui-accent)]'
+        ? 'scale-110 text-[color:var(--ui-text-primary)]'
         : 'text-[color:var(--ui-text-secondary)] hover:text-[color:var(--ui-text-primary)]'
     }`;
 
   return (
     <div
-      data-drawer-push="bottom"
-      data-drawer-open={isPushedByDrawer}
-      className="mobile-drawer-push pointer-events-none fixed inset-x-0 bottom-0 z-[170] px-3 pb-[calc(env(safe-area-inset-bottom)+0.5rem)]"
+      data-drawer-push={preview ? undefined : 'bottom'}
+      data-drawer-open={preview ? undefined : isPushedByDrawer}
+      data-testid={preview ? 'bottom-bar-preview' : undefined}
+      data-hidden={preview ? undefined : hidden}
+      inert={preview || hidden ? true : undefined}
+      aria-hidden={hidden || undefined}
+      className={
+        preview
+          ? 'pointer-events-none relative'
+          : 'app-bottom-bar mobile-drawer-push pointer-events-none fixed inset-x-0 bottom-0 z-[170] px-3 pb-[calc(env(safe-area-inset-bottom)+0.5rem)]'
+      }
     >
       <nav
-        className="liquid-glass-navigation liquid-glass-tabbar pointer-events-auto relative mx-auto max-w-[21rem]"
+        className={`liquid-glass-navigation liquid-glass-tabbar relative mx-auto max-w-[21rem] transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none ${
+          hidden ? 'pointer-events-none translate-y-[calc(100%+1.5rem)] opacity-0' : 'pointer-events-auto'
+        }`}
         aria-label={t('navigation.main')}
       >
           <div
@@ -97,7 +126,7 @@ export function BottomBarNav({
             {primaryActions.map((action, index) => {
               const entry = action.entry;
               const Icon = getDashboardNavigationIcon(entry.icon);
-              const active = activeStates[index];
+              const active = index === entryIndex;
               return (
                 <button
                   key={entry.id}
@@ -123,9 +152,9 @@ export function BottomBarNav({
               onPointerDown={() => onPrefetchRoute?.('/settings')}
               onFocus={() => onPrefetchRoute?.('/settings')}
               onClick={onOpenSettings}
-              className={tabClassName(isSettingsActive)}
+              className={tabClassName(profileActive)}
               aria-label={t('navigation.open', { label: t('navigation.settings') })}
-              aria-current={isSettingsActive ? 'page' : undefined}
+              aria-current={profileActive ? 'page' : undefined}
             >
               {/* The photo alone, as the account tab of an iOS app; the label stays for assistive technology. */}
               <span className="flex h-8 w-8 items-center justify-center rounded-full">

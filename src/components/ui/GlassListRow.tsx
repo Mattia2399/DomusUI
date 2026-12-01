@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useId } from 'react';
 import clsx from 'clsx';
-import { Check, ChevronRight } from 'lucide-react';
+import { Check, ChevronRight, ExternalLink } from 'lucide-react';
 import './glassListRow.css';
 
 export type GlassListRowProps = {
@@ -13,32 +13,64 @@ export type GlassListRowProps = {
   iconShape?: 'round' | 'square';
   /** The icon in the colour of a function (glassTokens.css --fn-*); `accent` is the one of the page. */
   tone?: GlassListTone;
+  /** The icon in a colour of its own, not of a function: the colour of a kind of waste. Over `tone`. */
+  iconColor?: string;
   /** A value at the right, for a row to read. */
   value?: React.ReactNode;
+  /** A switch or another control at the end of a read-only row. */
+  trailing?: React.ReactNode;
   /** What this row chooses is the one in use. */
   selected?: boolean;
   /** Its icon takes the colour of the device. */
   lit?: boolean;
   /** It leads somewhere else. */
   opens?: boolean;
+  /** A row that says there is nothing ("Nessuna telecamera…"): the title in the secondary colour. */
+  muted?: boolean;
+  /** A row that does something at once ("Invia una prova"): the title in the colour of the function. */
+  command?: boolean;
   /** Without it the row is only to read. */
   onPress?: () => void;
+  /**
+   * A page of another site (GitHub): the row is a link that opens in a new tab, with the external-link icon
+   * instead of the chevron. Not together with onPress.
+   */
+  href?: string;
+  /**
+   * A small black pill at the right ("Configura"): the only thing to press in a row that does not open
+   * by itself. Not together with onPress. docs/design/app/casa.html (.cfg).
+   */
+  action?: { label: string; onPress: () => void; ariaLabel?: string };
   role?: string;
+  /**
+   * Spoken name of a row to press, when it is not its title ("Rimuovi Persona rimossa"): the note is then
+   * read as its description.
+   */
+  ariaLabel?: string;
   disabled?: boolean;
   className?: string;
 };
 
-export type GlassListTone = 'security' | 'irrigation' | 'climate' | 'energy' | 'waste' | 'app' | 'accent';
+/** `tool`: the grey square of a tool such as Automazioni. */
+export type GlassListTone = 'security' | 'irrigation' | 'climate' | 'energy' | 'water' | 'gas' | 'waste' | 'app' | 'casa' | 'accent' | 'tool' | 'warning' | 'danger';
 
 /* A row of a list, as in the settings of a phone: it chooses, it opens, or it is read. */
-export function GlassListRow({ title, note, icon, iconShape, tone, value, selected = false, lit = false, opens = false, onPress, role, disabled, className }: GlassListRowProps) {
+export function GlassListRow({ title, note, icon, iconShape, tone, iconColor, value, trailing, selected = false, lit = false, opens = false, muted = false, command = false, onPress, href, action, role, ariaLabel, disabled, className }: GlassListRowProps) {
+  const noteId = useId();
+  const described = Boolean(ariaLabel && note && onPress);
   const body = (
     <>
       {icon ? (
         <span
           className={clsx('glass-list-row-icon', (selected || lit) && 'is-lit', iconShape === 'square' && 'is-square')}
-          data-tone={tone}
-          style={tone ? ({ '--row-tone': `var(--fn-${tone})` } as React.CSSProperties) : undefined}
+          data-tone={iconColor ? 'own' : tone}
+          style={
+            iconColor
+              ? ({ '--row-tone': iconColor } as React.CSSProperties)
+              : tone
+                ? ({ '--row-tone': tone === 'warning' ? 'var(--ui-warning)' : tone === 'danger' ? 'var(--ui-danger)' : `var(--fn-${tone})` } as React.CSSProperties)
+                : undefined
+          }
           aria-hidden="true"
         >
           {icon}
@@ -46,17 +78,40 @@ export function GlassListRow({ title, note, icon, iconShape, tone, value, select
       ) : null}
       <span className="glass-list-row-text">
         <b>{title}</b>
-        {note ? <span>{note}</span> : null}
+        {note ? <span id={described ? noteId : undefined}>{note}</span> : null}
       </span>
       {value !== undefined && value !== null ? <em>{value}</em> : null}
+      {trailing ?? null}
       {selected ? <Check className="glass-list-row-check" size={18} strokeWidth={2.6} aria-hidden="true" /> : null}
-      {opens ? <ChevronRight className="glass-list-row-opens" size={18} strokeWidth={2.2} aria-hidden="true" /> : null}
+      {opens && !href ? <ChevronRight className="glass-list-row-opens" size={18} strokeWidth={2.2} aria-hidden="true" /> : null}
+      {href ? <ExternalLink className="glass-list-row-opens" size={17} strokeWidth={2.2} aria-hidden="true" /> : null}
+      {action && !onPress ? (
+        <button type="button" className="glass-list-row-action" aria-label={action.ariaLabel} disabled={disabled} onClick={action.onPress}>
+          {action.label}
+        </button>
+      ) : null}
     </>
   );
-  const classes = clsx('glass-list-row', selected && 'is-selected', className);
+  const classes = clsx('glass-list-row', selected && 'is-selected', muted && 'is-muted', command && 'is-command', className);
+  if (href && !onPress) {
+    return (
+      <a className={classes} href={href} target="_blank" rel="noopener noreferrer">
+        {body}
+      </a>
+    );
+  }
   if (!onPress) return <div className={classes}>{body}</div>;
   return (
-    <button type="button" role={role} aria-checked={role ? selected : undefined} disabled={disabled} className={classes} onClick={onPress}>
+    <button
+      type="button"
+      role={role}
+      aria-checked={role ? selected : undefined}
+      aria-label={ariaLabel}
+      aria-describedby={described ? noteId : undefined}
+      disabled={disabled}
+      className={classes}
+      onClick={onPress}
+    >
       {body}
     </button>
   );

@@ -101,8 +101,7 @@ function parseNavigationTarget(path: string): ParsedNavigationTarget | null {
 }
 
 const DASHBOARD_NAVIGATION_ROOTS = new Set([
-  'appgallery',
-  'appgalley',
+  'irrigation',
   'automations',
   'automation',
   'consumi',
@@ -220,7 +219,7 @@ export function resolveAutomationFromLocation() {
 export function isAppGalleryNavigationTarget(path: string) {
   const target = parseNavigationTarget(path);
   return target
-    ? hasSimpleRoute(target, ['appgallery', 'appgalley'])
+    ? hasSimpleRoute(target, ['irrigation'])
     : false;
 }
 
@@ -244,29 +243,6 @@ export function isSecurityNavigationTarget(path: string) {
 
 export function resolveSecurityFromLocation() {
   return resolveFromLocation(isSecurityNavigationTarget);
-}
-
-export function isSecurityCamerasNavigationTarget(path: string) {
-  const target = parseNavigationTarget(path);
-  if (!target) return false;
-  const pathHasSecurity = target.pathSegments.includes('security');
-  const pathHasCameras =
-    target.pathSegments.includes('cameras') || target.pathSegments.includes('telecamere');
-  const hashHasSecurity = target.hashSegments.includes('security');
-  const hashHasCameras =
-    target.hashSegments.includes('cameras') || target.hashSegments.includes('telecamere');
-  return (
-    (pathHasSecurity && pathHasCameras) ||
-    target.hash === '#security/cameras' ||
-    target.hash === '#security/telecamere' ||
-    (hashHasSecurity && hashHasCameras) ||
-    target.view === 'security-cameras' ||
-    target.view === 'security-telecamere'
-  );
-}
-
-export function resolveSecurityCamerasFromLocation() {
-  return resolveFromLocation(isSecurityCamerasNavigationTarget);
 }
 
 export function isProfileNavigationTarget(path: string) {
@@ -294,9 +270,5 @@ export function resolveSettingsFromLocation() {
 export function resolveEditAvailabilityFromLocation() {
   if (typeof window === 'undefined') return false;
   const current = window.location.href;
-  return (
-    isHomeNavigationTarget(current) ||
-    isAppGalleryNavigationTarget(current) ||
-    isSecurityNavigationTarget(current)
-  );
+  return isHomeNavigationTarget(current);
 }

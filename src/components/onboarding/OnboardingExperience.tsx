@@ -66,6 +66,8 @@ import { useDeviceAppearance } from './deviceAppearance';
 import { Actions, Circle, Head, hostOf, Note, rich, Row, type Translate } from './setupWizardParts';
 import '../devices/theme/tokens.css';
 import './setupWizard.css';
+import GlassLoader from '../ui/GlassLoader';
+import DeferredGlassLoader from '../ui/DeferredGlassLoader';
 
 const HA_OAUTH_CALLBACK_PARAM = 'ha_oauth_callback';
 const HA_OAUTH_SESSION_STATE_KEY = 'ha.dashboard.oauth.state';
@@ -74,6 +76,8 @@ const HA_OAUTH_SESSION_STATE_KEY = 'ha.dashboard.oauth.state';
 const LANGUAGE_NAMES: Record<AppLocale, string> = { it: 'Italiano', en: 'English', fr: 'Français' };
 
 const SetupMosaic = lazy(() => import('./SetupMosaic'));
+const loadGlassSkeleton = () => import('../ui/GlassSkeleton');
+const GlassSkeleton = lazy(() => loadGlassSkeleton().then((module) => ({ default: module.GlassSkeleton })));
 const loadSetupHomeSteps = () => import('./SetupHomeSteps');
 const SetupHomeSteps = lazy(() => loadSetupHomeSteps().then((module) => ({ default: module.SetupHomeSteps })));
 
@@ -340,7 +344,10 @@ export function OnboardingExperience({ journey, onJourneyChange, forceConfigurat
   useEffect(() => {
     const idle = window.requestIdleCallback ?? ((callback: () => void) => window.setTimeout(callback, 800));
     const cancel = window.cancelIdleCallback ?? window.clearTimeout;
-    const handle = idle(() => void loadSetupHomeSteps().catch(() => undefined));
+    const handle = idle(() => {
+      void loadSetupHomeSteps().catch(() => undefined);
+      void loadGlassSkeleton().catch(() => undefined);
+    });
     return () => cancel(handle);
   }, []);
 
@@ -414,7 +421,7 @@ export function OnboardingExperience({ journey, onJourneyChange, forceConfigurat
     case 'connect': {
       const discoveryNote =
         discovery === 'busy'
-          ? <span className="sw-status" role="status"><span className="sw-spin" aria-hidden="true" />{ot('connect.searching')}</span>
+          ? <Suspense fallback={<GlassLoader size="sm" />}><GlassSkeleton shape="rows" count={1} label={ot('connect.searching')} /></Suspense>
           : discovery === 'found'
             ? <span className="sw-status is-ok" role="status"><Wifi size={17} aria-hidden="true" />{ot('connect.found', { host: hostOf(discoveredUrl) })}</span>
             : discovery === 'none'
@@ -490,9 +497,10 @@ export function OnboardingExperience({ journey, onJourneyChange, forceConfigurat
               className="sw-btn sw-btn-p"
               aria-disabled={!validation?.ok || checking}
               aria-busy={checking}
+              disabled={checking}
               onClick={() => void checkAndSignIn()}
             >
-              {checking ? <span className="sw-spin" aria-hidden="true" /> : null}
+              {checking ? <GlassLoader size="sm" /> : null}
               {ot('connect.signIn')}
               <ExternalLink size={17} aria-hidden="true" />
             </button>
@@ -505,7 +513,7 @@ export function OnboardingExperience({ journey, onJourneyChange, forceConfigurat
     case 'redirect':
       content = (
         <div className="sw-mid">
-          <span className="sw-big sw-tint-blue" aria-hidden="true"><span className="sw-spin" style={{ width: 34, height: 34, borderWidth: 3 }} /></span>
+          <GlassLoader />
           <Head title={ot('redirect.title')}>{rich(ot('redirect.description', { host }))}</Head>
           {hasOAuthCallback() ? null : (
             <button type="button" className="sw-btn sw-btn-s" onClick={() => startOAuth(journey.hassUrl || hassUrl)}>
@@ -523,7 +531,7 @@ export function OnboardingExperience({ journey, onJourneyChange, forceConfigurat
     case 'existing':
     case 'compose':
       content = (
-        <Suspense fallback={<div className="sw-mid"><span className="sw-spin" aria-hidden="true" /></div>}>
+        <Suspense fallback={<div className="sw-mid"><DeferredGlassLoader /></div>}>
           <SetupHomeSteps
             screen={shownScreen}
             journey={journey}
@@ -551,8 +559,8 @@ export function OnboardingExperience({ journey, onJourneyChange, forceConfigurat
             <Row icon={Power} title={ot('unreachable.power.title')}>{ot('unreachable.power.description')}</Row>
           </div>
           <Actions secondary={<button type="button" className="sw-btn sw-btn-g" onClick={() => setIssue(null)}>{ot('common.changeAddress')}</button>}>
-            <button type="button" className="sw-btn sw-btn-p" aria-busy={checking} onClick={() => { setIssue(null); void checkAndSignIn(); }}>
-              {checking ? <span className="sw-spin" aria-hidden="true" /> : <RefreshCw size={17} aria-hidden="true" />}
+            <button type="button" className="sw-btn sw-btn-p" aria-busy={checking} disabled={checking} onClick={() => { setIssue(null); void checkAndSignIn(); }}>
+              {checking ? <GlassLoader size="sm" /> : <RefreshCw size={17} aria-hidden="true" />}
               {ot('common.retry')}
             </button>
           </Actions>
@@ -596,8 +604,8 @@ export function OnboardingExperience({ journey, onJourneyChange, forceConfigurat
         <>
           <Head icon={LockKeyhole} tint="amber" title={ot('denied.title')}>{ot('denied.description')}</Head>
           <Actions secondary={<button type="button" className="sw-btn sw-btn-g" onClick={() => setIssue(null)}>{ot('common.changeAddress')}</button>}>
-            <button type="button" className="sw-btn sw-btn-p" onClick={() => void checkAndSignIn(journey.hassUrl || hassUrl)}>
-              <RefreshCw size={17} aria-hidden="true" />
+            <button type="button" className="sw-btn sw-btn-p" aria-busy={checking} disabled={checking} onClick={() => void checkAndSignIn(journey.hassUrl || hassUrl)}>
+              {checking ? <GlassLoader size="sm" /> : <RefreshCw size={17} aria-hidden="true" />}
               {ot('denied.retry')}
             </button>
           </Actions>
@@ -730,7 +738,6 @@ const DEMO_LOCKED_SECTION_KEYS = {
   security: 'navigation.security',
   consumi: 'navigation.consumption',
   automations: 'navigation.automations',
-  appgallery: 'navigation.appGallery',
   settings: 'navigation.settings',
   profile: 'profile.title',
 } as const;

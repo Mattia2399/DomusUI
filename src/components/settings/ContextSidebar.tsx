@@ -5,6 +5,7 @@ import { useCan } from '../../security/AccessControlProvider';
 import { isPhysicalAccessCover } from '../../security/entityControlAccess';
 import type { LockPanelData } from './lockPanelTypes';
 import { Lightbulb } from 'lucide-react';
+import { GlassSkeleton } from '../ui/GlassSkeleton';
 import { ActiveDevice } from './types';
 import type {
   CameraDeviceInfo,
@@ -36,6 +37,7 @@ import type { MockEntityStateMap } from '../../types/ha';
 import type { AlarmActionAuthOptions } from '../../utils/alarmSecurityPolicy';
 import { useI18n } from '../../i18n/I18nProvider';
 import { parseWasteTypeStyles, WASTE_TYPES_ATTRIBUTE } from '../../services/calendarClient';
+import { WASTE_ROUTES } from '../../navigation/functionRoutes';
 
 type MediaRepeatMode = 'off' | 'all' | 'one';
 type MediaOutputKind = 'speaker' | 'tv' | 'cast';
@@ -449,7 +451,7 @@ export function ContextSidebar({
         calendarWasteTypes: activeDevice.type === 'calendar'
           ? parseWasteTypeStyles(resolveEntityStateById(haStates, activeDevice.calendarEntityId ?? '')?.rawAttributes?.[WASTE_TYPES_ATTRIBUTE])
           : undefined,
-        onConfigureWaste: onNavigateMicroWidgetPage ? () => onNavigateMicroWidgetPage('/settings/home/waste-collection') : undefined,
+        onConfigureWaste: onNavigateMicroWidgetPage ? () => onNavigateMicroWidgetPage(WASTE_ROUTES.calendar) : undefined,
         panelCommandsEnabled: commandsEnabled && !isEditMode,
         embedded: externalScrollContainer,
         onClose: onClose ?? (() => undefined),
@@ -498,7 +500,7 @@ export function ContextSidebar({
 
       {homePanel && homePanelProps ? (
         <div className={`${CONTEXT_PANEL_LAYOUT.shell} dv-panel-frame`}>
-          <React.Suspense fallback={<div className="min-h-[60vh] md:min-h-0" aria-hidden="true" />}>
+          <React.Suspense fallback={<GlassSkeleton shape="card" className="min-h-[60vh] md:min-h-0" />}>
             <HomePanel {...homePanelProps} related={related} />
           </React.Suspense>
         </div>

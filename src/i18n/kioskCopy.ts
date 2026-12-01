@@ -3,13 +3,8 @@ import { useI18n, type AppLocale } from './I18nProvider';
 
 /** The words of Settings › This device › Kiosk mode; they load with the page. */
 const it = {
-  group: 'Modalità Kiosk',
-  toggle: 'Modalità Kiosk',
   offBody: 'Trasforma Domus in un’interfaccia dedicata per questo dispositivo.',
   onBody: 'Attiva su questo dispositivo: avvia il pannello qui sotto.',
-  notSecurity:
-    'Non è una protezione: nasconde la navigazione di Domus ma non limita ciò che si può fare con questo dispositivo.',
-  experienceGroup: 'Esperienza',
   hideNavigation: 'Nascondi navigazione',
   hideNavigationHint: 'Barra laterale, menu e barra in basso non vengono mostrati.',
   startPage: 'Pagina iniziale',
@@ -32,21 +27,15 @@ const it = {
   wakeLockReleased: 'Rilasciato: torna quando la pagina è di nuovo visibile',
   wakeLockUnsupported: 'Non supportato dal browser',
   wakeLockError: 'Il browser non lo consente ora',
-  launch: 'Avvia modalità pannello',
   launchHint: 'Apre la pagina iniziale a schermo intero, se il browser lo consente.',
-  exitHint: 'Per uscire, tieni premuto per 3 secondi l’angolo in basso a sinistra, oppure premi Ctrl+Alt+K.',
   storageUnavailable: 'Questo browser non conserva dati locali: la scelta vale solo finché la pagina resta aperta.',
 };
 
 type KioskCopyKey = keyof typeof it;
 
 const en: Record<KioskCopyKey, string> = {
-  group: 'Kiosk mode',
-  toggle: 'Kiosk mode',
   offBody: 'Turns Domus into a dedicated interface for this device.',
   onBody: 'On for this device: start the panel below.',
-  notSecurity: 'Not a protection: it hides Domus’s navigation but does not limit what can be done with this device.',
-  experienceGroup: 'Experience',
   hideNavigation: 'Hide navigation',
   hideNavigationHint: 'The sidebar, the menu and the bottom bar are not shown.',
   startPage: 'Start page',
@@ -69,20 +58,13 @@ const en: Record<KioskCopyKey, string> = {
   wakeLockReleased: 'Released: back when the page is visible again',
   wakeLockUnsupported: 'Not supported by the browser',
   wakeLockError: 'The browser does not allow it now',
-  launch: 'Start panel mode',
   launchHint: 'Opens the start page in full screen, if the browser allows it.',
-  exitHint: 'To leave, press and hold the bottom-left corner for 3 seconds, or press Ctrl+Alt+K.',
   storageUnavailable: 'This browser keeps no local data: the choice lasts only while the page stays open.',
 };
 
 const fr: Record<KioskCopyKey, string> = {
-  group: 'Mode kiosque',
-  toggle: 'Mode kiosque',
   offBody: 'Transforme Domus en interface dédiée pour cet appareil.',
   onBody: 'Activé sur cet appareil : lancez le panneau ci-dessous.',
-  notSecurity:
-    'Ce n’est pas une protection : il masque la navigation de Domus mais ne limite pas ce qu’on peut faire avec cet appareil.',
-  experienceGroup: 'Expérience',
   hideNavigation: 'Masquer la navigation',
   hideNavigationHint: 'La barre latérale, le menu et la barre du bas ne sont pas affichés.',
   startPage: 'Page d’accueil',
@@ -105,9 +87,7 @@ const fr: Record<KioskCopyKey, string> = {
   wakeLockReleased: 'Relâché : revient quand la page est de nouveau visible',
   wakeLockUnsupported: 'Non pris en charge par le navigateur',
   wakeLockError: 'Le navigateur ne l’autorise pas pour le moment',
-  launch: 'Lancer le mode panneau',
   launchHint: 'Ouvre la page d’accueil en plein écran, si le navigateur le permet.',
-  exitHint: 'Pour quitter, maintenez le coin inférieur gauche pendant 3 secondes, ou appuyez sur Ctrl+Alt+K.',
   storageUnavailable: 'Ce navigateur ne conserve aucune donnée locale : le choix ne vaut que tant que la page reste ouverte.',
 };
 

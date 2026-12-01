@@ -4,13 +4,14 @@ from __future__ import annotations
 
 from copy import deepcopy
 from datetime import datetime, timezone
+from hashlib import sha256
 import re
 from typing import Any
 
 STORAGE_KEY = "domusos.irrigation.v1"
 STORAGE_VERSION = 1
 DOCUMENT_SCHEMA = "domusos-irrigation"
-DOCUMENT_VERSION = 1
+DOCUMENT_VERSION = 2
 
 MIN_DURATION_MIN = 1
 MIN_MAXIMUM_DURATION_MIN = 5
@@ -20,6 +21,8 @@ ALLOWED_ACTUATOR_DOMAINS = {"switch", "valve"}
 ALLOWED_DAYS = {"mon", "tue", "wed", "thu", "fri", "sat", "sun"}
 ALLOWED_MODES = {"enabled", "paused", "stopped", "fault"}
 ALLOWED_RAIN_POLICIES = {"stop_immediately", "finish_active"}
+MIN_SEASONAL_PERCENT = 50
+MAX_SEASONAL_PERCENT = 150
 TIME_PATTERN = re.compile(r"^(?:[01]\d|2[0-3]):[0-5]\d$")
 ENTITY_ID_PATTERN = re.compile(r"^[a-z0-9_]+\.[a-z0-9_]+$")
 ZONE_ID_PATTERN = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$", re.IGNORECASE)
@@ -83,6 +86,7 @@ def default_document() -> dict[str, Any]:
             "rainSensorEntityId": "",
             "blockOnRainSensorUnavailable": True,
             "rainDuringCycle": "stop_immediately",
+            "seasonalPercent": 100,
         },
         "sources": {
             "weatherEntityId": "",
@@ -93,11 +97,16 @@ def default_document() -> dict[str, Any]:
             "waterAverageEntityId": "",
         },
         "zones": [],
+        "programs": [],
+        "programRuns": [],
+        "skips": [],
         "sessions": [],
         "processedOccurrences": [],
         "processedRequests": [],
         "legacyAutomations": [],
         "legacyMigrationCompleted": False,
+        "legacyMigration": {},
+        "legacyRegistryDisables": [],
         "history": [],
     }
 
@@ -188,6 +197,72 @@ def _normalize_zone(value: Any, index: int, maximum_duration: int) -> dict[str, 
     }
 
 
+def legacy_programs_from_zones(zones: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Keep every old zone/time occurrence without changing parallel behaviour."""
+    programs = []
+    for zone in zones:
+        for start_time in zone["startTimes"]:
+            digest = sha256(f"{zone['id']}\0{start_time}".encode()).hexdigest()[:20]
+            programs.append({
+                "id": f"legacy-{digest}",
+                "name": zone["name"],
+                "enabled": zone["enabled"],
+                "days": list(zone["days"]),
+                "startTime": start_time,
+                "zones": [{"zoneId": zone["id"], "minutes": zone["baseDuration"]}],
+            })
+    return programs
+
+
+def _normalize_program(value: Any, index: int, zone_ids: set[str], maximum_duration: int) -> dict[str, Any]:
+    if not isinstance(value, dict):
+        raise IrrigationValidationError("Programma irrigazione non valido.")
+    program_id = _string(value.get("id"), maximum=64)
+    if not ZONE_ID_PATTERN.fullmatch(program_id):
+        raise IrrigationValidationError(f"ID programma non valido: {program_id or index + 1}.")
+    name = _string(value.get("name"), maximum=80)
+    if not name:
+        raise IrrigationValidationError("Il programma deve avere un nome.")
+    days_value = value.get("days", [])
+    if not isinstance(days_value, list):
+        raise IrrigationValidationError(f"Giorni non validi per {name}.")
+    days: list[str] = []
+    for raw_day in days_value:
+        day = _string(raw_day, maximum=3).lower()
+        if day not in ALLOWED_DAYS:
+            raise IrrigationValidationError(f"Giorno non valido per {name}.")
+        if day not in days:
+            days.append(day)
+    start_time = _string(value.get("startTime"), maximum=5)
+    if not TIME_PATTERN.fullmatch(start_time):
+        raise IrrigationValidationError(f"Orario non valido per {name}.")
+    steps_value = value.get("zones", [])
+    if not isinstance(steps_value, list) or not steps_value:
+        raise IrrigationValidationError(f"Aggiungi almeno una zona a {name}.")
+    steps = []
+    seen_zones: set[str] = set()
+    for step in steps_value:
+        if not isinstance(step, dict):
+            raise IrrigationValidationError(f"Zona non valida per {name}.")
+        zone_id = _string(step.get("zoneId"), maximum=64)
+        if zone_id not in zone_ids or zone_id in seen_zones:
+            raise IrrigationValidationError(f"Zona sconosciuta o ripetuta in {name}: {zone_id}.")
+        seen_zones.add(zone_id)
+        steps.append({
+            "zoneId": zone_id,
+            "minutes": _integer(step.get("minutes"), minimum=MIN_DURATION_MIN,
+                                maximum=maximum_duration, field=f"Durata di {name}"),
+        })
+    return {
+        "id": program_id,
+        "name": name,
+        "enabled": value.get("enabled") is not False,
+        "days": days,
+        "startTime": start_time,
+        "zones": steps,
+    }
+
+
 def normalize_configuration(value: Any) -> dict[str, Any]:
     """Validate and normalize a frontend or stored irrigation configuration."""
     if not isinstance(value, dict):
@@ -229,6 +304,15 @@ def normalize_configuration(value: Any) -> dict[str, Any]:
     rain_enabled = raw_settings.get("rainSensorEnabled") is True
     if rain_enabled and not rain_sensor_id:
         raise IrrigationValidationError("La protezione pioggia richiede un sensore.")
+    raw_programs = value.get("programs")
+    if raw_programs is None:
+        raw_programs = legacy_programs_from_zones(zones)
+    if not isinstance(raw_programs, list):
+        raise IrrigationValidationError("Elenco programmi non valido.")
+    programs = [_normalize_program(program, index, set(zone_ids), maximum_duration)
+                for index, program in enumerate(raw_programs)]
+    if len({program["id"] for program in programs}) != len(programs):
+        raise IrrigationValidationError("Ogni programma deve avere un ID univoco.")
     return {
         "settings": {
             "maximumManualDurationMin": maximum_duration,
@@ -238,6 +322,12 @@ def normalize_configuration(value: Any) -> dict[str, Any]:
             "rainSensorEntityId": rain_sensor_id,
             "blockOnRainSensorUnavailable": raw_settings.get("blockOnRainSensorUnavailable") is not False,
             "rainDuringCycle": rain_policy,
+            "seasonalPercent": _integer(
+                raw_settings.get("seasonalPercent", 100),
+                minimum=MIN_SEASONAL_PERCENT,
+                maximum=MAX_SEASONAL_PERCENT,
+                field="Percentuale stagionale",
+            ),
         },
         "sources": {
             "weatherEntityId": _entity_id(raw_sources.get("weatherEntityId")),
@@ -248,6 +338,7 @@ def normalize_configuration(value: Any) -> dict[str, Any]:
             "waterAverageEntityId": _entity_id(raw_sources.get("waterAverageEntityId")),
         },
         "zones": zones,
+        "programs": programs,
     }
 
 
@@ -255,7 +346,7 @@ def normalize_stored_document(value: Any) -> dict[str, Any]:
     """Load a stored document without trusting persisted runtime values."""
     if not isinstance(value, dict) or value.get("schema") != DOCUMENT_SCHEMA:
         return default_document()
-    if value.get("version") != DOCUMENT_VERSION:
+    if value.get("version") not in {1, DOCUMENT_VERSION}:
         return default_document()
     normalized = normalize_configuration(value)
     result = default_document()
@@ -267,12 +358,28 @@ def normalize_stored_document(value: Any) -> dict[str, Any]:
     mode = _string(value.get("mode"), maximum=16)
     result["mode"] = mode if mode in ALLOWED_MODES else "stopped"
     result["sessions"] = deepcopy(value.get("sessions")) if isinstance(value.get("sessions"), list) else []
+    result["programRuns"] = [deepcopy(item) for item in value.get("programRuns", [])
+                              if isinstance(item, dict)] if isinstance(value.get("programRuns"), list) else []
+    result["skips"] = [deepcopy(item) for item in value.get("skips", [])
+                       if isinstance(item, dict)] if isinstance(value.get("skips"), list) else []
     occurrences = value.get("processedOccurrences")
     result["processedOccurrences"] = (
         [_string(item, maximum=160) for item in occurrences if _string(item, maximum=160)][-500:]
         if isinstance(occurrences, list)
         else []
     )
+    if value.get("version") == 1:
+        converted = list(result["processedOccurrences"])
+        for zone in normalized["zones"]:
+            for start_time in zone["startTimes"]:
+                digest = sha256(f"{zone['id']}\0{start_time}".encode()).hexdigest()[:20]
+                legacy_prefix = f"{zone['id']}:"
+                legacy_suffix = f":{start_time}"
+                for occurrence in result["processedOccurrences"]:
+                    if occurrence.startswith(legacy_prefix) and occurrence.endswith(legacy_suffix):
+                        local_date = occurrence[len(legacy_prefix):-len(legacy_suffix)]
+                        converted.append(f"program:legacy-{digest}:{local_date}:{start_time}")
+        result["processedOccurrences"] = list(dict.fromkeys(converted))[-500:]
     requests = value.get("processedRequests")
     result["processedRequests"] = (
         [_string(item, maximum=160) for item in requests if _string(item, maximum=160)][-500:]
@@ -286,6 +393,15 @@ def normalize_stored_document(value: Any) -> dict[str, Any]:
         else []
     )
     result["legacyMigrationCompleted"] = value.get("legacyMigrationCompleted") is True
+    migration = value.get("legacyMigration")
+    if isinstance(migration, dict):
+        result["legacyMigration"] = deepcopy(migration)
+        if migration.get("status") not in {None, "pending", "failed", "verified"}:
+            result["legacyMigration"]["status"] = "failed"
+    elif migration is not None:
+        result["legacyMigration"] = {"status": "failed"}
+    ledger = value.get("legacyRegistryDisables", [])
+    result["legacyRegistryDisables"] = [deepcopy(item) for item in ledger if isinstance(item, dict)] if isinstance(ledger, list) else []
     history = value.get("history")
     result["history"] = (
         [deepcopy(item) for item in history if isinstance(item, dict)][-MAX_STORED_HISTORY:]

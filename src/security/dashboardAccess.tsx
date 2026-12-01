@@ -80,6 +80,9 @@ const ADMINISTRATIVE_API_TYPES = new Set([
   'person/create',
   'domusos/waste_collection/save_config',
   'domusos/waste_collection/test_notification',
+  'domusos/security_notifications/get_config',
+  'domusos/security_notifications/save_config',
+  'domusos/security_notifications/test_notification',
   // Reading the Energy state is open; discovery and profiles are administrative.
   'domusos/energy/discover',
   'domusos/energy/get_profile',

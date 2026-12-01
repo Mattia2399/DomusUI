@@ -1,0 +1,58 @@
+/* GlassNotice: a notice of the whole app, at the top in the middle, over every page. */
+.glass-notice-layer {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + 12px);
+  right: 12px;
+  left: 12px;
+  z-index: 214;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.glass-notice {
+  display: flex;
+  width: 100%;
+  max-width: 560px;
+  align-items: center;
+  gap: 4px;
+  border-radius: 22px;
+  padding: 2px 2px 2px 2px;
+  pointer-events: auto;
+}
+
+/* The row is drawn on the glass of the notice: no second block inside it (DESIGN.md §4). */
+.glass-notice > .glass-list-row {
+  min-width: 0;
+  flex: 1;
+  background: none;
+}
+
+.glass-notice-close {
+  display: flex;
+  height: var(--control-hit-min);
+  width: var(--control-hit-min);
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--ui-text-primary);
+  cursor: pointer;
+}
+
+.glass-notice-close > span {
+  display: flex;
+  height: 32px;
+  width: 32px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--control-track);
+}
+
+.glass-notice-close:focus-visible > span {
+  outline: 2px solid var(--control-focus);
+  outline-offset: 2px;
+}

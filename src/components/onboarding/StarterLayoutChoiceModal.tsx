@@ -1,5 +1,6 @@
 import clsx from 'clsx';
-import { AlertCircle, LayoutTemplate, LoaderCircle, SquareDashed } from 'lucide-react';
+import { AlertCircle, LayoutTemplate, SquareDashed } from 'lucide-react';
+import { GlassLoader } from '../ui/GlassLoader';
 import { useI18n } from '../../i18n/I18nProvider';
 import GlassModal from '../ui/GlassModal';
 import {
@@ -61,7 +62,7 @@ export function StarterLayoutChoiceModal({
               disabled={busy}
               className="sm:min-w-44"
             >
-              {busy ? <LoaderCircle size={16} className="animate-spin" /> : <SquareDashed size={16} />}
+              {busy ? <GlassLoader size="sm" /> : <SquareDashed size={16} />}
               {t('home.layoutChoice.emptyAction')}
             </SetupSecondaryButton>
           ) : null}
@@ -71,7 +72,7 @@ export function StarterLayoutChoiceModal({
             trailingArrow={false}
             className="sm:min-w-44"
           >
-            {busy ? <LoaderCircle size={16} className="animate-spin" /> : <LayoutTemplate size={16} />}
+            {busy ? <GlassLoader size="sm" /> : <LayoutTemplate size={16} />}
             {t('home.layoutChoice.keepAction')}
           </SetupActionButton>
         </div>

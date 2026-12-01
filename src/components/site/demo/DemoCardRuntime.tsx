@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { I18nProvider } from '../../../i18n/I18nProvider';
 import { AccessControlProvider } from '../../../security/AccessControlProvider';
 import { DEMO_ACCESS } from '../../../security/accessControl';
-import { WidgetCardRenderer } from '../../widgets/CardRenderer';
+import { SiteDemoWidgetRenderer } from './SiteDemoWidgetRenderer';
 import { createVacuumStateMocks, VACUUM_MAX_COMPAT_MOCK_ENTITY_ID } from '../../widgets/vacuumMock';
 import { useSiteCopy, useSiteLocale } from '../i18n/SiteLocaleProvider';
 import type { DemoCardProps } from './DemoCard';
@@ -47,7 +47,7 @@ function RealDemoCard({
   const widget = useMemo(() => ({ ...base, title, layout: { ...base.layout, w, h } }), [base, title, w, h]);
 
   return (
-    <WidgetCardRenderer
+    <SiteDemoWidgetRenderer
       widget={widget}
       dashboardState={dashboardState}
       isEditMode={false}

@@ -1,0 +1,91 @@
+/* GlassIntroSheet: casa.html .intro and .feats, in the colour of the function (data-fn of the sheet). */
+.glass-intro {
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+  padding-bottom: 4px;
+}
+
+.glass-intro-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+}
+
+.glass-intro-icon {
+  display: flex;
+  height: 76px;
+  width: 76px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 22px;
+  background: var(--fn-accent);
+  color: var(--fn-on-fill);
+  box-shadow: 0 14px 30px -16px var(--fn-accent);
+}
+
+.glass-intro-head > h3 {
+  margin: 8px 0 0;
+  color: var(--ui-text-primary);
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.1;
+}
+
+.glass-intro-head > p {
+  margin: 0;
+  max-width: 30ch;
+  color: var(--ui-text-secondary);
+  font-size: 17px;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.glass-intro-points {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  margin: 0;
+  padding: 0 10px;
+  list-style: none;
+}
+
+.glass-intro-points > li {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  text-align: left;
+}
+
+.glass-intro-point-icon {
+  display: flex;
+  width: 34px;
+  flex: none;
+  justify-content: center;
+  padding-top: 2px;
+  color: var(--fn-accent);
+}
+
+.glass-intro-points li > div > b {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--ui-text-primary);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.glass-intro-points li > div > span {
+  color: var(--ui-text-secondary);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+/* "Non ora": the link under the button, in the colour of the function. */
+.glass-btn-text.glass-intro-later {
+  width: 100%;
+  color: var(--fn-accent);
+}

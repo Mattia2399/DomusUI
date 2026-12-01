@@ -1,18 +1,20 @@
-"""Server-owned device timers: the device switches off even with no Domus UI open.
+"""Server-owned device timers: start and switch-off work with no Domus UI open.
 
-The store keeps the timers across restarts; one scheduled call per timer
-switches its device off. A device switched off by any other means ends its
-timer. A timer that ended while Home Assistant was down switches its device
-off once Home Assistant has started.
+The store keeps the timers across restarts. A future timer starts the device
+at its chosen time and stops it after the chosen duration. An active timer
+stops if the device is switched off another way. An active timer that ended
+while Home Assistant was down switches off once Home Assistant has started.
 
-Timers last a day at most, so an unreadable store is reported and replaced by
-the next timer instead of blocking every device.
+An unreadable store is reported and replaced by the next timer instead of
+blocking every device.
 """
 
 from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable
+from dataclasses import replace
+from datetime import datetime, timedelta
 import logging
 from typing import Any
 
@@ -43,6 +45,7 @@ from .models import (
     TooManyTimersError,
     is_entity_id,
     parse_stored_document,
+    parse_schedule_request,
     parse_timer_request,
     storage_document,
 )
@@ -118,7 +121,12 @@ class DeviceTimerManager:
             "timers": [
                 timer.view()
                 for timer in self._timers.values()
-                if user.is_admin or user.permissions.check_entity(timer.entity_id, POLICY_READ)
+                if not timer.pending and (user.is_admin or user.permissions.check_entity(timer.entity_id, POLICY_READ))
+            ],
+            "scheduled": [
+                timer.view()
+                for timer in self._timers.values()
+                if timer.pending and (user.is_admin or user.permissions.check_entity(timer.entity_id, POLICY_READ))
             ],
         }
 
@@ -174,6 +182,24 @@ class DeviceTimerManager:
         self._notify()
         return self.state_for_user(user)
 
+    async def async_schedule_timer(
+        self, user: User | None, entity_id: Any, starts_at: Any, minutes: Any
+    ) -> dict[str, Any]:
+        """Start a device at a future instant, then switch it off after ``minutes``."""
+        entity_id, minutes, start = parse_schedule_request(entity_id, minutes, starts_at, dt_util.utcnow())
+        self._require_control(user, entity_id)
+        if self.hass.states.get(entity_id) is None:
+            raise InvalidTimerError("This device is not in Home Assistant", "entity_id")
+        timer = DeviceTimer.schedule(entity_id, minutes, start, user.id)
+        async with self._lock:
+            if entity_id not in self._timers and len(self._timers) >= MAX_TIMERS:
+                raise TooManyTimersError(f"At most {MAX_TIMERS} timers at once")
+            await self._async_write({**self._timers, entity_id: timer})
+            self._schedule(timer)
+            self._track_states()
+        self._notify()
+        return self.state_for_user(user)
+
     async def async_cancel_timer(self, user: User | None, entity_id: Any) -> dict[str, Any]:
         """Forget the timer; the device stays as it is. No timer is not an error."""
         if not is_entity_id(entity_id):
@@ -183,9 +209,9 @@ class DeviceTimerManager:
             self._notify()
         return self.state_for_user(user)
 
-    async def _async_remove(self, entity_id: str) -> bool:
+    async def _async_remove(self, entity_id: str, expected: DeviceTimer | None = None) -> bool:
         async with self._lock:
-            if entity_id not in self._timers:
+            if entity_id not in self._timers or (expected is not None and self._timers[entity_id] != expected):
                 return False
             await self._async_write({key: timer for key, timer in self._timers.items() if key != entity_id})
             cancel = self._scheduled.pop(entity_id, None)
@@ -215,13 +241,81 @@ class DeviceTimerManager:
 
         @callback
         def due(_now: Any) -> None:
+            if self._timers.get(timer.entity_id) != timer:
+                return
             self._scheduled.pop(timer.entity_id, None)
-            self.hass.async_create_task(self._async_expire(timer))
+            self.hass.async_create_task(self._async_activate(timer) if timer.pending else self._async_expire(timer))
 
-        if timer.ends_at <= dt_util.utcnow():
+        target = timer.started_at if timer.pending else timer.ends_at
+        if target <= dt_util.utcnow():
             due(None)
         else:
-            self._scheduled[timer.entity_id] = async_track_point_in_utc_time(self.hass, due, timer.ends_at)
+            self._scheduled[timer.entity_id] = async_track_point_in_utc_time(self.hass, due, target)
+
+    @callback
+    def _retry_activation(self, timer: DeviceTimer, now: datetime) -> None:
+        retry_at = min(now + timedelta(minutes=1), timer.ends_at) if now < timer.ends_at else now + timedelta(minutes=1)
+
+        @callback
+        def retry(_now: Any) -> None:
+            if self._timers.get(timer.entity_id) != timer:
+                return
+            self._scheduled.pop(timer.entity_id, None)
+            self.hass.async_create_task(self._async_activate(timer))
+
+        self._scheduled[timer.entity_id] = async_track_point_in_utc_time(self.hass, retry, retry_at)
+
+    async def _async_activate(self, timer: DeviceTimer) -> None:
+        """Persist the transition before switching on, including after a restart."""
+        async with self._lock:
+            if self._timers.get(timer.entity_id) != timer:
+                return
+            now = dt_util.utcnow()
+            state = self.hass.states.get(timer.entity_id)
+            if timer.ends_at <= now or state is None:
+                try:
+                    await self._async_write({key: value for key, value in self._timers.items() if key != timer.entity_id})
+                except SaveFailedError:
+                    self._retry_activation(timer, now)
+                    return
+                self._track_states()
+                self._report("missed" if state is not None else "failed", timer.entity_id)
+                self._notify()
+                return
+            active = replace(timer, pending=False)
+            try:
+                await self._async_write({**self._timers, timer.entity_id: active})
+            except SaveFailedError:
+                # Retry a failed write; never switch on without a durable switch-off.
+                self._retry_activation(timer, now)
+                return
+            self._schedule(active)
+            if state.state == STATE_OFF and active.ends_at > dt_util.utcnow():
+                try:
+                    await self.hass.services.async_call(
+                        timer.entity_id.split(".", 1)[0],
+                        "turn_on",
+                        {"entity_id": timer.entity_id},
+                        blocking=True,
+                        context=Context(user_id=timer.user_id),
+                    )
+                except Exception as err:  # noqa: BLE001 - report a failed start
+                    _LOGGER.error("Domus could not start %s at its scheduled time: %s", timer.entity_id, err)
+                    removed = False
+                    try:
+                        await self._async_write({key: value for key, value in self._timers.items() if key != timer.entity_id})
+                        removed = True
+                    except SaveFailedError:
+                        pass
+                    if removed:
+                        cancel = self._scheduled.pop(timer.entity_id, None)
+                        if cancel is not None:
+                            cancel()
+                        self._track_states()
+                    self._report("failed", timer.entity_id, {"error": str(err)})
+                    self._notify()
+                    return
+        self._notify()
 
     @callback
     def _track_states(self) -> None:
@@ -237,16 +331,17 @@ class DeviceTimerManager:
     def _handle_state_change(self, event: Event[EventStateChangedData]) -> None:
         """Switched off another way, or removed: the timer has nothing left to do."""
         new_state = event.data["new_state"]
-        if new_state is None or new_state.state == STATE_OFF:
-            self.hass.async_create_task(self._async_end(event.data["entity_id"], "ended"))
+        timer = self._timers.get(event.data["entity_id"])
+        if timer is not None and (new_state is None or (new_state.state == STATE_OFF and not timer.pending)):
+            self.hass.async_create_task(self._async_end(timer, "ended"))
 
-    async def _async_end(self, entity_id: str, outcome: str) -> None:
+    async def _async_end(self, timer: DeviceTimer, outcome: str) -> None:
         try:
-            removed = await self._async_remove(entity_id)
+            removed = await self._async_remove(timer.entity_id, timer)
         except SaveFailedError:
             return
         if removed:
-            self._report(outcome, entity_id)
+            self._report(outcome, timer.entity_id)
             self._notify()
 
     async def _async_expire(self, timer: DeviceTimer) -> None:
@@ -254,7 +349,8 @@ class DeviceTimerManager:
         if self._timers.get(timer.entity_id) != timer:
             return
         try:
-            await self._async_remove(timer.entity_id)
+            if not await self._async_remove(timer.entity_id, timer):
+                return
         except SaveFailedError:
             pass
         state = self.hass.states.get(timer.entity_id)

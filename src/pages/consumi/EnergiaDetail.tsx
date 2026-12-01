@@ -1,6 +1,8 @@
 import React from 'react';
-import { AlertTriangle, LoaderCircle, RefreshCw, Search, SlidersHorizontal, WifiOff } from 'lucide-react';
+import { AlertTriangle, RefreshCw, Search, SlidersHorizontal, WifiOff } from 'lucide-react';
 import { LazyLoadBoundary } from '../../components/common/LazyLoadBoundary';
+import DeferredGlassLoader from '../../components/ui/DeferredGlassLoader';
+import { GlassSkeleton } from '../../components/ui/GlassSkeleton';
 import { DetailScaffold } from './shared';
 import { EnergyDashboard } from './energy/EnergyDashboard';
 import { UI } from './energy/energyModel';
@@ -58,7 +60,7 @@ export function EnergiaDetailView({ title, onBack, energy, energyCore }: Energia
 
   if (wizard && energy && canManage) {
     return (
-      <LazyLoadBoundary mode="section" fallback={<Message icon={<LoaderCircle className={UI.spin} />} title={c('Apertura configurazione…')} />}>
+      <LazyLoadBoundary mode="section" fallback={<DeferredGlassLoader />}>
           <EnergySetupWizard
             mode={wizard}
             callApi={energy.callApi}
@@ -74,7 +76,7 @@ export function EnergiaDetailView({ title, onBack, energy, energyCore }: Energia
     );
   }
 
-  const loading_ = <Message icon={<LoaderCircle className={UI.spin} />} title={c('Apertura…')} />;
+  const loading_ = <DeferredGlassLoader />;
   if (settings && energy && canManage) {
     return (
       <DetailScaffold title={c('Impostazioni Energia')} subtitle={c('Impianto, sensori e tariffa')} onBack={() => { setSettings(false); setSettingsModule(null); setNotice(''); }} showBeta={false}>
@@ -117,7 +119,7 @@ export function EnergiaDetailView({ title, onBack, energy, energyCore }: Energia
       </Message>
     );
   } else if (!state || loading) {
-    left = <Message icon={<LoaderCircle className={UI.spin} />} title={c('Caricamento impianto…')} />;
+    left = <GlassSkeleton shape="rows" label={c('Caricamento impianto…')} />;
   } else {
     left = (
       <Message icon={<Search />} title={c('Configura Domus Energy')}>

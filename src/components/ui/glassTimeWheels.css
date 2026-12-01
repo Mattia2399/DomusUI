@@ -1,0 +1,80 @@
+/*
+ * Two wheels for the hour, as on an iPhone: five rows of 40 px, the chosen one
+ * in the band, the others fading at the edges. docs/design/pannelli/timer.html
+ */
+
+.glass-time-wheels {
+  position: relative;
+  display: flex;
+  height: 200px;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  overflow: hidden;
+  border-radius: 22px;
+  background: var(--control-soft);
+}
+
+.glass-time-wheels-band {
+  position: absolute;
+  top: 80px;
+  right: 12px;
+  left: 12px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--control-track);
+  pointer-events: none;
+}
+
+.glass-time-wheel {
+  position: relative;
+  z-index: 1;
+  height: 200px;
+  width: 80px;
+  overflow-y: auto;
+  scroll-snap-type: y mandatory;
+  scrollbar-width: none;
+  outline: none;
+  -webkit-mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent);
+  mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent);
+}
+
+.glass-time-wheel::-webkit-scrollbar {
+  display: none;
+}
+
+.glass-time-wheel:focus-visible {
+  border-radius: 12px;
+  outline: 2px solid var(--control-focus);
+  outline-offset: -2px;
+}
+
+.glass-time-wheel-row {
+  display: flex;
+  height: 40px;
+  align-items: center;
+  justify-content: center;
+  color: var(--ui-text-tertiary);
+  cursor: pointer;
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  scroll-snap-align: center;
+}
+
+.glass-time-wheel-row.is-current {
+  color: var(--control-ink);
+  font-weight: 600;
+}
+
+.glass-time-wheels-colon {
+  position: relative;
+  z-index: 1;
+  color: var(--control-ink);
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.glass-time-wheels.is-disabled {
+  opacity: 0.4;
+}

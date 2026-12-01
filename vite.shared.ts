@@ -3,9 +3,11 @@ import type { Plugin } from 'vite';
 
 /** Pieces shared by the app build (vite.config.ts) and the website build (vite.site.config.ts). */
 
-export const packageVersion = (
+const sourceVersion = (
   JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string }
 ).version;
+// Keep the compiled UI version aligned with the manifest in local release builds.
+export const packageVersion = process.env.DOMUSOS_PACKAGE_VERSION?.trim() || sourceVersion;
 
 export function productionCspPlugin(policy: string): Plugin {
   return {

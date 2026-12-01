@@ -10,7 +10,7 @@ export const KIOSK_STORAGE_KEY = 'domusui.kiosk.v1';
 const KIOSK_STORAGE_VERSION = 1;
 
 /** The pages a wall panel can open on: the main pages, never Settings, Profile or ones not ready yet. */
-const KIOSK_START_ROUTE_IDS: readonly ApplicationRouteId[] = ['home', 'rooms', 'security', 'consumi', 'appgallery'];
+const KIOSK_START_ROUTE_IDS: readonly ApplicationRouteId[] = ['home', 'rooms', 'security', 'consumi'];
 export const KIOSK_START_ROUTES: readonly string[] = APPLICATION_ROUTE_REGISTRY.filter((route) =>
   KIOSK_START_ROUTE_IDS.includes(route.id),
 ).map((route) => route.path);

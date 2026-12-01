@@ -1,17 +1,19 @@
 /**
  * What each Domus route needs (docs/access-control-frontend.md#route). The one
  * table the route guard, the navigation and the Settings list all read: a
- * route is either protected by one capability or exempt for a stated reason.
+ * route is protected by one capability, by any one of a few, or exempt for a
+ * stated reason.
  *
  * Interface only: opening an address the account may not use shows "Not
  * available", and the backend and Home Assistant still decide every request.
  */
 
 import type { AccessCapability, AccessSnapshot } from '../security/accessControl';
-import { DEVICE_POWER_ROUTE, PROFILE_ROUTE } from './settingsRoutes';
+import { PROFILE_ROUTE, resolveLegacySettingsRoute } from './settingsRoutes';
 
 export type RouteAccess =
   | Readonly<{ kind: 'capability'; capability: AccessCapability }>
+  | Readonly<{ kind: 'anyCapability'; capabilities: readonly AccessCapability[] }>
   | Readonly<{ kind: 'exempt'; reason: string }>;
 
 type RouteRule = Readonly<{
@@ -22,6 +24,7 @@ type RouteRule = Readonly<{
 }>;
 
 const needs = (capability: AccessCapability): RouteAccess => ({ kind: 'capability', capability });
+const needsAny = (...capabilities: AccessCapability[]): RouteAccess => ({ kind: 'anyCapability', capabilities });
 
 const SETTINGS_LIST: RouteAccess = {
   kind: 'exempt',
@@ -35,32 +38,36 @@ export const ROUTE_ACCESS_RULES: readonly RouteRule[] = [
   { path: '/', access: needs('dashboard.view') },
   { path: '/home', subpaths: true, access: needs('dashboard.view') },
   { path: '/rooms', subpaths: true, access: needs('rooms.view') },
+  // Casa, as the Dashboard: it shows only the rows of what the account may open.
+  { path: '/casa', access: needs('dashboard.view') },
   { path: '/security', subpaths: true, access: needs('security.view') },
+  { path: '/security/settings', access: needs('security.manage') },
+  { path: '/security/codes', access: needs('security.manage') },
   { path: '/automations', subpaths: true, access: needs('automations.view') },
   // Energy, and the water, gas and report previews that live beside it.
   { path: '/consumi', subpaths: true, access: needs('energy.view') },
 
-  // The gallery itself and the two preview apps hold no house data of their own.
-  { path: '/appgallery', access: needs('dashboard.view') },
-  { path: '/appgallery/technical', subpaths: true, access: needs('dashboard.view') },
-  { path: '/appgallery/pool', subpaths: true, access: needs('dashboard.view') },
-  { path: '/appgallery/irrigation', subpaths: true, access: needs('irrigation.view') },
-  { path: '/appgallery/irrigation/settings', subpaths: true, access: needs('irrigation.manage') },
-  { path: '/appgallery/irrigation/zones/manage', subpaths: true, access: needs('irrigation.manage') },
+  { path: '/irrigation', subpaths: true, access: needs('irrigation.view') },
+  { path: '/irrigation/settings', subpaths: true, access: needs('irrigation.manage') },
+  { path: '/irrigation/zones/manage', subpaths: true, access: needs('irrigation.manage') },
 
   { path: '/settings', access: SETTINGS_LIST },
   { path: '/settings/home', access: SETTINGS_LIST },
   { path: '/settings/device', access: SETTINGS_LIST },
+  { path: '/support', access: needs('profile.manage') },
+  { path: '/settings/about', access: needs('profile.manage') },
   { path: PROFILE_ROUTE, subpaths: true, access: needs('profile.manage') },
   { path: '/settings/dashboard', access: needs('dashboard.edit') },
   { path: '/settings/climate', access: needs('climate.view') },
   { path: '/settings/floors', subpaths: true, access: needs('house.manage') },
   { path: '/settings/access', subpaths: true, access: needs('people.view') },
-  // Changing roles and personal grants is access management, not seeing the people of the house.
-  { path: '/settings/access/roles', subpaths: true, access: needs('access.manage') },
+  // The old address of Roles and permissions opens Persone e accessi: to read with people.view, as the sheet of
+  // the roles; changing roles stays to access.manage inside the page. A Home Assistant administrator on the safe
+  // floor has access.manage without people.view and must still reach the reset of the permissions.
+  { path: '/settings/access/roles', subpaths: true, access: needsAny('people.view', 'access.manage') },
+  // Former addresses redirect to the corresponding Sicurezza pages.
   { path: '/settings/safety', access: needs('security.manage') },
   { path: '/settings/security', access: needs('security.manage') },
-  { path: '/settings/home/waste-collection', access: needs('waste.manage') },
   { path: '/settings/connections', access: needs('system.manage') },
   { path: '/settings/devices', subpaths: true, access: needs('system.manage') },
   { path: '/settings/entities', subpaths: true, access: needs('system.manage') },
@@ -70,12 +77,10 @@ export const ROUTE_ACCESS_RULES: readonly RouteRule[] = [
   { path: '/settings/data/history', access: needs('dashboard.edit') },
   { path: '/settings/device/appearance', access: needs('device.manage') },
   { path: '/settings/device/language', access: needs('device.manage') },
-  { path: '/settings/device/screensaver', access: needs('device.manage') },
-  { path: '/settings/device/kiosk', access: needs('device.manage') },
-  { path: DEVICE_POWER_ROUTE, access: needs('device_power.manage') },
+  { path: '/settings/device/navigation', access: needs('device.manage') },
+  { path: '/settings/device/panel', access: needs('device.manage') },
   // Today an administrator's page; whether it becomes a device preference is still open.
   { path: '/settings/attention', access: needs('dashboard.edit') },
-  { path: '/settings/advanced', access: needs('developer.use') },
 ];
 
 /** The path of an address, lower case, without query, hash or trailing slash. */
@@ -85,12 +90,13 @@ export function normalizeAccessPath(route: string): string {
 }
 
 /**
- * The rule of an address. An address no rule names falls to the page that
- * shows it: an unknown Settings page shows the Settings list, any other
+ * The rule of an address. An old address has the rule of the page it leads
+ * to (resolveLegacySettingsRoute). An address no rule names falls to the page
+ * that shows it: an unknown Settings page shows the Settings list, any other
  * unknown address the Home.
  */
 export function resolveRouteRule(route: string): RouteRule {
-  const path = normalizeAccessPath(route);
+  const path = normalizeAccessPath(resolveLegacySettingsRoute(route) ?? route);
   let best: RouteRule | null = null;
   for (const rule of ROUTE_ACCESS_RULES) {
     const matches = path === rule.path || (rule.subpaths && path.startsWith(`${rule.path}/`));
@@ -109,7 +115,8 @@ export function resolveRouteAccess(route: string): RouteAccess {
 /** Whether the account may open this address, with `can` from Access Control. */
 export function canOpenRoute(route: string, can: (capability: AccessCapability) => boolean): boolean {
   const access = resolveRouteAccess(route);
-  return access.kind === 'exempt' || can(access.capability);
+  if (access.kind === 'exempt') return true;
+  return access.kind === 'anyCapability' ? access.capabilities.some(can) : can(access.capability);
 }
 
 /**

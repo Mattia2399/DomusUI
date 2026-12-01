@@ -40,53 +40,10 @@
   color: var(--dv-text);
 }
 
+/* The header of the room (PageHeader): its menus open over the pills and the cards below it. */
 .rooms-head {
-  display: grid;
-  grid-template-areas: 'title tools';
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  column-gap: 24px;
-  row-gap: 18px;
-}
-
-.rooms-head-tools {
   position: relative;
   z-index: 5;
-  grid-area: tools;
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 10px;
-}
-
-.rooms-head-title {
-  display: flex;
-  min-width: 0;
-  grid-area: title;
-  flex-direction: column;
-  gap: 8px;
-  padding: 0 4px;
-}
-
-.rooms-title {
-  margin: 0;
-  font-size: clamp(40px, 5.2cqi, 64px);
-  font-weight: 700;
-  letter-spacing: -0.04em;
-  line-height: 1.02;
-  overflow-wrap: anywhere;
-  text-wrap: balance;
-}
-
-@container rooms (max-width: 760px) {
-  .rooms-head {
-    grid-template-areas: 'tools' 'title';
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .rooms-head-tools {
-    justify-content: space-between;
-  }
 }
 
 .rooms-strip {
@@ -141,13 +98,6 @@
   box-sizing: border-box;
 }
 
-@container rooms (max-width: 760px) {
-  /* On a phone the floor pill is on the left: the menu opens from there. */
-  .rooms-floor-menu {
-    right: auto;
-    left: 0;
-  }
-}
 
 .rooms-alert-dot {
   height: 8px;

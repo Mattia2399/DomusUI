@@ -31,6 +31,61 @@
   padding: 16px;
 }
 
+/* On desktop a nested detail uses the subpage or device panel already on screen. */
+.has-context-detail {
+  position: relative;
+  overflow: hidden;
+}
+
+.has-context-detail > :not(.page-sheet-overlay) {
+  visibility: hidden;
+}
+
+/* Keep the previous content beneath the entering or exiting panel for a continuous fade. */
+.has-context-detail.is-context-detail-transitioning > :not(.page-sheet-overlay) {
+  visibility: visible;
+  pointer-events: none;
+}
+
+.page-sheet-overlay[data-layout='embedded'] {
+  position: absolute;
+  align-items: stretch;
+  justify-content: stretch;
+  padding: 0;
+}
+
+.page-sheet-overlay[data-layout='embedded'] .page-sheet-scrim {
+  display: none;
+}
+
+.page-sheet-overlay[data-layout='embedded'] .page-sheet {
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  border: 0;
+  border-radius: inherit;
+  box-shadow: none;
+}
+
+.page-sheet-overlay[data-layout='embedded'] .page-sheet::before {
+  display: none;
+}
+
+.page-sheet-overlay[data-layout='embedded'] .page-sheet > header {
+  grid-template-columns: 44px minmax(0, 1fr);
+  text-align: left;
+}
+
+.page-sheet-overlay[data-layout='embedded'] .page-sheet > header > h2,
+.page-sheet-overlay[data-layout='embedded'] .page-sheet > header > p {
+  grid-column: 2;
+}
+
+.page-sheet-overlay[data-layout='embedded'] .page-sheet > header > .glass-sheet-close {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+}
+
 .page-sheet-scrim {
   background: var(--ui-scrim);
   -webkit-backdrop-filter: none;
@@ -143,11 +198,17 @@
 
 /* ---------- The page and its subpage (SubPage): level 2. ---------- */
 
+/*
+ * The page itself: the measures of its content (pageKit.css: page-wrap, page-columns, page-tiles)
+ * follow the room it has (page-content), not the whole frame: beside an open subpage it is narrower.
+ */
 .page-frame-main {
   min-width: 0;
   flex: 1;
   overflow-y: auto;
   overscroll-behavior: contain;
+  container-type: inline-size;
+  container-name: page-content;
 }
 
 /* On a narrow page the subpage covers the page, coming from the right (push of usePagePushTransition). */
@@ -161,7 +222,8 @@
   gap: 22px;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 16px 16px calc(40px + env(safe-area-inset-bottom, 0px));
+  /* The strip under the toolbar of a phone browser: pageKit.css, --page-hidden-strip. */
+  padding: 16px 16px calc(40px + env(safe-area-inset-bottom, 0px) + var(--page-hidden-strip, 0px));
 }
 
 @container page (max-width: 759.98px) {
@@ -205,7 +267,33 @@
   }
 }
 
+/*
+ * A subpage covers the page on a phone, and the bar of the app (BottomBarNav) with it. On the bar
+ * itself, not on its holder, which keeps the movement of the menu ☰ (.mobile-drawer-push).
+ */
+.app-bottom-bar > nav {
+  transition:
+    translate 460ms cubic-bezier(0.32, 0.72, 0, 1),
+    opacity 280ms ease,
+    visibility 0s;
+}
+
+:root[data-subpage-covers] .app-bottom-bar > nav {
+  visibility: hidden;
+  opacity: 0;
+  translate: 0 110%;
+  transition:
+    translate 460ms cubic-bezier(0.32, 0.72, 0, 1),
+    opacity 280ms ease,
+    visibility 0s linear 460ms;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .app-bottom-bar > nav,
+  :root[data-subpage-covers] .app-bottom-bar > nav {
+    transition: none;
+  }
+
   .page-frame-main,
   .page-frame-main[data-covered] {
     transform: none;
@@ -241,4 +329,9 @@
   font-size: 13px;
   font-weight: 500;
   text-align: center;
+}
+
+/* A choice in the sheet of a function page is ticked in the colour of the function (data-fn on the overlay). */
+.page-sheet-overlay[data-fn] .glass-list-row-check {
+  color: var(--fn-accent);
 }

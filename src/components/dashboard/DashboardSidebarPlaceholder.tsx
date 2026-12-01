@@ -1,5 +1,9 @@
 import { Lightbulb } from 'lucide-react';
 import DeferredGlassLoader from '../ui/DeferredGlassLoader';
+import { GlassSkeleton } from '../ui/GlassSkeleton';
+import { PanelHero } from '../devices/panels/shell/PanelHero';
+import { PanelSheet } from '../devices/panels/shell/PanelSheet';
+import { PanelShell } from '../devices/panels/shell/PanelShell';
 import { useI18n } from '../../i18n/I18nProvider';
 
 export const DASHBOARD_SIDEBAR_WIDTH_CLASS =
@@ -8,18 +12,46 @@ export const DASHBOARD_SIDEBAR_WIDTH_CLASS =
 type DashboardSidebarPlaceholderProps = {
   isCompactViewport: boolean;
   loading?: boolean;
+  title?: string;
+  onClose?: () => void;
 };
+
+export function DashboardSidebarSkeleton() {
+  const { t } = useI18n();
+  return (
+    <aside className="context-sidebar relative h-full min-h-0 w-full shrink-0 overflow-hidden">
+      <div className="dv-panel-frame h-full">
+        <PanelShell
+          header={<GlassSkeleton shape="rows" count={1} label={t('home.sidebar.opening')} />}
+          hero={
+            <PanelHero>
+              <GlassSkeleton shape="card" className="panel-hero-empty" label={t('home.sidebar.opening')} />
+            </PanelHero>
+          }
+        />
+      </div>
+    </aside>
+  );
+}
 
 export function DashboardSidebarPlaceholder({
   isCompactViewport,
   loading = false,
+  title,
+  onClose,
 }: DashboardSidebarPlaceholderProps) {
   const { t } = useI18n();
   if (isCompactViewport) {
+    if (loading && title && onClose) {
+      return (
+        <PanelSheet isOpen title={title} onClose={onClose}>
+          <DashboardSidebarSkeleton />
+        </PanelSheet>
+      );
+    }
     return loading ? (
       <DeferredGlassLoader
         label={t('home.sidebar.opening')}
-        description={t('home.sidebar.loadingDescription')}
         overlay
       />
     ) : null;
@@ -30,13 +62,10 @@ export function DashboardSidebarPlaceholder({
       className={`liquid-glass-panel ${DASHBOARD_SIDEBAR_WIDTH_CLASS} overflow-hidden`}
       aria-busy={loading || undefined}
     >
-      <aside className="context-sidebar relative h-full min-h-0 w-full shrink-0 overflow-hidden">
-        {loading ? (
-          <DeferredGlassLoader
-            label={t('home.sidebar.opening')}
-            description={t('home.sidebar.loadingDescription')}
-          />
-        ) : (
+      {loading ? (
+        <DashboardSidebarSkeleton />
+      ) : (
+        <aside className="context-sidebar relative h-full min-h-0 w-full shrink-0 overflow-hidden">
           <div className="context-content-surface flex h-full min-h-0 items-center justify-center rounded-[2rem] p-8 text-center">
             <div>
               <span className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] text-[color:var(--ui-text-secondary)]">
@@ -50,8 +79,8 @@ export function DashboardSidebarPlaceholder({
               </p>
             </div>
           </div>
-        )}
-      </aside>
+        </aside>
+      )}
     </div>
   );
 }

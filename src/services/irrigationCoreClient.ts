@@ -6,25 +6,57 @@ export const IRRIGATION_CORE_TYPES = {
   getState: 'domusos/irrigation/get_state',
   subscribe: 'domusos/irrigation/subscribe',
   startZone: 'domusos/irrigation/start_zone',
+  startProgram: 'domusos/irrigation/start_program',
+  skipNext: 'domusos/irrigation/skip_next',
+  cancelSkip: 'domusos/irrigation/cancel_skip',
   stopZone: 'domusos/irrigation/stop_zone',
   pause: 'domusos/irrigation/pause',
   resume: 'domusos/irrigation/resume',
   stopAll: 'domusos/irrigation/stop_all',
   prepareLegacyRemoval: 'domusos/irrigation/prepare_legacy_removal',
+  previewLegacyMigration: 'domusos/irrigation/preview_legacy_migration',
+  confirmLegacyMigration: 'domusos/irrigation/confirm_legacy_migration',
 } as const;
 
 export type IrrigationCoreMode = 'enabled' | 'paused' | 'stopped' | 'fault';
+
+export type IrrigationMigrationPreview = {
+  token: string;
+  revision: number;
+  automations: { entityId: string; name: string; state: string | null; disabledBy: string | null }[];
+  blockingActuators: string[];
+  unverifiableAutomations?: string[];
+  activeSessions: boolean;
+};
+
+export async function previewIrrigationLegacyMigration(callApi: IrrigationCallApi, config: IrrigationConfigurationModel, revision: number) {
+  const result = await callApi<IrrigationMigrationPreview>({
+    type: IRRIGATION_CORE_TYPES.previewLegacyMigration,
+    config: toIrrigationCoreConfiguration(config),
+    expected_revision: revision,
+  }, { reportError: false, throwOnError: true });
+  if (!result || !/^[a-f0-9]{32}$/.test(result.token) || !Array.isArray(result.automations) || !Array.isArray(result.blockingActuators)) {
+    throw new Error('Anteprima migrazione non disponibile. Aggiorna Domus UI e l’integrazione.');
+  }
+  return result;
+}
 
 export type IrrigationCoreSession = {
   id: string;
   zoneId: string;
   entityId: string;
   state: 'queued' | 'opening' | 'running' | 'closing' | 'paused';
-  source: 'manual' | 'schedule' | 'service' | 'resume';
+  source: 'manual' | 'program' | 'schedule' | 'service' | 'resume';
   startedAt: string | null;
   deadline: string | null;
   remainingSeconds: number;
   durationMin: number;
+  baseDurationMin?: number;
+  programRunId?: string;
+  programId?: string;
+  programName?: string;
+  programZoneIndex?: number;
+  programZoneCount?: number;
   reason?: string | null;
 };
 
@@ -43,18 +75,25 @@ export type IrrigationCoreState = {
   mode: IrrigationCoreMode;
   rain: { enabled: boolean; active: boolean; available: boolean; blocked: boolean; reason: string | null };
   sessions: IrrigationCoreSession[];
+  programRuns?: { id: string; programId: string; programName: string; state: string; zoneIndex: number; zones: { zoneId: string; baseMinutes: number; minutes: number }[] }[];
+  nextRuns?: { programId: string; programName: string; occurrenceId: string; scheduledAt: string; zones: { zoneId: string; baseMinutes: number; minutes: number }[]; totalMinutes: number }[];
+  skips?: { id: string; programId: string; programName: string; occurrenceId: string; scheduledAt: string }[];
   history: IrrigationCoreHistoryEntry[];
   serverTime: string;
   legacyAutomations: string[];
   legacyAutomationsReadyForRemoval?: boolean;
   legacyAutomationsRequireRestart?: boolean;
+  legacyMigrationRequired?: boolean;
+  legacyMigrationStatus?: 'pending' | 'failed' | 'verified' | null;
+  legacyAutomationsManualRecovery?: string[];
 };
 
 export type IrrigationCoreDocument = {
   schema: 'domusos-irrigation';
-  version: 1;
+  version: 1 | 2;
   revision: number;
   mode: IrrigationCoreMode;
+  legacyMigrationProposal?: ReturnType<typeof toIrrigationCoreConfiguration>;
   settings: {
     maximumManualDurationMin: number;
     maxConcurrentZones: number;
@@ -63,6 +102,7 @@ export type IrrigationCoreDocument = {
     rainSensorEntityId: string;
     blockOnRainSensorUnavailable: boolean;
     rainDuringCycle: 'stop_immediately' | 'finish_active';
+    seasonalPercent?: number;
   };
   sources: {
     weatherEntityId: string;
@@ -73,6 +113,7 @@ export type IrrigationCoreDocument = {
     waterAverageEntityId: string;
   };
   zones: IrrigationConfigurationModel['zones'];
+  programs?: NonNullable<IrrigationConfigurationModel['programs']>;
   legacyAutomations: string[];
 };
 
@@ -91,7 +132,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 export function isIrrigationCoreDocument(value: unknown): value is IrrigationCoreDocument {
-  return isRecord(value) && value.schema === 'domusos-irrigation' && value.version === 1 &&
+  return isRecord(value) && value.schema === 'domusos-irrigation' && [1, 2].includes(Number(value.version)) &&
     Number.isInteger(value.revision) && isRecord(value.settings) && isRecord(value.sources) &&
     Array.isArray(value.zones);
 }
@@ -106,6 +147,7 @@ export function fromIrrigationCoreDocument(document: IrrigationCoreDocument): Ir
     ...document.settings,
     ...document.sources,
     zones: document.zones.map((zone) => ({ ...zone })),
+    programs: document.programs?.map((program) => ({ ...program, days: [...program.days], zones: program.zones.map((step) => ({ ...step })) })),
   };
 }
 
@@ -119,6 +161,7 @@ export function toIrrigationCoreConfiguration(config: IrrigationConfigurationMod
       rainSensorEntityId: config.rainSensorEntityId,
       blockOnRainSensorUnavailable: config.blockOnRainSensorUnavailable,
       rainDuringCycle: config.rainDuringCycle,
+      seasonalPercent: config.seasonalPercent ?? 100,
     },
     sources: {
       weatherEntityId: config.weatherEntityId,
@@ -129,6 +172,7 @@ export function toIrrigationCoreConfiguration(config: IrrigationConfigurationMod
       waterAverageEntityId: config.waterAverageEntityId,
     },
     zones: config.zones.map((zone) => ({ ...zone })),
+    ...(config.programs ? { programs: config.programs.map((program) => ({ ...program, days: [...program.days], zones: program.zones.map((step) => ({ ...step })) })) } : {}),
   };
 }
 

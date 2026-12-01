@@ -108,12 +108,14 @@ const PANEL_BRIDGE_CAPABILITIES = new Set([
   'energy_core',
   'calendar_v1',
   'waste_collection_v1',
+  'security_notifications_v1',
   'profile_core_v1',
   'profile_devices_v1',
   'profile_notifications_v1',
   'profile_recipients_v1',
   'device_power_v1',
   'device_timers_v1',
+  'device_timer_schedule_v1',
   'statistics_v1',
   'access_v1',
   'access_admin_v1',
@@ -191,19 +193,28 @@ export const HA_PANEL_ALLOWED_API_TYPES = new Set([
   'domusos/house/get_topology',
   'domusos/house/get_snapshot',
   'domusos/dashboard/get_house_context',
+  'get_config',
   'domusos/irrigation/save_config',
   'domusos/irrigation/get_state',
   'domusos/irrigation/subscribe',
   'domusos/irrigation/start_zone',
+  'domusos/irrigation/start_program',
+  'domusos/irrigation/skip_next',
+  'domusos/irrigation/cancel_skip',
   'domusos/irrigation/stop_zone',
   'domusos/irrigation/pause',
   'domusos/irrigation/resume',
   'domusos/irrigation/stop_all',
   'domusos/irrigation/prepare_legacy_removal',
+  'domusos/irrigation/preview_legacy_migration',
+  'domusos/irrigation/confirm_legacy_migration',
   'domusos/waste_collection/get_config',
   'domusos/waste_collection/save_config',
   'domusos/waste_collection/preview',
   'domusos/waste_collection/test_notification',
+  'domusos/security_notifications/get_config',
+  'domusos/security_notifications/save_config',
+  'domusos/security_notifications/test_notification',
   'domusos/profile/get_self',
   'domusos/profile/save_self',
   'domusos/profile/discover_devices',
@@ -219,6 +230,7 @@ export const HA_PANEL_ALLOWED_API_TYPES = new Set([
   'domusos/device_timers/get_state',
   'domusos/device_timers/subscribe',
   'domusos/device_timers/set_timer',
+  'domusos/device_timers/schedule_timer',
   'domusos/device_timers/cancel_timer',
   'domusos/energy/get_state',
   'domusos/energy/get_history',
@@ -449,7 +461,7 @@ export function isValidAccessMessage(message: Record<string, unknown>) {
 
 const DEVICE_TIMER_ENTITY = /^(?:switch|fan|humidifier|light)\.[a-z0-9_]+$/;
 
-/** Device timers: the device and the minutes only; Home Assistant checks the person may control it. */
+/** Device timers: Home Assistant checks the person may control the device. */
 export function isValidDeviceTimerMessage(message: Record<string, unknown>) {
   const isDevice = (value: unknown) => typeof value === 'string' && DEVICE_TIMER_ENTITY.test(value);
   if (message.type === 'domusos/device_timers/get_state' || message.type === 'domusos/device_timers/subscribe') {
@@ -457,6 +469,14 @@ export function isValidDeviceTimerMessage(message: Record<string, unknown>) {
   }
   if (message.type === 'domusos/device_timers/cancel_timer') {
     return hasExactKeys(message, ['type', 'entity_id']) && isDevice(message.entity_id);
+  }
+  if (message.type === 'domusos/device_timers/schedule_timer') {
+    return hasExactKeys(message, ['type', 'entity_id', 'starts_at', 'minutes'])
+      && isDevice(message.entity_id)
+      && Number.isInteger(message.minutes) && Number(message.minutes) >= 1 && Number(message.minutes) <= 1440
+      && typeof message.starts_at === 'string' && message.starts_at.length <= 64
+      && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,6})?)?(?:Z|[+-]\d{2}:\d{2})$/.test(message.starts_at)
+      && Number.isFinite(Date.parse(message.starts_at));
   }
   return message.type === 'domusos/device_timers/set_timer'
     && hasExactKeys(message, ['type', 'entity_id', 'minutes']) && isDevice(message.entity_id)
@@ -482,6 +502,24 @@ export function isValidStatisticsMessage(message: Record<string, unknown>) {
       Object.prototype.hasOwnProperty.call(STATISTICS_UNITS, kind) && typeof unit === 'string' && STATISTICS_UNITS[kind].includes(unit));
 }
 
+const SECURITY_NOTIFICATION_CONFIG_KEYS = ['enabled', 'alarmTriggered', 'alarmStateChanges', 'doorLeftOpen', 'recipients'];
+
+export function isValidSecurityNotificationMessage(message: Record<string, unknown>) {
+  if (message.type === 'domusos/security_notifications/get_config' ||
+      message.type === 'domusos/security_notifications/test_notification') {
+    return hasExactKeys(message, ['type']);
+  }
+  if (message.type !== 'domusos/security_notifications/save_config' ||
+      !hasExactKeys(message, ['type', 'config', 'expected_revision']) ||
+      !Number.isSafeInteger(message.expected_revision) || Number(message.expected_revision) < 0 ||
+      !isRecord(message.config) || !hasExactKeys(message.config, SECURITY_NOTIFICATION_CONFIG_KEYS)) {
+    return false;
+  }
+  return SECURITY_NOTIFICATION_CONFIG_KEYS.slice(0, 4).every((key) => typeof (message.config as Record<string, unknown>)[key] === 'boolean') &&
+    Array.isArray(message.config.recipients) && message.config.recipients.length <= 32 &&
+    message.config.recipients.every((id: unknown) => typeof id === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(id));
+}
+
 export function validatePanelApiMessage(message: unknown): message is Record<string, unknown> {
   if (!isRecord(message) || typeof message.type !== 'string' || !HA_PANEL_ALLOWED_API_TYPES.has(message.type)) {
     return false;
@@ -491,6 +529,9 @@ export function validatePanelApiMessage(message: unknown): message is Record<str
   }
   if (message.type.startsWith('domusos/profile/')) {
     return isValidProfileMessage(message);
+  }
+  if (message.type.startsWith('domusos/security_notifications/')) {
+    return isValidSecurityNotificationMessage(message);
   }
   if (message.type.startsWith('domusos/access/')) {
     return isValidAccessMessage(message);
@@ -505,6 +546,10 @@ export function validatePanelApiMessage(message: unknown): message is Record<str
     return hasExactKeys(message, ['type']);
   }
   if (message.type === 'domusos/dashboard/get_house_context') {
+    return hasExactKeys(message, ['type']);
+  }
+  // Home Assistant's own config: the app reads only its version and the loaded components (haCoreConfig.ts).
+  if (message.type === 'get_config') {
     return hasExactKeys(message, ['type']);
   }
   // The bridge enforces closed payload shapes; the Climate backend validates modes, bounds and account rights.
@@ -552,6 +597,17 @@ export function validatePanelApiMessage(message: unknown): message is Record<str
   }
   if (message.type === 'person/create') {
     return isValidPersonCreateMessage(message);
+  }
+  if (message.type === 'domusos/irrigation/preview_legacy_migration') {
+    try {
+      return isRecord(message.config) && Number.isInteger(message.expected_revision) && Number(message.expected_revision) >= 0 &&
+        Object.keys(message).every((key) => ['type', 'config', 'expected_revision'].includes(key)) &&
+        JSON.stringify(message.config).length <= 100_000;
+    } catch { return false; }
+  }
+  if (message.type === 'domusos/irrigation/confirm_legacy_migration') {
+    return typeof message.token === 'string' && /^[a-f0-9]{32}$/.test(message.token) && message.confirmed === true &&
+      Object.keys(message).every((key) => ['type', 'token', 'confirmed'].includes(key));
   }
   if (message.type.startsWith('domusos/waste_collection/')) {
     if (message.type === 'domusos/waste_collection/get_config' ||

@@ -11,14 +11,15 @@ import type { HaConnectionStatus } from '../../hooks/useHaLiveConnection';
 import { useNotifications } from '../../context/NotificationProvider';
 import { useI18n } from '../../i18n/I18nProvider';
 import { DashboardProfileAvatar } from './DashboardProfileAvatar';
-import { DashboardNotificationsPanel } from './DashboardNotificationsPanel';
+import { LazyDashboardNotificationsPanel } from './LazyDashboardNotificationsPanel';
 import {
   getDashboardNavigationIcon,
-  isDashboardNavigationEntryActive,
-  PRIMARY_DASHBOARD_ROUTE_IDS,
+  normalizeDashboardNavigationPath,
   resolveDashboardNavigationEntries,
-  TOOL_DASHBOARD_ROUTE_IDS,
 } from './dashboardNavigation';
+import { isPathActiveForLocation } from '../../utils/navigationPathMatch';
+import { navigationBarRoutes, useNavigationBar } from '../../navigation/navigationBarPreferences';
+import { activeNavigationIndex } from '../../navigation/activeNavigation';
 
 type LeftSidebarProps = {
   isEditMode: boolean;
@@ -26,7 +27,6 @@ type LeftSidebarProps = {
   userAvatarAlt?: string;
   haStatus: HaConnectionStatus;
   quickPaths: SidebarQuickPath[];
-  selectedPathId?: string | null;
   activeRoute?: string;
   isSettingsActive?: boolean;
   canToggleEditMode: boolean;
@@ -43,7 +43,8 @@ type LeftSidebarProps = {
 
 const COMPACT_SIDEBAR_MAX_WIDTH_PX = 1535;
 const COMPACT_SIDEBAR_MAX_HEIGHT_PX = 760;
-const SIDEBAR_ROUTE_IDS = [...PRIMARY_DASHBOARD_ROUTE_IDS, ...TOOL_DASHBOARD_ROUTE_IDS] as const;
+// The active destination: a neutral fill with the shape of today and the icon in the colour of the text.
+const ACTIVE_ENTRY_CLASS = 'bg-[color:var(--ui-fill-secondary)] text-[color:var(--ui-text-primary)]';
 
 export function LeftSidebar({
   isEditMode,
@@ -51,7 +52,6 @@ export function LeftSidebar({
   userAvatarAlt,
   haStatus,
   quickPaths,
-  selectedPathId = null,
   activeRoute,
   isSettingsActive = false,
   canToggleEditMode,
@@ -85,9 +85,20 @@ export function LeftSidebar({
 
   const badgeValue = unreadCount > 99 ? '99+' : `${unreadCount}`;
   const { can } = useAccessControl();
-  const navigationQuickPaths = resolveDashboardNavigationEntries(quickPaths, SIDEBAR_ROUTE_IDS, t, can);
-  const isPathEntryActive = (entry: SidebarQuickPath) =>
-    isDashboardNavigationEntryActive({ entry, isEditMode, selectedPathId, activeRoute });
+  // Dashboard, then the entries chosen on this device (up to 7); the photo stays at the top.
+  const deviceEntries = useNavigationBar();
+  const navigationQuickPaths = resolveDashboardNavigationEntries(quickPaths, navigationBarRoutes(deviceEntries, 'side'), t, can);
+  // Edit belongs to the Dashboard: on the other pages it is not there (it stays while editing, to leave).
+  const isDashboardRoute =
+    !activeRoute ||
+    normalizeDashboardNavigationPath(activeRoute.split(/[?#]/, 1)[0]) === '/' ||
+    isPathActiveForLocation('/home', activeRoute);
+  const showEditToggle = isDashboardRoute || isEditMode;
+  // The entry of the page in view: the most precise one, or Casa for a function opened from Casa (REGOLE-app.md §3).
+  const activeIndex = activeNavigationIndex(navigationQuickPaths.map((entry) => entry.path), activeRoute, { casaForFunctions: true });
+  const isPathEntryActive = (entry: SidebarQuickPath) => navigationQuickPaths.indexOf(entry) === activeIndex;
+  // A function in Impostazioni (Clima, Rifiuti) lights Casa, not the gear as well.
+  const settingsActive = isSettingsActive && activeIndex < 0;
   const sidebarWidthClass = isCompactSidebar ? 'w-14 sm:w-[3.75rem] lg:w-[4.25rem]' : 'w-14 sm:w-16 lg:w-20';
   const sidebarPaddingClass = isCompactSidebar ? 'py-4 sm:py-5' : 'py-5 sm:py-7';
   const profileMarginClass = isCompactSidebar ? 'mb-5 sm:mb-6' : 'mb-8 sm:mb-10';
@@ -100,7 +111,7 @@ export function LeftSidebar({
 
   return (
     <>
-      <DashboardNotificationsPanel
+      <LazyDashboardNotificationsPanel
         isOpen={isNotificationsOpen}
         onClose={() => setIsNotificationsOpen(false)}
       />
@@ -140,7 +151,7 @@ export function LeftSidebar({
                 aria-current={active ? 'page' : undefined}
                 className={`group ${navButtonSizeClass} flex items-center justify-center transition-colors ${
                   active
-                    ? 'liquid-glass-selection text-[color:var(--ui-accent)]'
+                    ? ACTIVE_ENTRY_CLASS
                     : 'text-[color:var(--ui-text-secondary)] hover:text-[color:var(--ui-text-primary)] hover:bg-[color:var(--ui-fill-tertiary)]'
                 }`}
                 aria-label={t('navigation.open', { label: entry.label })}
@@ -156,6 +167,7 @@ export function LeftSidebar({
           })}
         </nav>
 
+        {showEditToggle ? (
         <div className={`relative ${isCompactSidebar ? 'mb-2' : 'mb-3'}`}>
           <button
             type="button"
@@ -182,6 +194,7 @@ export function LeftSidebar({
             <PencilLine size={utilityIconSize} />
           </button>
         </div>
+        ) : null}
 
         <div className={`relative ${isCompactSidebar ? 'mb-2' : 'mb-4'}`}>
           <button
@@ -212,12 +225,12 @@ export function LeftSidebar({
           onFocus={() => onPrefetchRoute?.('/settings')}
           onClick={onOpenSettings}
           className={`${navButtonSizeClass} flex items-center justify-center transition-colors ${
-            isSettingsActive
-              ? 'liquid-glass-selection text-[color:var(--ui-accent)]'
+            settingsActive
+              ? ACTIVE_ENTRY_CLASS
               : 'text-[color:var(--ui-text-secondary)] hover:text-[color:var(--ui-text-primary)] hover:bg-[color:var(--ui-fill-tertiary)]'
           }`}
           aria-label={t('navigation.settings.open')}
-          aria-current={isSettingsActive ? 'page' : undefined}
+          aria-current={settingsActive ? 'page' : undefined}
           title={t('navigation.settings')}
         >
           <Settings size={utilityIconSize} />

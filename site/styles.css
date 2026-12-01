@@ -3,7 +3,9 @@
  * source detection for this build. Only presentation/card utilities belong
  * in the public site; unrelated dashboard workspaces stay out of its CSS.
  */
-@import '../src/assets/index.css' source(none);
+@import 'tailwindcss' source(none);
+@config '../tailwind.config.js';
+@import '../build/presentation-shared.css';
 /* Only the presentation and the real cards it embeds need utilities. */
 @source './main.tsx';
 @source '../src/pages/BetaLandingPage.tsx';

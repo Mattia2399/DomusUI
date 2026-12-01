@@ -43,6 +43,7 @@ import { useDeviceExtras } from '../devices/cards/deviceExtrasContext';
 import { canHaveTimer } from '../devices/model/deviceTimer';
 import { useEntityRegistry, usePanelHouseContext, usePanelPlugEnergy, usePanelTechnicalEntities, useSecurityHistory } from '../devices/panels/panelData';
 import { dashboardHouseLookups } from '../../services/dashboardHouseContext';
+import { GlassSkeleton } from '../ui/GlassSkeleton';
 
 /* The shared panel a card of the Home opens, in place of its old content. */
 
@@ -52,7 +53,7 @@ const MediaPlayer = React.lazy(loadMediaPlayer);
 
 // The sheet keeps its height while a panel loads: the finger that opened it with
 // a long press is lifted over the sheet, not over the backdrop that would close it.
-const LOADING_SHEET = <div className="min-h-[60vh] md:min-h-0" aria-hidden="true" />;
+const LOADING_SHEET = <GlassSkeleton shape="card" className="min-h-[60vh] md:min-h-0" />;
 
 export function HomePanel(props: HomePanelProps) {
   const { activeDevice, lamp, climate, actions, embedded, onClose } = props;
@@ -131,9 +132,12 @@ export function HomePanel(props: HomePanelProps) {
       onAction: (action) => runLightAction(action, model, actions),
       onExtraAction: (action) => runHomeLightExtra(action, actions),
       timer: timerEntity ? deviceExtras?.timers[timerEntity] : undefined,
+      scheduledTimer: timerEntity ? deviceExtras?.scheduled?.[timerEntity] : undefined,
       timerNow: deviceExtras?.timerNow,
       onSetTimer:
         timerEntity && deviceExtras?.timersAvailable && deviceExtras.timerDomains.has('light') ? (minutes) => deviceExtras.setTimer(timerEntity, minutes) : undefined,
+      onScheduleTimer:
+        timerEntity && deviceExtras?.canScheduleTimer && deviceExtras.scheduleTimer && deviceExtras.timerDomains.has('light') ? (startsAt, minutes) => deviceExtras.scheduleTimer?.(timerEntity, startsAt, minutes) : undefined,
     };
     return <Panel kind="light" input={input} live={live} closeLabel={closeLabel} onClose={onClose} related={related} />;
   }
@@ -171,8 +175,10 @@ export function HomePanel(props: HomePanelProps) {
         onToggleProtected: deviceExtras?.canProtect && model.kind !== 'virtual' ? (value) => deviceExtras.setProtected(model.entityId, value) : undefined,
         energy: plugEnergy.energy,
         timer: deviceExtras?.timers[model.entityId],
+        scheduledTimer: deviceExtras?.scheduled?.[model.entityId],
         timerNow: deviceExtras?.timerNow,
         onSetTimer: deviceExtras?.timersAvailable && canHaveTimer(model) ? (minutes) => deviceExtras.setTimer(model.entityId, minutes) : undefined,
+        onScheduleTimer: deviceExtras?.canScheduleTimer && deviceExtras.scheduleTimer && canHaveTimer(model) ? (startsAt, minutes) => deviceExtras.scheduleTimer?.(model.entityId, startsAt, minutes) : undefined,
         // The panel asks by itself before turning off a protected plug.
         onAction: (action) => runDeviceAction(action, kind, actions),
       };
@@ -182,8 +188,10 @@ export function HomePanel(props: HomePanelProps) {
       model,
       roomName,
       timer: deviceExtras?.timers[model.entityId],
+      scheduledTimer: deviceExtras?.scheduled?.[model.entityId],
       timerNow: deviceExtras?.timerNow,
       onSetTimer: deviceExtras?.timersAvailable && canHaveTimer(model) ? (minutes) => deviceExtras.setTimer(model.entityId, minutes) : undefined,
+      onScheduleTimer: deviceExtras?.canScheduleTimer && deviceExtras.scheduleTimer && canHaveTimer(model) ? (startsAt, minutes) => deviceExtras.scheduleTimer?.(model.entityId, startsAt, minutes) : undefined,
       onAction: (action) => {
         if (action.type === 'turn_off' && deviceExtras) deviceExtras.guardTurnOff(model.entityId, model.name, () => runDeviceAction(action, kind, actions));
         else runDeviceAction(action, kind, actions);

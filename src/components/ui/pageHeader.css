@@ -1,0 +1,205 @@
+/*
+ * The header of every page and subpage: ‹ · title · tools, a small line under it, the round glass
+ * buttons and the chips. docs/design/app/REGOLE-app.md §2. Apart from pageKit.css so that a page
+ * which needs only the header (Rooms) does not load the measures of the other pages. It reads the
+ * tokens of the app (--ui-*) and of the controls; the black pill of the device tokens when they are there.
+ */
+
+/* ---------- The header: ‹ · title · tools, and a small line under it. ---------- */
+
+/* The line of detail stands right under the title: 4 px (REGOLE-app.md §2). */
+.page-header {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--ui-text-primary);
+  font-family: var(--ui-font-display);
+  /* The title of a subpage grows with the header, not with the window. */
+  container: page-header / inline-size;
+}
+
+.page-header-row {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 12px;
+}
+
+.page-header-title {
+  min-width: 0;
+  flex: 1;
+  margin: 0;
+  overflow: hidden;
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  outline: none;
+}
+
+.page-header-tools {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+}
+
+.page-header-detail {
+  margin: 0;
+  color: var(--ui-text-secondary);
+  font-family: var(--ui-font-system);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+/* With ‹ the detail starts under the title, not under ‹: 44 px of the button and 12 of the gap. */
+.page-header.has-back .page-header-detail {
+  padding-left: 56px;
+}
+
+/*
+ * A subpage: the title of the Settings pages, 17 px / 600 on a phone and 20 px on a wide header,
+ * with its line of detail at 13 px (REGOLE-app.md §2, decided on 18/11/2026). The row stays 44 px.
+ */
+/* The title/detail block shares the round button's center through the row's alignment. */
+.page-header-text {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.page-header.is-subpage .page-header-title {
+  flex: none;
+  font-size: 1.05rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+/* In the block of the title: no room to leave for ‹, it is already beside it. */
+.page-header.is-subpage .page-header-detail {
+  padding-left: 0;
+  font-size: 13px;
+}
+
+@container page-header (min-width: 640px) {
+  .page-header.is-subpage .page-header-title {
+    font-size: 1.25rem;
+  }
+}
+
+/* The round glass button: ‹, and the tools at the right (gear, pin, action). */
+.page-round-button {
+  display: flex;
+  height: 44px;
+  width: 44px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  padding: 0;
+  color: var(--ui-text-primary);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 160ms ease;
+}
+
+.page-round-button:active {
+  transform: scale(0.96);
+}
+
+/* Every icon of a round button: 20 px, stroke 2.4, as in the prototypes. */
+.page-round-button svg {
+  width: 20px;
+  height: 20px;
+  stroke-width: 2.4;
+}
+
+.page-round-button:focus-visible {
+  outline: 2px solid var(--control-focus);
+  outline-offset: 2px;
+}
+
+/* A tool that stays on (the pin of a function kept in the bar): in the colour of the function. */
+.page-round-button[aria-pressed='true'] {
+  border-color: transparent;
+  background: var(--fn-accent);
+  color: var(--fn-on-fill);
+}
+
+/* A chip of the header (floor, filter, "Modifica"): 44 px, radius 22, words 15/600, icon 16, 0 16 px. */
+.page-header-chip {
+  display: inline-flex;
+  height: 44px;
+  min-width: 0;
+  max-width: 100%;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 22px;
+  padding: 0 16px;
+  color: var(--ui-text-primary);
+  font-family: var(--ui-font-system);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 160ms ease;
+}
+
+.page-header-chip.is-static {
+  cursor: default;
+}
+
+.page-header-chip:not(.is-static):active {
+  transform: scale(0.96);
+}
+
+.page-header-chip:focus-visible {
+  outline: 2px solid var(--control-focus);
+  outline-offset: 2px;
+}
+
+.page-header-chip:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.page-header-chip-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.page-header-chip-icon {
+  display: flex;
+  flex: none;
+}
+
+.page-header-chip-icon svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 2.4;
+}
+
+/* The choice that stays on: the black pill, white in the dark theme (DESIGN.md §4). */
+/* The main action of a page of a function ("Nuovo" in Programmi): in its colour, as GlassButton pill. */
+.page-header-chip.is-accent {
+  border-color: transparent;
+  background: var(--fn-accent);
+  box-shadow: 0 10px 24px -14px var(--fn-accent);
+  color: var(--fn-on-fill);
+}
+
+.page-header-chip[aria-pressed='true'] {
+  border-color: transparent;
+  background: var(--dv-pill-on, var(--ui-text-primary));
+  color: var(--dv-pill-on-ink, var(--ui-bg-canvas));
+}

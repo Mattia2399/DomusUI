@@ -1,0 +1,133 @@
+/*
+ * The duration ring of the timer, with − and + at its sides. The arc is in the
+ * colour of the device, the neutral one of the controls outside a panel.
+ * docs/design/pannelli/timer.html
+ */
+
+.glass-duration-dial {
+  --dial-accent: var(--device-accent, var(--control-on));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.glass-duration-ring {
+  position: relative;
+  width: min(240px, 100%);
+  aspect-ratio: 1;
+  flex: 0 1 auto;
+  border-radius: 50%;
+  cursor: grab;
+  outline: none;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.glass-duration-ring.is-dragging {
+  cursor: grabbing;
+}
+
+.glass-duration-ring:focus-visible {
+  outline: 3px solid var(--control-focus);
+  outline-offset: 4px;
+}
+
+.glass-duration-ring > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.glass-duration-track,
+.glass-duration-under,
+.glass-duration-arc {
+  fill: none;
+  stroke-width: 26;
+}
+
+.glass-duration-track {
+  stroke: var(--control-track);
+}
+
+/* The hour already full, faint under the arc of the next one. */
+.glass-duration-under {
+  stroke: color-mix(in srgb, var(--dial-accent) 45%, transparent);
+}
+
+.glass-duration-arc {
+  stroke: var(--dial-accent);
+  stroke-linecap: round;
+}
+
+.glass-duration-tick {
+  stroke: var(--ui-text-tertiary);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.glass-duration-knob {
+  fill: var(--control-knob);
+  stroke: rgb(0 0 0 / 0.08);
+  stroke-width: 1;
+  filter: drop-shadow(0 2px 6px rgb(0 0 0 / 0.25));
+}
+
+.glass-duration-text {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  text-align: center;
+}
+
+.glass-duration-text > b {
+  color: var(--control-ink);
+  font-size: 30px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.glass-duration-text > span {
+  margin-top: 2px;
+  color: var(--control-ink-2);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.glass-duration-step {
+  display: flex;
+  height: var(--control-stepper-button);
+  width: var(--control-stepper-button);
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--control-track);
+  color: var(--control-ink);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.glass-duration-step > svg {
+  height: 20px;
+  width: 20px;
+  stroke-width: 2.4;
+}
+
+.glass-duration-step:focus-visible {
+  outline: 2px solid var(--control-focus);
+  outline-offset: 2px;
+}
+
+.glass-duration-step:disabled,
+.glass-duration-dial.is-disabled .glass-duration-ring {
+  cursor: default;
+  opacity: 0.4;
+}

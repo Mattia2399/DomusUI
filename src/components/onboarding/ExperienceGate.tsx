@@ -7,6 +7,8 @@ import {
   type SetupJourney,
 } from '../../services/setupJourney';
 import GlassLoader from '../ui/GlassLoader';
+import DeferredGlassLoader from '../ui/DeferredGlassLoader';
+import { loaderFunctionOfRoute } from '../../navigation/functionRoutes';
 import LazyLoadBoundary from '../common/LazyLoadBoundary';
 // Only the appearance hook: the setup screens load on their own, with setup.
 import { useDeviceAppearance } from './deviceAppearance';
@@ -27,6 +29,19 @@ export function isSetupRoute(pathname: string) {
   return normalized === '/setup' || normalized.startsWith('/setup/');
 }
 
+export function redirectFormerGalleryRoute(pathname: string): string | null {
+  const normalized = pathname.toLowerCase().replace(/\/+$/, '') || '/';
+  if (normalized === '/appgallery/irrigation' || normalized.startsWith('/appgallery/irrigation/')) {
+    return normalized.replace('/appgallery/irrigation', '/irrigation');
+  }
+  if (normalized === '/appgallery' || normalized === '/appgalley' || normalized === '/devices'
+    || normalized === '/appgallery/technical' || normalized.startsWith('/appgallery/technical/')
+    || normalized === '/appgallery/pool' || normalized.startsWith('/appgallery/pool/')) {
+    return '/casa';
+  }
+  return null;
+}
+
 export function shouldForceCompletedConfiguration(
   pathname: string,
   phase: SetupJourney['phase'],
@@ -36,20 +51,24 @@ export function shouldForceCompletedConfiguration(
   return new URLSearchParams(search).get('reconnect') === '1';
 }
 
-function DashboardLoading() {
+/**
+ * The first run shows the three app rings as soon as its lazy screen starts loading.
+ *
+ * A page of the app (`pathname`) starts with the loader of that page at once: the rings with the icon
+ * of its function (REGOLE-app.md §10, /security → the shield), where the page will show its own. When
+ * it goes, the loader of the page takes over the same wait without a gap (DeferredGlassLoader).
+ */
+function DashboardLoading({ pathname }: { pathname?: string }) {
   const appearance = useDeviceAppearance();
-  const { t } = useI18n();
+  const page = pathname !== undefined;
   return (
     <div
-      className={`apple-bg-main flex min-h-[100dvh] items-center justify-center ${
+      data-testid="app-start-loading"
+      className={`apple-bg-main flex min-h-[100dvh] items-center justify-center ${page ? 'glass-loader-start-area' : ''} ${
         appearance === 'light' ? 'dashboard-theme-light' : 'dashboard-theme-dark'
       }`}
     >
-      <GlassLoader
-        size="lg"
-        label={t('route.loading.title')}
-        description={t('route.loading.description')}
-      />
+      {page ? <DeferredGlassLoader fn={loaderFunctionOfRoute(pathname)} delayMs={0} /> : <GlassLoader />}
     </div>
   );
 }
@@ -82,6 +101,7 @@ export function ExperienceGate() {
     journey.phase,
     location.search,
   );
+  const formerGalleryDestination = redirectFormerGalleryRoute(location.pathname);
 
   useEffect(() => {
     if (journey.phase === 'done' && journey.mode === 'demo' && location.pathname === '/') {
@@ -92,6 +112,12 @@ export function ExperienceGate() {
   useEffect(() => {
     if (demoAsksToConnect) connectFromDemo();
   }, [connectFromDemo, demoAsksToConnect]);
+
+  useEffect(() => {
+    if (journey.phase === 'done' && formerGalleryDestination) {
+      navigate(`${formerGalleryDestination}${location.search}${location.hash}`, { replace: true });
+    }
+  }, [formerGalleryDestination, journey.phase, location.hash, location.search, navigate]);
 
   if (demoAsksToConnect) return <DashboardLoading />;
 
@@ -108,6 +134,10 @@ export function ExperienceGate() {
     );
   }
 
+  if (formerGalleryDestination) {
+    return <DashboardLoading pathname={formerGalleryDestination} />;
+  }
+
   if (journey.mode === 'demo' && !isDemoRouteAllowed(location.pathname)) {
     return (
       <LazyLoadBoundary fallback={<DashboardLoading />}>
@@ -122,7 +152,7 @@ export function ExperienceGate() {
     );
   }
 
-  const localizedRoutes = ['/home', '/rooms', '/consumi', '/settings', '/profile', '/support', '/setup', '/appgallery', '/appgalley'];
+  const localizedRoutes = ['/home', '/rooms', '/consumi', '/settings', '/profile', '/support', '/setup', '/irrigation'];
   const normalizedPath = location.pathname.toLowerCase().replace(/\/+$/, '') || '/';
   const routeIsLocalized = normalizedPath === '/' || localizedRoutes.some(
     (path) => normalizedPath === path || normalizedPath.startsWith(`${path}/`),
@@ -144,7 +174,7 @@ export function ExperienceGate() {
   }
 
   return (
-    <LazyLoadBoundary fallback={<DashboardLoading />}>
+    <LazyLoadBoundary fallback={<DashboardLoading pathname={location.pathname} />}>
       <DashboardPage />
     </LazyLoadBoundary>
   );

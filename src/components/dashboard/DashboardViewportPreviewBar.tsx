@@ -1,8 +1,8 @@
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { Monitor, Scan, Smartphone, Tablet } from 'lucide-react';
 import type { DashboardGridBreakpoint } from '../../types/widgetTypeLayout';
 import GlassSegmentSelect, { type GlassSegmentOption } from '../ui/GlassSegmentSelect';
-import type { DashboardViewportPreviewMode } from './dashboardViewport';
+import { DASHBOARD_VIEWPORT_PREVIEW_MODES, type DashboardViewportPreviewMode } from './dashboardViewport';
 import { useI18n } from '../../i18n/I18nProvider';
 
 const PREVIEW_ICONS = {
@@ -31,13 +31,12 @@ export function DashboardViewportPreviewBar({
   desktopActions,
 }: DashboardViewportPreviewBarProps) {
   const { t } = useI18n();
-  const options: readonly GlassSegmentOption<DashboardViewportPreviewMode>[] = [
-    { value: 'auto', label: t('home.preview.auto'), ariaLabel: t('home.preview.autoAria'), title: t('home.preview.autoTitle') },
-    { value: 'desktop', label: t('home.preview.desktop'), ariaLabel: t('home.preview.desktopAria'), title: t('home.preview.desktopTitle') },
-    { value: 'tablet', label: t('home.preview.tablet'), ariaLabel: t('home.preview.tabletAria'), title: t('home.preview.tabletTitle') },
-    { value: 'compact', label: t('home.preview.compact'), ariaLabel: t('home.preview.compactAria'), title: t('home.preview.compactTitle') },
-    { value: 'mobile', label: t('home.preview.mobile'), ariaLabel: t('home.preview.mobileAria'), title: t('home.preview.mobileTitle') },
-  ];
+  const options: readonly GlassSegmentOption<DashboardViewportPreviewMode>[] = DASHBOARD_VIEWPORT_PREVIEW_MODES.map((mode) => ({
+    value: mode,
+    label: t(`home.preview.${mode}`),
+    ariaLabel: t(`home.preview.${mode}Aria`),
+    title: t(`home.preview.${mode}Title`),
+  }));
   const previewOptions = availableModes
     ? options.filter((option) => availableModes.includes(option.value))
     : options;
@@ -79,19 +78,15 @@ export function DashboardViewportPreviewBar({
         <strong className="text-[color:var(--ui-text-primary)]">{canvasBreakpoint.toUpperCase()}</strong>
       </span>
 
-      {primaryAction ? (
-        <>
-          <span aria-hidden className="h-5 w-px shrink-0 bg-[color:var(--ui-separator)]" />
-          <div className="flex min-w-0 items-center">{primaryAction}</div>
-        </>
-      ) : null}
-
-      {desktopActions ? (
-        <>
-          <span aria-hidden className="hidden h-5 w-px shrink-0 bg-[color:var(--ui-separator)] lg:block" />
-          <div className="hidden min-w-0 items-center lg:flex">{desktopActions}</div>
-        </>
-      ) : null}
+      {([
+        [primaryAction, 'h-5 w-px shrink-0 bg-[color:var(--ui-separator)]', 'flex min-w-0 items-center'],
+        [desktopActions, 'hidden h-5 w-px shrink-0 bg-[color:var(--ui-separator)] lg:block', 'hidden min-w-0 items-center lg:flex'],
+      ] as const).map(([action, separatorClass, wrapperClass], index) => action ? (
+        <Fragment key={index}>
+          <span aria-hidden className={separatorClass} />
+          <div className={wrapperClass}>{action}</div>
+        </Fragment>
+      ) : null)}
     </div>
   );
 }

@@ -1,0 +1,72 @@
+/*
+ * The days as tiles that scroll sideways, up to the edges of the sheet.
+ * The chosen one is in the colour of the device. docs/design/pannelli/timer.html
+ */
+
+.glass-day-strip {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  margin: 0 -16px;
+  padding: 2px 16px;
+  scroll-padding-inline: 16px;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+}
+
+.glass-day-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.glass-day-strip-day {
+  display: flex;
+  height: 76px;
+  width: 62px;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  border-radius: 18px;
+  background: var(--control-track);
+  color: var(--control-ink);
+  scroll-snap-align: start;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.glass-day-strip-day > span {
+  color: var(--control-ink-2);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.glass-day-strip-day > b {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.glass-day-strip-day > small {
+  color: var(--ui-text-tertiary);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.glass-day-strip-day.is-on {
+  background: var(--device-accent, var(--control-on));
+  color: var(--device-accent-ink, var(--control-on-ink));
+}
+
+.glass-day-strip-day.is-on > span,
+.glass-day-strip-day.is-on > small {
+  color: inherit;
+  opacity: 0.85;
+}
+
+.glass-day-strip-day:focus-visible {
+  outline: 2px solid var(--control-focus);
+  outline-offset: 2px;
+}
+
+.glass-day-strip.is-disabled {
+  opacity: 0.4;
+}

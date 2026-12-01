@@ -26,6 +26,8 @@ export type GlassTextInputProps = GlassControlState & TextLimits & {
   label: string;
   value: string;
   onCommit: (value: string) => void;
+  /** Every change while writing, for a form that checks as you type (a name already used); saving stays onCommit. */
+  onInput?: (value: string) => void;
   clearLabel: string;
   placeholder?: string;
   describeProblem: (problem: GlassTextProblem) => string;
@@ -37,7 +39,7 @@ export type GlassTextInputProps = GlassControlState & TextLimits & {
 };
 
 /* A field of one line, with its count and the way to empty it. Enter saves; a wrong text is explained and not sent. */
-export function GlassTextInput({ label, value, onCommit, clearLabel, placeholder, describeProblem, type = 'text', trailing, minLength, maxLength, pattern, size = 'group', className, disabled, pending, error }: GlassTextInputProps) {
+export function GlassTextInput({ label, value, onCommit, onInput, clearLabel, placeholder, describeProblem, type = 'text', trailing, minLength, maxLength, pattern, size = 'group', className, disabled, pending, error }: GlassTextInputProps) {
   const state = { disabled, pending, error };
   const blocked = controlBlocked(state);
   const id = React.useId();
@@ -68,6 +70,7 @@ export function GlassTextInput({ label, value, onCommit, clearLabel, placeholder
           onChange={(event) => {
             setText(event.target.value);
             setProblem(null);
+            onInput?.(event.target.value);
           }}
           onBlur={save}
           onKeyDown={(event) => {
@@ -75,7 +78,7 @@ export function GlassTextInput({ label, value, onCommit, clearLabel, placeholder
           }}
         />
         {text && !blocked ? (
-          <button type="button" aria-label={clearLabel} onPointerDown={(event) => event.preventDefault()} onClick={() => setText('')}>
+          <button type="button" aria-label={clearLabel} onPointerDown={(event) => event.preventDefault()} onClick={() => { setText(''); onInput?.(''); }}>
             <X size={16} strokeWidth={2.4} aria-hidden="true" />
           </button>
         ) : null}

@@ -174,6 +174,7 @@ ACTION_CONTRACT_LIST: tuple[ActionContract, ...] = (
     _ws("device_timers/get_state", "devices.timers", _R),
     _ws("device_timers/subscribe", "devices.timers", _R),
     _ws("device_timers/set_timer", "devices.timers", _C),
+      _ws("device_timers/schedule_timer", "devices.timers", _C),
     _ws("device_timers/cancel_timer", "devices.timers", _C),
     # --- Energy ----------------------------------------------------------------------------
     _ws("energy/get_state", "energy.view"),
@@ -205,13 +206,21 @@ ACTION_CONTRACT_LIST: tuple[ActionContract, ...] = (
     _ws("irrigation/subscribe", "irrigation.view", _R),
     _ws("irrigation/save_config", "irrigation.manage", _A),
     _ws("irrigation/prepare_legacy_removal", "irrigation.manage", _A),
+    _ws("irrigation/preview_legacy_migration", "irrigation.manage", _A),
+    _ws("irrigation/confirm_legacy_migration", "irrigation.manage", _A),
     _ws("irrigation/start_zone", "irrigation.control", _C),
+    _ws("irrigation/start_program", "irrigation.control", _C),
+    _ws("irrigation/skip_next", "irrigation.control", _C),
+    _ws("irrigation/cancel_skip", "irrigation.control", _C),
     _ws("irrigation/stop_zone", "irrigation.control", _C),
     _ws("irrigation/pause", "irrigation.control", _C),
     _ws("irrigation/resume", "irrigation.control", _C),
     _ws("irrigation/stop_all", "irrigation.control", _C),
     # The house's own automations run these with no user (Q10): the only unattributed opt-in.
     _service("start_irrigation_zone", "irrigation.control", _C, allow_unattributed_ha_context=True),
+    _service("start_irrigation_program", "irrigation.control", _C, allow_unattributed_ha_context=True),
+    _service("skip_next_irrigation", "irrigation.control", _C, allow_unattributed_ha_context=True),
+    _service("cancel_irrigation_skip", "irrigation.control", _C, allow_unattributed_ha_context=True),
     _service("stop_irrigation_zone", "irrigation.control", _C, allow_unattributed_ha_context=True),
     _service("pause_irrigation", "irrigation.control", _C, allow_unattributed_ha_context=True),
     _service("resume_irrigation", "irrigation.control", _C, allow_unattributed_ha_context=True),
@@ -230,6 +239,10 @@ ACTION_CONTRACT_LIST: tuple[ActionContract, ...] = (
     _ws("waste_collection/preview", "waste.view"),
     _ws("waste_collection/save_config", "waste.manage", _A),
     _ws("waste_collection/test_notification", "waste.manage", _A),
+    # --- Security alerts (shared house configuration, HA administrators) -------------------
+    _ws("security_notifications/get_config", "security.manage", _A, enforced=True),
+    _ws("security_notifications/save_config", "security.manage", _A, enforced=True),
+    _ws("security_notifications/test_notification", "security.manage", _A, enforced=True),
 )
 
 ACTION_CONTRACTS: Mapping[str, ActionContract] = {contract.id: contract for contract in ACTION_CONTRACT_LIST}

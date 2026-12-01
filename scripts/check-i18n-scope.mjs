@@ -10,6 +10,24 @@ const ignoredFiles = [
   // Development-only visual lab, loaded exclusively behind import.meta.env.DEV.
   /GridTestView\.tsx$/,
 ];
+/*
+ * Development-only screens, never in a production bundle: each one is reached only through an
+ * import.meta.env.DEV gate. A new production import of any of them must remove it from this list.
+ */
+const developmentOnlyPaths = [
+  // App.tsx: ComponentsLab, PageKitLab and DevicesLab load only when import.meta.env.DEV.
+  /src\/pages\/dev\//,
+  /src\/pages\/DevicesLab\.tsx$/,
+  // MainBoard.tsx: GRID_ENGINE_2_PREVIEW_DIAGNOSTIC_ENABLED is import.meta.env.DEV && VITE_GRID_ENGINE_2_PREVIEW_DIAGNOSTIC.
+  /src\/components\/dashboard\/gridEngine2\/GridEditorPreviewDialog\.tsx$/,
+  /src\/components\/dashboard\/gridEngine2\/GridStructuralAdoptionPanel\.tsx$/,
+  // Imported only by GridEditorPreviewDialog and GridTestView (both development-only).
+  /src\/components\/dashboard\/gridEngine2\/GridEngineLab\.tsx$/,
+  /src\/components\/dashboard\/gridEngine2\/GridGestureCanvas\.tsx$/,
+  // Imported only by GridTestView.
+  /src\/components\/dashboard\/gridEngine2\/ShadowInspector\.tsx$/,
+];
+const isDevelopmentOnly = (file) => developmentOnlyPaths.some((rule) => rule.test(file.replaceAll('\\', '/')));
 const translatedCalls = new Set([
   't',
   'c',
@@ -83,7 +101,9 @@ function isCandidate(node) {
   return italian.test(literalText(node).replace(/\s+/g, ' ').trim());
 }
 
-for (const file of roots.flatMap(filesIn)) {
+const allFiles = roots.flatMap(filesIn);
+const skippedDevelopmentOnly = allFiles.filter(isDevelopmentOnly);
+for (const file of allFiles.filter((candidate) => !isDevelopmentOnly(candidate))) {
   const source = fs.readFileSync(file, 'utf8');
   const sourceFile = ts.createSourceFile(
     file,
@@ -105,6 +125,7 @@ for (const file of roots.flatMap(filesIn)) {
   visit(sourceFile);
 }
 
+console.log(`Skipped ${skippedDevelopmentOnly.length} development-only files (import.meta.env.DEV gates).`);
 if (findings.length) {
   console.error(`Found ${findings.length} possible untranslated Italian UI strings:\n${findings.join('\n')}`);
   process.exitCode = 1;

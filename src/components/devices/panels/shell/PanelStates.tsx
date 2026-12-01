@@ -2,6 +2,7 @@ import React from 'react';
 import { clsx } from 'clsx';
 import { AlertCircle, BatteryLow, Clock3 } from 'lucide-react';
 import { usePanelLiveTranslations } from '../../../../i18n/panelLiveTranslations';
+import { GlassLoader } from '../../../ui/GlassLoader';
 import './panelStates.css';
 
 /* A device has this long to confirm a command, then the panel says it has not answered. */
@@ -107,7 +108,7 @@ export function PanelStates({ state }: { state: PanelStateValue }) {
     }
     return (
       <div className={clsx('panel-state is-waiting')} role="status">
-        <span className="panel-state-spin" aria-hidden="true" />
+        <GlassLoader size="sm" />
         <span>
           <b>{pt('lvSent')}</b>
           <span>{pt('lvWaiting')}</span>

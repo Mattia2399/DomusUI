@@ -24,6 +24,8 @@ export type GlassNumberInputProps = GlassControlState & Limits & {
   label: string;
   value: number | null | undefined;
   onValueChange: (value: number) => void;
+  /** The current draft, or null when invalid; useful when a surrounding form has a Save action. */
+  onDraftChange?: (value: number | null) => void;
   unit?: string;
   /** Under the field while all is well: "Da 1,5 a 10 kW". */
   hint?: React.ReactNode;
@@ -34,7 +36,7 @@ export type GlassNumberInputProps = GlassControlState & Limits & {
 };
 
 /* A field to write a number in. Enter or leaving it confirms; a wrong number is explained and never sent. */
-export function GlassNumberInput({ label, value, onValueChange, min, max, step, unit, hint, describeProblem, size = 'group', className, disabled, pending, error }: GlassNumberInputProps) {
+export function GlassNumberInput({ label, value, onValueChange, onDraftChange, min, max, step, unit, hint, describeProblem, size = 'group', className, disabled, pending, error }: GlassNumberInputProps) {
   const state = { disabled, pending, error };
   const id = React.useId();
   const shown = value === null || value === undefined ? '' : String(value);
@@ -68,6 +70,8 @@ export function GlassNumberInput({ label, value, onValueChange, min, max, step, 
           onChange={(event) => {
             setText(event.target.value);
             setProblem(null);
+            const checked = checkNumber(event.target.value, { min, max, step });
+            onDraftChange?.('value' in checked ? checked.value : null);
           }}
           onBlur={confirm}
           onKeyDown={(event) => {

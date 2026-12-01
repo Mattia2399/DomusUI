@@ -1,0 +1,61 @@
+/*
+ * The sheet of the timer, as in docs/design/pannelli/timer.html: the parts one
+ * under the other, 18 px apart, the ring in the middle.
+ */
+
+.timer-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding-top: 2px;
+  color: var(--control-ink);
+}
+
+.timer-sheet > * {
+  flex-shrink: 0;
+}
+
+.timer-sheet-when {
+  width: 100%;
+}
+
+.timer-sheet-when > * {
+  flex: 1;
+}
+
+/* The small title of a part, as in the prototype. */
+.timer-sheet-section {
+  margin: 0 0 -10px 4px;
+  color: var(--control-ink-2);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.timer-sheet-quick.glass-chips {
+  justify-content: center;
+}
+
+.timer-sheet-quick .glass-chip.is-on {
+  background: var(--control-on);
+  color: var(--control-on-ink);
+}
+
+/* What will happen; in red when the moment cannot be. */
+.timer-sheet-sentence {
+  margin: 0;
+  color: var(--control-ink-2);
+  font-size: 15px;
+  font-weight: 500;
+  text-align: center;
+}
+
+.timer-sheet-sentence.is-invalid {
+  color: var(--state-error);
+}
+
+.timer-sheet-cancel.glass-btn {
+  align-self: center;
+  color: var(--state-error);
+}

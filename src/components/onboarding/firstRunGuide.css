@@ -154,6 +154,8 @@
   .frg-sheet.is-top {
     top: calc(env(safe-area-inset-top) + 12px);
     bottom: auto;
+    /* Over the sheet of the panel it explains (PanelSheet, up to 260 and 261): both on document.body. */
+    z-index: 262;
     animation-name: frg-down;
   }
 }

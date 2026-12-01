@@ -24,6 +24,8 @@ MAX_METADATA_BYTES = 4096
 SLUG_PATTERN = re.compile(r"^[a-z0-9][a-z0-9_]{0,63}$")
 # Person internal ids are uuid hex strings in Home Assistant; the pattern only rejects unsafe input.
 PERSON_ID_PATTERN = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+MDI_ICON_PATTERN = re.compile(r"^mdi:[a-z0-9]+(?:-[a-z0-9]+)*$")
+HEX_COLOR_PATTERN = re.compile(r"^#[0-9a-fA-F]{6}$")
 
 # Categories travel with the request for future preferences; in V1 they never change routing.
 CATEGORIES = frozenset({"default", "waste", "security", "energy", "irrigation", "calendar", "urgent"})
@@ -147,6 +149,20 @@ def _metadata(value: Any) -> Mapping[str, Any] | None:
 
 
 @dataclass(frozen=True, slots=True)
+class NotificationAppearance:
+    """Platform-independent, validated visual hints for a notification."""
+
+    icon: str | None = None
+    color: str | None = None
+
+    def __post_init__(self) -> None:
+        if self.icon is not None and (not isinstance(self.icon, str) or not MDI_ICON_PATTERN.fullmatch(self.icon)):
+            raise InvalidNotificationRequestError("appearance icon must be an mdi: slug")
+        if self.color is not None and (not isinstance(self.color, str) or not HEX_COLOR_PATTERN.fullmatch(self.color)):
+            raise InvalidNotificationRequestError("appearance color must be #RRGGBB")
+
+
+@dataclass(frozen=True, slots=True)
 class NotificationRequest:
     """What a Domus feature asks the router to deliver.
 
@@ -162,6 +178,7 @@ class NotificationRequest:
     title: str | None = None
     dedupe_key: str | None = None
     metadata: Mapping[str, Any] | None = field(default=None, compare=False, repr=False)
+    appearance: NotificationAppearance | None = None
 
     @classmethod
     def create(
@@ -174,11 +191,14 @@ class NotificationRequest:
         title: str | None = None,
         dedupe_key: str | None = None,
         metadata: Mapping[str, Any] | None = None,
+        appearance: NotificationAppearance | None = None,
     ) -> NotificationRequest:
         """Validate a request; raise ``InvalidNotificationRequestError`` when it is not acceptable."""
         category = _slug(category, "category")
         if category not in CATEGORIES:
             raise InvalidNotificationRequestError("unknown category")
+        if appearance is not None and not isinstance(appearance, NotificationAppearance):
+            raise InvalidNotificationRequestError("appearance must be NotificationAppearance")
         return cls(
             recipients=_recipients(recipients),
             source=_slug(source, "source"),
@@ -187,6 +207,7 @@ class NotificationRequest:
             title=_text(title, "title", MAX_TITLE_LENGTH, required=False),
             dedupe_key=_text(dedupe_key, "dedupe_key", MAX_DEDUPE_KEY_LENGTH, required=False),
             metadata=_metadata(metadata),
+            appearance=appearance,
         )
 
     def __repr__(self) -> str:
@@ -252,6 +273,29 @@ class DispatchResult:
     def as_dict(self) -> dict[str, Any]:
         """Serialize for diagnostics."""
         return {"request_id": self.request_id, "results": [result.as_dict() for result in self.results]}
+
+
+def overall_status(result: DispatchResult) -> str:
+    """One word for a multi-person delivery, without exposing device targets."""
+    statuses = [item.status for item in result.results]
+    if statuses and all(status is RecipientStatus.DELIVERED for status in statuses):
+        return "delivered"
+    if any(status in (RecipientStatus.DELIVERED, RecipientStatus.PARTIAL) for status in statuses):
+        return "partial"
+    if any(status is RecipientStatus.FAILED for status in statuses):
+        return "failed"
+    return "skipped"
+
+
+def person_summary(result: DispatchResult) -> list[dict[str, Any]]:
+    """Per-person result suitable for an administrator, with no device detail."""
+    summary: list[dict[str, Any]] = []
+    for item in result.results:
+        entry: dict[str, Any] = {"person_id": item.person_id, "status": item.status.value}
+        if item.reason is not None:
+            entry["reason"] = item.reason.value
+        summary.append(entry)
+    return summary
 
 
 def summarize(person_id: str | None, devices: Sequence[DeviceDeliveryResult]) -> RecipientResult:

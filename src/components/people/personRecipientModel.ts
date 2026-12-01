@@ -1,5 +1,5 @@
 /**
- * Pure model of the person recipient picker.
+ * Pure model of the list of people to notify (PersonRecipientList).
  *
  * Identity is always the Home Assistant internal person id. Names and pictures
  * are read live, only from the exact entity the server named, and only for
@@ -11,7 +11,7 @@ import type { PersonRecipient, RecipientReadiness } from '../../services/profile
 
 export type PersonStates = Record<string, { rawAttributes?: Record<string, unknown> } | undefined>;
 
-/** `removed`: a selected id the server no longer lists. Only the picker creates it. */
+/** `removed`: a selected id the server no longer lists. Only the list creates it. */
 export type RecipientRowStatus = RecipientReadiness | 'removed';
 
 export type RecipientRow = {
@@ -23,8 +23,6 @@ export type RecipientRow = {
   /** Can be chosen as a new recipient. */
   canAdd: boolean;
 };
-
-export type RecipientTone = 'success' | 'warning' | 'muted';
 
 export const STATUS_COPY: Record<RecipientRowStatus, PersonRecipientCopyKey> = {
   ready: 'status.ready',
@@ -48,12 +46,6 @@ export const STATUS_HINT: Partial<Record<RecipientRowStatus, PersonRecipientCopy
   removed: 'removedHint',
 };
 
-export function statusTone(status: RecipientRowStatus): RecipientTone {
-  if (status === 'ready') return 'success';
-  if (status === 'ambiguous' || status === 'removed' || status === 'temporarily_unavailable') return 'warning';
-  return 'muted';
-}
-
 const text = (value: unknown) => (typeof value === 'string' && value.trim() ? value.trim() : null);
 
 /** Name and picture of exactly one entity; nothing is looked up by similarity. */
@@ -71,22 +63,6 @@ export function entityForPersonId(states: PersonStates, personId: string): strin
     ([entityId, state]) => entityId.startsWith('person.') && state?.rawAttributes?.id === personId,
   );
   return matches.length === 1 ? matches[0][0] : null;
-}
-
-/**
- * What the summary can say about a selected id before the list is loaded,
- * from the person states alone: its one entity, or that several share it,
- * or that none carries it right now.
- */
-export function summaryPresence(states: PersonStates, personId: string): {
-  entityId: string | null;
-  problem: 'ambiguous' | 'missing' | null;
-} {
-  const matches = Object.entries(states).filter(
-    ([entityId, state]) => entityId.startsWith('person.') && state?.rawAttributes?.id === personId,
-  );
-  if (matches.length === 1) return { entityId: matches[0][0], problem: null };
-  return { entityId: null, problem: matches.length > 1 ? 'ambiguous' : 'missing' };
 }
 
 // Ready first, then everyone else who can be chosen, then what needs attention.

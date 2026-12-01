@@ -1,0 +1,168 @@
+/*
+ * The controls of the timer. In place of the slider they stand in the middle of
+ * its space, like Colore; in the column and in the dialog they are a group.
+ * docs/design/pannelli/timer.html, docs/design/app/REGOLE-app.md §9
+ */
+
+.panel-timer {
+  display: flex;
+  width: 100%;
+  max-width: 360px;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  margin: auto;
+  color: var(--control-ink);
+}
+
+.panel-timer.is-group {
+  max-width: none;
+  margin: 0;
+  gap: 10px;
+}
+
+.panel-timer-head {
+  margin: 0;
+  color: var(--control-ink-2);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* Four quick choices on one row, as wide as the controls. */
+.panel-timer-quick.glass-chips {
+  display: grid;
+  width: 100%;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.panel-timer-quick .glass-chip {
+  min-width: 0;
+  padding: 0 8px;
+}
+
+.panel-timer-pills {
+  display: grid;
+  width: 100%;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.panel-timer-pills.is-one {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.panel-timer-pill.glass-btn {
+  min-width: 0;
+  padding: 0 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.panel-timer.is-group .panel-timer-pill.glass-btn {
+  height: var(--control-pill-height-dialog);
+  font-size: 14px;
+}
+
+.panel-timer-pill-icon {
+  display: flex;
+  flex: none;
+}
+
+.panel-timer-pill-icon > svg {
+  height: 15px;
+  width: 15px;
+  stroke-width: 2.2;
+}
+
+/* A timer running or to come: the ring or the calendar, and what will happen. */
+.panel-timer-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 8px;
+  text-align: center;
+}
+
+.panel-timer.is-group .panel-timer-state {
+  width: 100%;
+  flex-direction: row;
+  gap: 14px;
+  margin-bottom: 2px;
+  padding: 0 4px;
+  text-align: left;
+}
+
+.panel-timer-ring {
+  display: flex;
+  --mini-ring-size: 120px;
+}
+
+.panel-timer.is-group .panel-timer-ring {
+  --mini-ring-size: 56px;
+}
+
+.panel-timer-ring .glass-mini-ring circle {
+  stroke-width: 5;
+}
+
+.panel-timer-calendar {
+  display: flex;
+  height: 120px;
+  width: 120px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--control-track);
+  color: var(--device-accent);
+}
+
+.panel-timer-calendar > svg {
+  height: 44px;
+  width: 44px;
+  stroke-width: 2;
+}
+
+.panel-timer.is-group .panel-timer-calendar {
+  height: 56px;
+  width: 56px;
+}
+
+.panel-timer.is-group .panel-timer-calendar > svg {
+  height: 22px;
+  width: 22px;
+  stroke-width: 2.2;
+}
+
+.panel-timer-text {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+}
+
+.panel-timer-text > b {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.panel-timer-text > span {
+  color: var(--control-ink-2);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.panel-timer.is-group .panel-timer-text {
+  gap: 2px;
+}
+
+.panel-timer.is-group .panel-timer-text > b {
+  font-size: 17px;
+}
+
+.panel-timer.is-group .panel-timer-text > span {
+  font-size: 14px;
+}

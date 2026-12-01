@@ -9,6 +9,7 @@ import { LookPicker } from '../editor/LookPicker';
 import { moveItem } from '../editor/ReorderList';
 import { GlassButton } from '../ui/GlassButton';
 import { GlassConfirm } from '../ui/GlassConfirm';
+import { GlassSkeleton } from '../ui/GlassSkeleton';
 import { GlassSegmented } from '../ui/GlassSegmented';
 import { GlassTextInput } from '../ui/GlassTextInput';
 import type { MockEntityStateMap } from '../../types/ha';
@@ -66,7 +67,7 @@ export function ControlDetail({ row, rows, widget, haStates, entities, lookName,
 
       {preview ? (
         <div className="panel-editor-control-preview" inert aria-label={words('controlPreview')}>
-          <React.Suspense fallback={<div className="panel-editor-wait is-small" aria-busy="true" />}>{preview}</React.Suspense>
+          <React.Suspense fallback={<GlassSkeleton shape="rows" count={1} />}>{preview}</React.Suspense>
         </div>
       ) : null}
 

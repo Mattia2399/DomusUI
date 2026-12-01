@@ -168,7 +168,37 @@ class DomusCalendarEntity(CalendarEntity):
         end_local = dt_util.as_local(end_date)
         day = start_local.date()
         events: list[CalendarEvent] = []
-        zones = self._irrigation_manager.document.get("zones", [])
+        document = self._irrigation_manager.document
+        zones = document.get("zones", [])
+        programs = document.get("programs")
+        if isinstance(programs, list):
+            percent = int(document.get("settings", {}).get("seasonalPercent", 100))
+            maximum = int(document.get("settings", {}).get("maximumManualDurationMin", 60))
+            skipped = {item.get("occurrenceId") for item in document.get("skips", [])}
+            while day <= end_local.date():
+                token = WEEKDAY_TOKENS[day.weekday()]
+                for program in programs:
+                    if not program.get("enabled") or token not in program.get("days", []):
+                        continue
+                    start_time = str(program["startTime"])
+                    occurrence_id = f"program:{program['id']}:{day.isoformat()}:{start_time}"
+                    if occurrence_id in skipped:
+                        continue
+                    hour, minute = (int(part) for part in start_time.split(":", 1))
+                    event_start = datetime.combine(day, time(hour, minute), tzinfo=timezone)
+                    duration = sum(max(1, min(maximum, (int(step["minutes"]) * percent + 50) // 100))
+                                   for step in program["zones"])
+                    event_end = event_start + timedelta(minutes=duration)
+                    if event_end <= start_local or event_start >= end_local:
+                        continue
+                    events.append(CalendarEvent(
+                        start=event_start, end=event_end,
+                        summary=f"{program['name']} · Irrigation",
+                        description="Domus Core Irrigation · read-only",
+                        uid=f"{IRRIGATION_UID_PREFIX}{program['id']}:{day.isoformat()}:{start_time}",
+                    ))
+                day += timedelta(days=1)
+            return events
         while day <= end_local.date():
             token = WEEKDAY_TOKENS[day.weekday()]
             for zone in zones:

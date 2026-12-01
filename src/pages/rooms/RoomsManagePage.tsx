@@ -1,7 +1,6 @@
 import React from 'react';
 import {
   ChevronDown,
-  ChevronLeft,
   ChevronRight,
   ChevronUp,
   Droplet,
@@ -17,6 +16,7 @@ import {
 } from 'lucide-react';
 import { clsx } from 'clsx';
 import GlassSegmentSelect from '../../components/ui/GlassSegmentSelect';
+import { PageHeader, PageHeaderChip } from '../../components/ui/PageHeader';
 import GlassToggle from '../../components/ui/GlassToggle';
 import type { RoomTab } from '../../components/rooms/roomsDirectory';
 import { useDevicesTranslations, type DevicesTranslationKey } from '../../i18n/devicesTranslations';
@@ -160,30 +160,25 @@ export function RoomsManagePage({
   return (
     <div ref={pageRef} className="rooms-page" role="dialog" aria-modal="true" aria-labelledby="rooms-manage-title" data-testid="rooms-manage">
       <div className="rooms-page-inner">
-        <div className="flex items-center justify-between gap-3">
-          <button type="button" className="dv-glass rooms-pill inline-flex !h-11 items-center gap-1.5 !rounded-[22px] !pl-2.5 !pr-4 !text-[15px]" onClick={onClose}>
-            <ChevronLeft size={18} strokeWidth={2.4} aria-hidden="true" />
-            <span className="max-w-[40vw] truncate">{currentRoom?.name ?? rt('close')}</span>
-          </button>
-          {tab === 'rooms' && canManageRooms ? (
-            <button type="button" className="dv-glass rooms-pill inline-flex !h-11 items-center gap-1.5 !rounded-[22px] !pl-3 !pr-4 !text-[15px]" onClick={onNewRoom}>
-              <Plus size={16} strokeWidth={2.4} aria-hidden="true" />
-              {rt('newRoom')}
-            </button>
-          ) : tab === 'floors' && canManageFloors ? (
-            <button type="button" className="dv-glass rooms-pill inline-flex !h-11 items-center gap-1.5 !rounded-[22px] !pl-3 !pr-4 !text-[15px]" disabled={busy} onClick={onNewFloor}>
-              <Plus size={16} strokeWidth={2.4} aria-hidden="true" />
-              {rt('newFloor')}
-            </button>
-          ) : null}
-        </div>
-
-        <div className="flex flex-col gap-1.5 px-1">
-          <h1 id="rooms-manage-title" className="m-0 text-[clamp(34px,4.2cqi,48px)] font-bold leading-[1.05] tracking-[-0.035em]">
-            {rt('roomsAndSections')}
-          </h1>
-          <p className="dv-t2 m-0 text-[15px] font-medium">{subtitle}</p>
-        </div>
+        <PageHeader
+          subpage
+          title={rt('roomsAndSections')}
+          detail={subtitle}
+          onBack={onClose}
+          backLabel={currentRoom?.name ?? rt('close')}
+          titleId="rooms-manage-title"
+          tools={
+            tab === 'rooms' && canManageRooms ? (
+              <PageHeaderChip icon={<Plus />} onClick={onNewRoom}>
+                {rt('newRoom')}
+              </PageHeaderChip>
+            ) : tab === 'floors' && canManageFloors ? (
+              <PageHeaderChip icon={<Plus />} disabled={busy} onClick={onNewFloor}>
+                {rt('newFloor')}
+              </PageHeaderChip>
+            ) : undefined
+          }
+        />
 
         <GlassSegmentSelect<ManageTab>
           className="rooms-seg-shared"

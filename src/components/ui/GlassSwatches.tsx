@@ -10,6 +10,8 @@ export type GlassSwatch = {
   /** Any CSS colour. */
   color: string;
   label: string;
+  /** Drawn in white on the colour: the icon of a kind of waste. */
+  icon?: React.ReactNode;
 };
 
 export type GlassSwatchesProps = GlassControlState & {
@@ -67,7 +69,9 @@ export function GlassSwatches({ swatches, value, onChange, ariaLabel, nowrap = f
             className={clsx('glass-swatch', on && 'is-on')}
             onClick={() => onChange(swatch.value)}
           >
-            <span style={{ background: swatch.color, color: swatch.color }} />
+            <span className={swatch.icon ? 'has-icon' : undefined} style={{ background: swatch.color, color: swatch.color }}>
+              {swatch.icon ? <span aria-hidden="true">{swatch.icon}</span> : null}
+            </span>
           </button>
         );
       })}
