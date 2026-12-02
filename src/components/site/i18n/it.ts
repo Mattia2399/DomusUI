@@ -254,8 +254,8 @@ export const it = {
     steps: [
       { title: 'Prepara HACS', detail: 'Installa e configura HACS nel tuo Home Assistant.' },
       {
-        title: 'Aggiungi il repository',
-        detail: 'Mattia2399/DomusUI come repository personalizzato di tipo Integrazione.',
+        title: 'Cerca Domus UI',
+        detail: 'Cercalo in HACS: è nello store ufficiale, senza aggiungere repository personalizzati.',
       },
       { title: 'Scarica e riavvia', detail: 'Scarica Domus UI e riavvia Home Assistant.' },
       {
@@ -273,6 +273,7 @@ export const it = {
       'Stanze',
       'Sicurezza',
       'Consumi',
+      'Clima',
       'Calendario',
       'Profilo e Impostazioni',
       'Irrigazione',
