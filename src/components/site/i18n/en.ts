@@ -251,7 +251,7 @@ export const en: SiteCopy = {
     lead: 'No configuration.yaml changes, no manual tokens, no copying files into /www.',
     steps: [
       { title: 'Set up HACS', detail: 'Install and configure HACS in your Home Assistant.' },
-      { title: 'Add the repository', detail: 'Mattia2399/DomusUI as a custom repository of type Integration.' },
+      { title: 'Find Domus UI', detail: 'Search for Domus UI in HACS: it is in the default store, no custom repository needed.' },
       { title: 'Download and restart', detail: 'Download Domus UI and restart Home Assistant.' },
       {
         title: 'Add the integration',
@@ -262,12 +262,13 @@ export const en: SiteCopy = {
     openHacs: 'Open in HACS',
     guide: 'Full guide',
     statusAria: 'Feature status',
-    statusLabels: { ok: 'Operational', beta: 'Beta', later: 'Coming later', preview: 'Next release' },
+    statusLabels: { ok: 'Operational', beta: 'Beta', later: 'Coming soon', preview: 'Next release' },
     areas: [
       'Home & Builder',
       'Rooms',
       'Security',
       'Consumption',
+      'Climate',
       'Calendar',
       'Profile & Settings',
       'Irrigation',
