@@ -1,13 +1,15 @@
 import React from 'react';
 import { Eye, EyeOff, MapPinHouse, Plus, Star, StarOff, Trash2 } from 'lucide-react';
-import GlassBottomSheet from '../../components/ui/GlassBottomSheet';
+import GlassConfirmDialog from '../../components/ui/GlassConfirmDialog';
+import GlassSheet from '../../components/ui/GlassSheet';
+import { GlassChoiceRows } from '../../components/ui/GlassListRow';
 import { PageHeader, PageHeaderChip } from '../../components/ui/PageHeader';
 import GlassSearchFilterBar from '../../components/ui/GlassSearchFilterBar';
 import { groupSectionPage, type SectionItem } from '../../components/devices/model/sectionRules';
 import { useDevicesTranslations } from '../../i18n/devicesTranslations';
 import { useI18n } from '../../i18n/I18nProvider';
 import type { SectionCardContext } from './RoomSection';
-import { AddAccessoriesSheet, SelectionMark, type AccessoryCandidate } from './AddAccessoriesSheet';
+import { AddAccessoriesSheet, type AccessoryCandidate } from './AddAccessoriesSheet';
 
 export type SectionCandidate = AccessoryCandidate;
 export type RoomChoice = { id: string; name: string };
@@ -88,11 +90,16 @@ export function SectionPage<T extends SectionItem>({
       const above = Array.from(document.querySelectorAll('[role="dialog"][aria-modal="true"]')).some(
         (dialog) => dialog !== pageRef.current,
       );
-      if (!above) onClose();
+      if (above) return;
+      // While editing, Esc ends the editing first, as "Fine" does; the next one leaves the page.
+      if (editing) {
+        setEditing(false);
+        setSelected({});
+      } else onClose();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose, sheet]);
+  }, [editing, onClose, sheet]);
 
   const clearSelection = () => setSelected({});
   const finish = (done: boolean) => {
@@ -113,7 +120,8 @@ export function SectionPage<T extends SectionItem>({
           subpage
           title={title}
           detail={subtitle}
-          onBack={onClose}
+          // While editing, the only way out is "Fine", as in the Apple apps: the ‹ comes back after it.
+          onBack={editing ? undefined : onClose}
           backLabel={dt('back')}
           titleId="rooms-page-title"
           tools={
@@ -249,66 +257,37 @@ export function SectionPage<T extends SectionItem>({
         onAdd={onAdd}
       />
 
-      <GlassBottomSheet
+      <GlassSheet
         isOpen={sheet === 'move'}
         onClose={() => setSheet(null)}
         title={selection.length === 1 ? dt('moveOne') : dt('moveMany', { count: selection.length })}
-        footer={
-          <div className="flex w-full justify-end gap-2">
-            <button type="button" className="glass-button min-h-11 rounded-full px-5 text-sm font-semibold" onClick={() => setSheet(null)}>
-              {dt('cancel')}
-            </button>
-            <button
-              type="button"
-              className="glass-button glass-button-primary min-h-11 rounded-full px-5 text-sm font-semibold disabled:opacity-40"
-              disabled={!moveTo || busy}
-              onClick={() => moveTo && void onMove(selectedIds, moveTo).then(finish)}
-            >
-              {dt('move')}
-            </button>
-          </div>
-        }
+        layout="auto"
+        action={{
+          label: dt('move'),
+          disabled: !moveTo || busy,
+          onPress: () => moveTo && void onMove(selectedIds, moveTo).then(finish),
+        }}
       >
-        <div role="radiogroup" aria-label={dt('move')}>
-          {rooms.map((room) => (
-            <button
-              key={room.id}
-              type="button"
-              role="radio"
-              aria-checked={moveTo === room.id}
-              className="rooms-row"
-              onClick={() => setMoveTo(room.id)}
-            >
-              <SelectionMark on={moveTo === room.id} />
-              <span className="text-[15px] font-semibold">{room.name}</span>
-            </button>
-          ))}
-        </div>
-      </GlassBottomSheet>
+        <GlassChoiceRows
+          ariaLabel={dt('move')}
+          options={rooms.map((room) => ({ value: room.id, label: room.name }))}
+          value={moveTo}
+          onChange={setMoveTo}
+        />
+      </GlassSheet>
 
-      <GlassBottomSheet
+      <GlassConfirmDialog
         isOpen={sheet === 'remove'}
         onClose={() => setSheet(null)}
+        onConfirm={() => void onRemove(selectedIds).then(finish)}
         title={selection.length === 1 ? dt('removeOne', { room: roomName }) : dt('removeMany', { count: selection.length, room: roomName })}
         description={dt('removeNote')}
-        footer={
-          <div className="flex w-full justify-end gap-2">
-            <button type="button" className="glass-button min-h-11 rounded-full px-5 text-sm font-semibold" onClick={() => setSheet(null)}>
-              {dt('cancel')}
-            </button>
-            <button
-              type="button"
-              className="glass-button min-h-11 rounded-full px-5 text-sm font-semibold text-[color:var(--dv-red)] disabled:opacity-40"
-              disabled={busy}
-              onClick={() => void onRemove(selectedIds).then(finish)}
-            >
-              {dt('remove')}
-            </button>
-          </div>
-        }
-      >
-        {null}
-      </GlassBottomSheet>
+        icon={<Trash2 size={22} aria-hidden="true" />}
+        iconTone="danger"
+        confirmLabel={dt('remove')}
+        cancelLabel={dt('cancel')}
+        busy={busy}
+      />
     </div>
   );
 }
