@@ -27,16 +27,22 @@ export function sameVersion(left: unknown, right: unknown): boolean {
 
 type UpdateAttributes = Readonly<Record<string, unknown>>;
 
+/** The Domus picture: the brands path of Home Assistant, old (`/_/domusos/`) and new (`/brands/integration/domusos/`). */
+const DOMUS_PICTURES = ['/_/domusos/', '/brands/integration/domusos/'];
+
 /**
- * The update entity of Domus: made by HACS (platform `hacs`) and pointing at this repository (its
- * release page), or with the Domus picture, or with the title of the repository.
+ * The update entity of Domus, the one HACS keeps for this repository. Its release page on this repository,
+ * or the Domus picture, is enough whatever the registry says: on a real home (HA 2026.11, HACS 2) the
+ * entity `update.domusos_update` is listed under neither `hacs` nor `domusos`, and its `title` is null.
+ * The title alone is too common a name: it counts only for an entity of HACS.
  */
 export function isDomusUpdateEntity(entityId: string, attributes: UpdateAttributes | undefined, platform: string | null | undefined): boolean {
-  if (!entityId.startsWith('update.') || platform !== 'hacs' || !attributes) return false;
+  if (!entityId.startsWith('update.') || !attributes) return false;
   const releaseUrl = typeof attributes.release_url === 'string' ? attributes.release_url.toLowerCase() : '';
   const picture = typeof attributes.entity_picture === 'string' ? attributes.entity_picture : '';
   const title = typeof attributes.title === 'string' ? attributes.title.trim().toLowerCase() : '';
-  return releaseUrl.includes(DOMUS_REPOSITORY) || picture.includes('/_/domusos/') || title === DOMUS_TITLE;
+  if (releaseUrl.includes(DOMUS_REPOSITORY) || DOMUS_PICTURES.some((path) => picture.includes(path))) return true;
+  return platform === 'hacs' && title === DOMUS_TITLE;
 }
 
 /** The version the integration runs, from the address of the panel page; null outside the panel. */

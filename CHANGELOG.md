@@ -1,6 +1,13 @@
 # Changelog
 
-## 1.6.1-beta.1 - 2026-12-02
+## 1.6.1-beta.2 - 2026-12-02
+
+### Updates
+
+- Settings › Updates and diagnostics recognizes the Domus update offered by
+  HACS again, with its dot and its install button. Home Assistant 2026.11 lists
+  the HACS update entity of Domus under no integration and with no title: it is
+  now recognized by its release page on this repository or by the Domus icon.
 
 ### Rooms
 
