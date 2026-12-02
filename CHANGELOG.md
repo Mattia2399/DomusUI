@@ -1,5 +1,31 @@
 # Changelog
 
+## 1.6.1-beta.1 - 2026-12-02
+
+### Rooms
+
+- The "Add accessories" row at the bottom of a room is gone: accessories are
+  added from the "…" menu at the top of the page.
+- Adding, moving and removing accessories use the shared Domus sheets and
+  confirmation, as in Security and Settings. The add sheet search reads
+  "Search devices".
+- While a section is in edit mode, Done is the only way out; Esc ends the
+  editing first and leaves the page the second time.
+- An empty room says so, with a button to add accessories. A section without
+  devices is not shown, so "No lights in this room" is gone, and an empty room
+  no longer reads "all off" under its name.
+
+### Demo
+
+- The "Demo · Connect your home" badge steps aside while a dialog, sheet or
+  section page is open, so it no longer covers Done or the action bar.
+
+### Releases
+
+- A tag with a pre-release suffix, such as v1.6.1-beta.1, is published as a
+  GitHub pre-release and not as the latest release: HACS offers it only to
+  those who turn on beta versions for Domus UI.
+
 ## 1.6.0 - 2026-12-01
 
 ### Availability

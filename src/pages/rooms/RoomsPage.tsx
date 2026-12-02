@@ -1,6 +1,8 @@
 import React from 'react';
 import { GlassSheetSkeleton } from '../../components/ui/GlassSheetSkeleton';
-import { ChevronDown, ChevronRight, House, Plug, Plus } from 'lucide-react';
+import { ChevronDown, House, Lightbulb, Plug, Plus, Thermometer } from 'lucide-react';
+import { GlassButton } from '../../components/ui/GlassButton';
+import { GlassInvite } from '../../components/ui/GlassInvite';
 import {
   assignRoomAreaTargets,
   DEMO_ROOM_TABS,
@@ -110,10 +112,8 @@ import {
   bucketRoomEntities,
   climateGlance,
   formatDegrees,
-  missingSections,
   roomIconKind,
   type ClimateGlance,
-  type MissingSection,
 } from './roomSummary';
 import { RoomSection } from './RoomSection';
 import type { SectionCandidate } from './SectionPage';
@@ -257,12 +257,6 @@ const ADDABLE_DOMAINS: Record<string, 'chipLights' | 'sectionDevices' | 'section
   scene: 'sectionScenes',
 };
 
-const MISSING_KEY: Record<MissingSection, 'missingClimate' | 'missingDevices' | 'missingSecurity' | 'missingMedia'> = {
-  climate: 'missingClimate',
-  devices: 'missingDevices',
-  security: 'missingSecurity',
-  media: 'missingMedia',
-};
 
 /** Where a section will be, until it is built. */
 function SectionComing({ id, title }: { id: string; title: string }) {
@@ -274,31 +268,6 @@ function SectionComing({ id, title }: { id: string; title: string }) {
       </h2>
       <p className="dv-glass dv-t2 m-0 rounded-[20px] px-4 py-3.5 text-sm font-medium">{dt('sectionComing')}</p>
     </section>
-  );
-}
-
-/** What the room still lacks; it opens the add sheet when accessories can be brought in. */
-function AddAccessoriesRow({ label, detail, onOpen }: { label: string; detail: string; onOpen?: () => void }) {
-  const content = (
-    <>
-      <span className="dv-icon-button pointer-events-none !h-10 !w-10" aria-hidden="true">
-        <Plus size={20} strokeWidth={2.2} />
-      </span>
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="text-[15px] font-semibold">{label}</span>
-        <span className="dv-t2 text-[13px] font-medium">{detail}</span>
-      </span>
-      {onOpen ? <ChevronRight size={16} strokeWidth={2.4} aria-hidden="true" className="dv-t3" /> : null}
-    </>
-  );
-  return onOpen ? (
-    <button type="button" className="dv-glass rooms-add-row" onClick={onOpen} data-testid="rooms-add-row">
-      {content}
-    </button>
-  ) : (
-    <div className="dv-glass rooms-add-row" data-testid="rooms-add-row">
-      {content}
-    </div>
   );
 }
 
@@ -936,10 +905,21 @@ function RoomsPageView({
     deviceItems.filter((item) => item.active).length +
     roomClimates.filter(climateIsOn).length +
     roomPlayers.filter((model) => model.playing).length;
+  // A room with nothing in it says so, and how to fill it, instead of an empty Lights section.
+  const roomIsEmpty =
+    roomItems.length === 0 &&
+    deviceItems.length === 0 &&
+    sensorItems.length === 0 &&
+    roomClimates.length === 0 &&
+    !buckets.climates.some((entityId) => entityId.startsWith('climate.')) &&
+    sceneItems.length === 0 &&
+    securityItems.length === 0 &&
+    roomPlayers.length === 0;
   const subtitle = [
     typeof readings.temperature === 'number' ? formatDegrees(readings.temperature, locale) : null,
     typeof readings.humidity === 'number' ? dt('humidityPct', { pct: Math.round(readings.humidity) }) : null,
-    activeCount === 0 ? dt('activeNone') : activeCount === 1 ? dt('activeOne') : dt('activeMany', { count: activeCount }),
+    // "Tutto spento" says nothing in a room with nothing to switch on.
+    roomIsEmpty ? null : activeCount === 0 ? dt('activeNone') : activeCount === 1 ? dt('activeOne') : dt('activeMany', { count: activeCount }),
   ]
     .filter(Boolean)
     .join(' · ');
@@ -1072,9 +1052,6 @@ function RoomsPageView({
       })
       .sort(byRoomThenName);
   }, [activeRoom, candidates, climateCandidates, demo, deviceCandidates, dt, haStates, mediaCandidates, registry.entityAreaByEntityId, registry.unassignedEntityIds, registry.visibleEntityIds, roomNameById, sceneCandidates, securityCandidates, sensorCandidates]);
-  const missing = missingSections(buckets).filter(
-    (key) => (key !== 'security' || securityItems.length === 0) && (key !== 'media' || roomPlayers.length === 0),
-  );
   const hasClimate = buckets.climates.some((entityId) => entityId.startsWith('climate.'));
   const hasSide = hasClimate || sensorItems.length > 0;
   const hasSecurity = securityItems.length > 0;
@@ -1514,6 +1491,25 @@ function RoomsPageView({
             onManage={management.canManage ? openManage : undefined}
           />
 
+          {roomIsEmpty ? (
+            <GlassInvite
+              className="mt-2"
+              title={dt('emptyRoomTitle')}
+              text={canMove ? dt('emptyRoomText') : dt('emptyRoomTextHa')}
+              marks={[
+                { key: 'lights', icon: <Lightbulb size={24} strokeWidth={2.2} />, tone: 'energy' },
+                { key: 'climate', icon: <Thermometer size={24} strokeWidth={2.2} />, tone: 'climate' },
+                { key: 'devices', icon: <Plug size={24} strokeWidth={2.2} />, tone: 'casa' },
+              ]}
+              trailing={
+                canMove ? (
+                  <GlassButton variant="pill" size="compact" onClick={() => setAddOpen(true)}>
+                    {dt('addAccessories')}
+                  </GlassButton>
+                ) : undefined
+              }
+            />
+          ) : (
           <div className="rooms-secs">
             {sceneItems.length > 0 && shows('scenes') ? (
               <div className="rooms-sec" style={orderStyle('scenes')}>
@@ -1579,27 +1575,24 @@ function RoomsPageView({
                 </div>
               ) : null}
               <div className="rooms-column-main">
-                {shows('lights') ? (
+                {/* Like the other sections, Lights shows only when the room has lights. */}
+                {roomItems.length > 0 && shows('lights') ? (
                   <div className="rooms-sec" style={orderStyle('lights')}>
-                    {roomItems.length > 0 ? (
-                      <RoomSection
-                        id="rooms-lights"
-                        testId="rooms-lights"
-                        title={dt('lights')}
-                        items={roomItems}
-                        count={`${roomItems.filter((item) => item.active).length}/${roomItems.length}`}
-                        moreLabel={dt('moreLights')}
-                        action={
-                          roomItems.some((item) => item.active)
-                            ? { label: dt('lightsOff'), onPress: () => lights.turnOffAll(roomItems.map((item) => item.id)) }
-                            : null
-                        }
-                        renderCard={renderLight}
-                        onOpenPage={() => setSectionOpen('lights')}
-                      />
-                    ) : (
-                      <p className="dv-t2 m-0 px-1 text-sm">{dt('noLightsInRoom')}</p>
-                    )}
+                    <RoomSection
+                      id="rooms-lights"
+                      testId="rooms-lights"
+                      title={dt('lights')}
+                      items={roomItems}
+                      count={`${roomItems.filter((item) => item.active).length}/${roomItems.length}`}
+                      moreLabel={dt('moreLights')}
+                      action={
+                        roomItems.some((item) => item.active)
+                          ? { label: dt('lightsOff'), onPress: () => lights.turnOffAll(roomItems.map((item) => item.id)) }
+                          : null
+                      }
+                      renderCard={renderLight}
+                      onOpenPage={() => setSectionOpen('lights')}
+                    />
                   </div>
                 ) : null}
                 {deviceItems.length > 0 && shows('switches') ? (
@@ -1675,14 +1668,7 @@ function RoomsPageView({
               </div>
             ) : null}
           </div>
-
-          {missing.length > 0 ? (
-            <AddAccessoriesRow
-              label={dt('addAccessories')}
-              detail={dt('missingIn', { list: missing.map((key) => dt(MISSING_KEY[key])).join(', ') })}
-              onOpen={canMove ? () => setAddOpen(true) : undefined}
-            />
-          ) : null}
+          )}
         </main>
       </div>
 

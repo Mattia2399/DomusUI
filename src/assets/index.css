@@ -2269,3 +2269,8 @@ button:not(:disabled):active,
     transform: none;
   }
 }
+
+/* The Demo badge steps aside while a dialog, sheet or section page is open over the page. */
+body:has([aria-modal="true"]) .demo-connect-badge {
+  display: none;
+}

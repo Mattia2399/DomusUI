@@ -222,21 +222,6 @@ button.rooms-chip {
   letter-spacing: -0.02em;
 }
 
-.rooms-add-row {
-  display: flex;
-  min-height: 60px;
-  align-items: center;
-  gap: 14px;
-  border-radius: 24px;
-  padding: 8px 16px 8px 10px;
-  color: inherit;
-  text-align: left;
-}
-
-button.rooms-add-row {
-  cursor: pointer;
-}
-
 .rooms-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
@@ -457,43 +442,6 @@ button.rooms-add-row {
 
 .rooms-danger {
   color: var(--dv-red);
-}
-
-.rooms-row {
-  display: flex;
-  min-height: 56px;
-  width: 100%;
-  align-items: center;
-  gap: 12px;
-  border: 0;
-  background: transparent;
-  padding: 0;
-  color: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.rooms-row + .rooms-row {
-  border-top: 1px solid var(--dv-separator);
-}
-
-.rooms-radio {
-  display: flex;
-  height: 24px;
-  width: 24px;
-  flex: none;
-  box-sizing: border-box;
-  align-items: center;
-  justify-content: center;
-  border: 2px solid var(--dv-t3);
-  border-radius: 50%;
-  color: transparent;
-}
-
-.rooms-radio.is-on {
-  border-color: var(--dv-select);
-  background: var(--dv-select);
-  color: #ffffff;
 }
 
 @media (max-width: 760px) {
