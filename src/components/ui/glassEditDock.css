@@ -1,0 +1,114 @@
+/*
+ * The pill at the bottom of a page being edited (dashboard-modifica.html, ".dock" and ".pill").
+ * The anchor has no height: it sits at the end of the page column and the pill floats above it,
+ * centred on the page, never under the column at the right.
+ */
+.glass-edit-dock-anchor {
+  position: relative;
+  height: 0;
+  flex: none;
+  z-index: 215;
+}
+
+.glass-edit-dock {
+  position: absolute;
+  left: 50%;
+  bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  max-width: calc(100% - 32px);
+  height: 52px;
+  align-items: center;
+  gap: 4px;
+  padding: 0 6px 0 16px;
+  border-radius: 26px;
+  transform: translateX(-50%);
+  color: var(--ui-text-secondary);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* With Undo and Redo first, the round buttons start at the edge as the end does. */
+.glass-edit-dock:has(> .glass-edit-dock-icon:first-child) {
+  padding-left: 6px;
+}
+
+.glass-edit-dock-icon {
+  display: grid;
+  height: 40px;
+  width: 40px;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--ui-text-primary);
+}
+
+.glass-edit-dock-icon svg {
+  height: 20px;
+  width: 20px;
+  stroke-width: 2.2;
+}
+
+.glass-edit-dock-icon:disabled {
+  cursor: default;
+  opacity: 0.3;
+}
+
+.glass-edit-dock-separator {
+  height: 22px;
+  width: 1px;
+  flex: none;
+  margin: 0 4px;
+  background: var(--ui-separator);
+}
+
+.glass-edit-dock-count {
+  min-width: 0;
+  overflow: hidden;
+  padding-right: 8px;
+  text-overflow: ellipsis;
+}
+
+.glass-edit-dock-discard {
+  height: 40px;
+  flex: none;
+  padding: 0 12px;
+  border-radius: 20px;
+  color: var(--ui-danger);
+  font-weight: 600;
+}
+
+.glass-edit-dock-notice {
+  display: inline-flex;
+  height: 40px;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+  border-radius: 20px;
+  color: var(--ui-warning);
+  font-weight: 600;
+}
+
+.glass-edit-dock-notice svg {
+  height: 16px;
+  width: 16px;
+  stroke-width: 2.4;
+}
+
+/* Only the notice: the pill keeps its round ends on both sides. */
+.glass-edit-dock > .glass-edit-dock-notice:only-child {
+  margin-left: -10px;
+}
+
+.glass-edit-dock-icon:focus-visible,
+.glass-edit-dock-notice:focus-visible,
+.glass-edit-dock-discard:focus-visible {
+  outline: 2px solid var(--ui-focus-ring);
+  outline-offset: 2px;
+}
+
+.glass-edit-dock-icon:not(:disabled):active,
+.glass-edit-dock-discard:active {
+  transform: scale(0.96);
+}

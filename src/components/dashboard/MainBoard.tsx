@@ -26,14 +26,12 @@ import {
   LEGACY_STACK_READ_ONLY_MESSAGE,
   LEGACY_STACKS_READ_ONLY,
 } from './legacyStacks';
-import { DashboardSidebarPlaceholder } from './DashboardSidebarPlaceholder';
+import { DashboardSidebarPlaceholder, DashboardSidebarSkeleton } from './DashboardSidebarPlaceholder';
 import {
   GridCanvas,
-  preloadDashboardCatalog,
   type GridCanvasEditorGeometrySnapshot,
 } from './GridCanvas';
 import { HomeAssistantRecoveryBanner } from './HomeAssistantRecoveryBanner';
-import { DashboardEditToolbar } from './DashboardEditToolbar';
 import HomeAttentionCenter from '../homeAttention/HomeAttentionCenter';
 import type { HomeAttentionItem } from '../homeAttention/homeAttentionEngine';
 import {
@@ -160,7 +158,11 @@ import {
   type DashboardViewportPreviewMode,
 } from './dashboardViewport';
 import { hasFavoriteGridProjection, resolveFavoriteGridTargetSectionId } from './favoriteGridPlacement';
-import { FlaskConical, LayoutDashboard, Menu, Plus, X } from 'lucide-react';
+import { FlaskConical, Menu, PencilLine } from 'lucide-react';
+import { PageHeaderButton } from '../ui/PageHeader';
+import { GlassEditDock } from '../ui/GlassEditDock';
+import { GlassEditBar } from '../ui/GlassEditBar';
+import { setDashboardArrangement, useDashboardArrangement } from './dashboardArrangement';
 import {
   normalizeWidgetTypeLayoutOverrides,
   resolveWidgetTypeLayoutSpan,
@@ -219,6 +221,7 @@ import {
 } from '../../templates/starterDashboardTemplate';
 import {
   DASHBOARD_LAYOUT_STORAGE_VERSION,
+  hasSavedDashboardLayout,
   loadDashboardLayout,
   saveDashboardLayout,
 } from '../../services/dashboardStorage';
@@ -497,6 +500,20 @@ const loadGridEditorPreviewDialog = () => import('./gridEngine2/GridEditorPrevie
 // Edit Mode only: fetched with the Builder when editing is about to start.
 const loadGridEngineSaveValidation = () => import('./gridEngine2/gridEngineSaveValidation');
 const loadGridEngine2Activation = () => import('./gridEngine2/gridEngine2Activation');
+
+/** What each card can do, from its entity: the new sizes of a card depend on it (gridV2Conversion). */
+function gridV2CapabilityIn(states: MockEntityStateMap) {
+  return (widget: Widget) => {
+    const entity = states[widget.entityId];
+    return resolveGridV2EntityCapability({
+      kind: widget.kind,
+      entityId: widget.entityId,
+      state: entity?.state,
+      rawAttributes: entity?.rawAttributes,
+      entity,
+    });
+  };
+}
 const loadDashboardEditDraftRecoveryModal = () => import('./DashboardEditDraftRecoveryModal');
 
 const ConsumptionDashboardPage = React.lazy(loadConsumptionDashboard);
@@ -515,10 +532,6 @@ const AlarmCodeSheet = React.lazy(loadAlarmCodeSheet);
 const GlassCodeSheet = React.lazy(loadGlassCodeSheet);
 const DashboardRecoveryModal = React.lazy(loadDashboardRecoveryModal);
 const DashboardEditDraftRecoveryModal = React.lazy(loadDashboardEditDraftRecoveryModal);
-const loadDashboardEditTools = () => import('./DashboardCatalogModal');
-const DashboardViewportPreviewBar = React.lazy(() =>
-  loadDashboardEditTools().then(({ DashboardViewportPreviewBar }) => ({ default: DashboardViewportPreviewBar })),
-);
 const GRID_ENGINE_2_PREVIEW_DIAGNOSTIC_ENABLED = import.meta.env.DEV
   && import.meta.env.VITE_GRID_ENGINE_2_PREVIEW_DIAGNOSTIC === 'true';
 const GridEditorPreviewDialog = GRID_ENGINE_2_PREVIEW_DIAGNOSTIC_ENABLED
@@ -540,8 +553,13 @@ function prefetchDashboardWorkspace(path: string) {
   if (normalizedPath.startsWith('/profile')) return void loadSettingsDashboard();
 }
 
+// "Aggiungi", in the same surface as the panel of a card (dashboard-modifica.html, point 9).
+const loadDashboardAddPanel = () => import('../panelEditor/AddPanel');
+const DashboardArrangementPanel = React.lazy(() => import('../panelEditor/ArrangementPanel'));
+const DashboardAddPanel = React.lazy(loadDashboardAddPanel);
+
 function prefetchDashboardBuilder() {
-  void Promise.all([loadRightSidebarManager(), preloadDashboardCatalog(), loadGridEngineSaveValidation()]);
+  void Promise.all([loadRightSidebarManager(), loadDashboardAddPanel(), loadGridEngineSaveValidation()]);
 }
 
 function preloadDashboardDeviceContext() {
@@ -2494,18 +2512,12 @@ export function MainBoard() {
   const [isEditMode, setIsEditMode] = useState(false);
   const [hasUnsavedDashboardEdits, setHasUnsavedDashboardEdits] = useState(false);
   const [hasGridEngine2Edits, setHasGridEngine2Edits] = useState(false);
-  const gridV2ConversionBaselineRef = useRef<Readonly<{
-    snapshot: DashboardEditorSnapshot;
-    saveSession: GridEngine2SaveSessionState;
-    hadGridEngine2Edits: boolean;
-  }> | null>(null);
   const [gridEngine2SaveSession, setGridEngine2SaveSession] = useState<GridEngine2SaveSessionState>(
     EMPTY_GRID_ENGINE_2_SAVE_SESSION,
   );
   const clearGridEngine2SaveSession = useCallback(() => {
     setHasGridEngine2Edits(false);
     setGridEngine2SaveSession(EMPTY_GRID_ENGINE_2_SAVE_SESSION);
-    gridV2ConversionBaselineRef.current = null;
   }, []);
   const [gridEditorPreviewSession, setGridEditorPreviewSession] = useState<GridEditorPreviewSession | null>(null);
   const gridEditorGeometrySnapshotRef = useRef<GridCanvasEditorGeometrySnapshot | null>(null);
@@ -2539,6 +2551,16 @@ export function MainBoard() {
   }, [isEditMode, selectedSectionId, selectedWidgetId]);
   const [runningSceneBySectionId, setRunningSceneBySectionId] = useState<Partial<Record<string, SceneRunState>>>({});
   const [isCatalogOpen, setIsCatalogOpen] = useState(false);
+  // "Disposizione delle card" (Libera / Compatta), opened by the chip under "Modifica"; it gives way to Aggiungi and to a selection.
+  const dashboardArrangement = useDashboardArrangement();
+  const [isArrangementOpen, setIsArrangementOpen] = useState(false);
+  useEffect(() => {
+    if (!isEditMode || isCatalogOpen || selectedWidgetId || selectedSectionId) setIsArrangementOpen(false);
+  }, [isCatalogOpen, isEditMode, selectedSectionId, selectedWidgetId]);
+  // Settings › Dashboard › Avanzate asked for the new arrangement or the new sizes: the Dashboard opens in
+  // editing and shows the dialog of that step (dashboard-modifica, commit 6).
+  const [pendingLayoutUpgrade, setPendingLayoutUpgrade] = useState<'arrangement' | 'sizes' | null>(null);
+  const layoutUpgradeEntryAskedRef = useRef(false);
   const [isProfileOpen, setIsProfileOpen] = useState(
     () => typeof window !== 'undefined' && isProfileSettingsRoute(window.location.pathname),
   );
@@ -5928,7 +5950,8 @@ export function MainBoard() {
   useEffect(() => {
     if (
       isXsViewport ||
-      (!isDesktopViewport && viewportPreviewMode === 'desktop')
+      // The preview menu is only on a desktop (dashboard-modifica.html).
+      (!isDesktopViewport && viewportPreviewMode !== 'auto')
     ) {
       setViewportPreviewMode('auto');
     }
@@ -6234,7 +6257,7 @@ export function MainBoard() {
         'alert',
         dashboardSecurity.identityStatus === 'resolving'
           ? t('home.edit.identityResolving')
-          : 'Sessione di modifica chiusa: servono i permessi Owner o Admin.',
+          : t('home.edit.permissionLost'),
       );
     }
   }, [addNotification, dashboardSecurity, isEditMode]);
@@ -6526,14 +6549,6 @@ export function MainBoard() {
     lastAnnouncedAppliedRevisionRef.current = appliedRevision;
     addNotification('info', `Dashboard aggiornata alla versione ${appliedRevision}.`);
   }, [addNotification, haDashboardLayoutPersistence.lastAppliedRemoteRevision]);
-  const persistedDashboardLayoutSaveStatus = effectiveRuntimeMode === 'demo'
-    ? localDashboardLayoutPersistence.status
-    : haDashboardLayoutPersistence.status;
-  const dashboardLayoutSaveStatus = persistedDashboardLayoutSaveStatus.phase === 'saving'
-    ? persistedDashboardLayoutSaveStatus
-    : isEditMode && hasUnsavedDashboardEdits
-      ? { phase: 'dirty' as const }
-      : persistedDashboardLayoutSaveStatus;
   const requiresDashboardLayoutMigration =
     effectiveRuntimeMode === 'real' &&
     haDashboardLayoutPersistence.loadStatus === 'migration_required';
@@ -6867,7 +6882,7 @@ export function MainBoard() {
   const restoreStarterDashboardTemplate = async () => {
     if (!dashboardSecurity.can('restore_backup')) return;
     const template = createStarterDashboardTemplate(effectiveRuntimeMode, haStates);
-    const dashboard: DashboardLayoutConfiguration = {
+    const starter: DashboardLayoutConfiguration = {
       storageVersion: DASHBOARD_LAYOUT_STORAGE_VERSION,
       sections: template.sections,
       widgets: template.widgets,
@@ -6875,6 +6890,10 @@ export function MainBoard() {
       responsiveLayouts: template.responsiveLayouts,
       widgetLayoutOverrides: {},
     };
+    // The Demo goes back to the Demo of today, as when it starts (03/12/2026).
+    const dashboard = effectiveRuntimeMode === 'demo' && GRID_ENGINE_2_STANDARD_EDITOR_ENABLED
+      ? await toDemoOfToday(starter)
+      : starter;
     const result = effectiveRuntimeMode === 'real'
       ? haDashboardLayoutPersistence.loadStatus === 'migration_required'
         ? await haDashboardLayoutPersistence.initializeDashboard(dashboard)
@@ -6884,8 +6903,10 @@ export function MainBoard() {
           dashboard.widgets,
           {},
           dashboard.responsiveLayouts,
-          {},
+          dashboard.widgetLayoutOverrides,
           'demo',
+          dashboard.layoutEngine,
+          dashboard.gridMetricsVersion,
         );
     if (!result.ok) throw new Error(t('home.layoutChoice.saveError'));
     applyDashboardEditorSnapshot(dashboard);
@@ -6896,6 +6917,8 @@ export function MainBoard() {
     redo: redoDashboardEdit,
     canUndo: canUndoDashboardEdit,
     canRedo: canRedoDashboardEdit,
+    undoCount: dashboardUndoCount,
+    reset: resetDashboardEditorHistory,
   } = useDashboardEditorHistory({
     enabled: canPersistDashboardLayout,
     current: dashboardEditorSnapshot,
@@ -6922,33 +6945,31 @@ export function MainBoard() {
       return;
     }
     if (!isEditMode || !dashboardSecurity.can('edit_dashboard')) {
-      setHome2ActivationError('Apri una sessione di modifica autorizzata prima di attivare la nuova Home.');
+      setHome2ActivationError(t('home.ge2.needsEditing'));
       return;
     }
     if (effectiveRuntimeMode === 'real') {
       const snapshot = haDashboardLayoutPersistence.structuralLoadSnapshot;
+      // The details stay in the console; the dialog says it in plain words (dashboard-modifica, commit 6).
       if (haDashboardLayoutPersistence.loadStatus !== 'ready') {
-        setHome2ActivationError(
-          `La configurazione Home Assistant non è ancora autorevole (stato: ${haDashboardLayoutPersistence.loadStatus}).`,
-        );
+        console.info('[DomusUI:layout-upgrade] load status', haDashboardLayoutPersistence.loadStatus);
+        setHome2ActivationError(t('home.ge2.notConfirmed'));
         return;
       }
       if (snapshot.revision !== haDashboardLayoutPersistence.serverRevision) {
-        setHome2ActivationError(
-          `La baseline è alla revisione ${snapshot.revision ?? 'sconosciuta'}, mentre Home Assistant indica ${haDashboardLayoutPersistence.serverRevision ?? 'sconosciuta'}.`,
-        );
+        console.info('[DomusUI:layout-upgrade] baseline revision', snapshot.revision, haDashboardLayoutPersistence.serverRevision);
+        setHome2ActivationError(t('home.ge2.notConfirmed'));
         return;
       }
       if (haDashboardLayoutPersistence.pendingRemoteUpdate) {
         setHome2ActivationError(
-          `È disponibile la revisione ${haDashboardLayoutPersistence.pendingRemoteUpdate.revision}. Applica prima l'aggiornamento remoto.`,
+          t('home.ge2.newerVersion', { revision: haDashboardLayoutPersistence.pendingRemoteUpdate.revision }),
         );
         return;
       }
       if (!isDashboardStructuralSnapshotAuthoritative(snapshot)) {
-        setHome2ActivationError(
-          `La baseline strutturale non è verificata (${snapshot.phase}: ${snapshot.reason ?? 'origine non disponibile'}).`,
-        );
+        console.info('[DomusUI:layout-upgrade] structural baseline', snapshot.phase, snapshot.reason);
+        setHome2ActivationError(t('home.ge2.notConfirmed'));
         return;
       }
     }
@@ -6956,9 +6977,11 @@ export function MainBoard() {
     try {
       const { createGridEngine2HomeConfiguration } = await loadGridEngine2Activation();
       const nextDashboard = createGridEngine2HomeConfiguration(authoritativeDashboardLayout);
-      beginDashboardEditorMutation();
       const { storageVersion: _storageVersion, ...nextSnapshot } = nextDashboard;
       applyDashboardEditorSnapshot(nextSnapshot);
+      // The new arrangement is where Annulla starts from; "Annulla tutto" goes back before it, with
+      // the save session too.
+      resetDashboardEditorHistory();
       setHasGridEngine2Edits(true);
       setGridEngine2SaveSession({
         source: 'fresh',
@@ -6969,17 +6992,16 @@ export function MainBoard() {
       });
       setHome2ActivationError(null);
       setIsHome2ActivationOpen(false);
-      addNotification('info', 'Nuova Home 2.0 preparata. Le modifiche saranno definitive solo dopo il salvataggio.');
+      addNotification('info', t('home.ge2.activationReady'));
     } catch (error) {
       setHome2ActivationError(
-        error instanceof Error ? error.message : 'Non è stato possibile preparare la nuova geometria.',
+        error instanceof Error ? error.message : t('home.ge2.activationFailed'),
       );
     }
   }, [
     addNotification,
     applyDashboardEditorSnapshot,
     authoritativeDashboardLayout,
-    beginDashboardEditorMutation,
     dashboardSecurity,
     effectiveRuntimeMode,
     haDashboardLayoutPersistence.loadStatus,
@@ -6987,7 +7009,45 @@ export function MainBoard() {
     haDashboardLayoutPersistence.serverRevision,
     haDashboardLayoutPersistence.structuralLoadSnapshot,
     isEditMode,
+    resetDashboardEditorHistory,
+    t,
   ]);
+
+  /*
+   * A Demo with nothing saved starts from the Dashboard of today: the new arrangement and the new sizes,
+   * made by the same two steps as Settings › Dashboard › Avanzate (03/12/2026). Nothing is written: the
+   * Demo is a few minutes of trial, and it is made again at every start until someone saves it with
+   * "Fine". A Demo already saved in this browser is not touched. The cards wait for it (a moment), so the
+   * old Demo never flashes.
+   */
+  const [isDemoSeedPending, setIsDemoSeedPending] = useState(
+    () => effectiveRuntimeMode === 'demo' && GRID_ENGINE_2_STANDARD_EDITOR_ENABLED && !hasSavedDashboardLayout('demo'),
+  );
+  const toDemoOfToday = useCallback(async (dashboard: DashboardLayoutConfiguration) => {
+    const [{ createGridEngine2HomeConfiguration }, { createGridV2DashboardConfiguration }] = await Promise.all([
+      loadGridEngine2Activation(),
+      import('./gridEngine2/gridV2Conversion'),
+    ]);
+    return createGridV2DashboardConfiguration(createGridEngine2HomeConfiguration(dashboard), gridV2CapabilityIn(haStatesForUi));
+  }, [haStatesForUi]);
+  useEffect(() => {
+    if (!isDemoSeedPending) return undefined;
+    let cancelled = false;
+    void toDemoOfToday(authoritativeDashboardLayout)
+      .then((next) => {
+        if (cancelled) return;
+        const { storageVersion: _storageVersion, ...snapshot } = next;
+        applyDashboardEditorSnapshot(snapshot);
+      })
+      .catch((error) => console.warn('[DomusUI:demo] the Demo keeps its first layout', error))
+      .finally(() => {
+        if (!cancelled) setIsDemoSeedPending(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+    // Once, when the Demo starts.
+  }, [isDemoSeedPending]);
 
   const openGridV2Conversion = useCallback(() => {
     if (!isEditMode || !isGridEngine2HomeActive || gridMetricsVersion === 'v2') return;
@@ -7007,7 +7067,7 @@ export function MainBoard() {
       return;
     }
     if (!isEditMode || !dashboardSecurity.can('edit_dashboard') || !isGridEngine2HomeActive) {
-      setGridV2ConversionError('Apri una sessione di modifica Grid Engine 2.0 autorizzata.');
+      setGridV2ConversionError(t('home.ge2.needsEditing'));
       return;
     }
     if (effectiveRuntimeMode === 'real') {
@@ -7017,14 +7077,13 @@ export function MainBoard() {
         !isDashboardStructuralSnapshotAuthoritative(snapshot) ||
         snapshot.revision !== haDashboardLayoutPersistence.serverRevision
       ) {
-        setGridV2ConversionError(
-          'La configurazione Home Assistant non dispone ancora di una baseline strutturale autorevole e aggiornata.',
-        );
+        console.info('[DomusUI:layout-upgrade] structural baseline', haDashboardLayoutPersistence.loadStatus, snapshot.phase, snapshot.revision);
+        setGridV2ConversionError(t('home.ge2.notConfirmed'));
         return;
       }
       if (haDashboardLayoutPersistence.pendingRemoteUpdate) {
         setGridV2ConversionError(
-          `È disponibile la revisione ${haDashboardLayoutPersistence.pendingRemoteUpdate.revision}. Applica prima l'aggiornamento remoto.`,
+          t('home.ge2.newerVersion', { revision: haDashboardLayoutPersistence.pendingRemoteUpdate.revision }),
         );
         return;
       }
@@ -7032,30 +7091,14 @@ export function MainBoard() {
 
     try {
       const { createGridV2DashboardConfiguration } = await import('./gridEngine2/gridV2Conversion');
-      const previous = cloneDashboardEditorSnapshot(dashboardEditorSnapshot);
-      const previousSaveSession = gridEngine2SaveSession;
-      const previousGridEngine2State = hasGridEngine2Edits;
       const nextDashboard = createGridV2DashboardConfiguration(
         authoritativeDashboardLayout,
-        (widget) => {
-          const entity = haStates[widget.entityId];
-          return resolveGridV2EntityCapability({
-            kind: widget.kind,
-            entityId: widget.entityId,
-            state: entity?.state,
-            rawAttributes: entity?.rawAttributes,
-            entity,
-          });
-        },
+        gridV2CapabilityIn(haStates),
       );
-      beginDashboardEditorMutation();
       const { storageVersion: _storageVersion, ...nextSnapshot } = nextDashboard;
-      gridV2ConversionBaselineRef.current = {
-        snapshot: previous,
-        saveSession: previousSaveSession,
-        hadGridEngine2Edits: previousGridEngine2State,
-      };
       applyDashboardEditorSnapshot(nextSnapshot);
+      // As the new arrangement: Annulla starts from here, "Annulla tutto" goes back before it.
+      resetDashboardEditorHistory();
       setHasGridEngine2Edits(true);
       setGridEngine2SaveSession({
         source: 'fresh',
@@ -7066,46 +7109,28 @@ export function MainBoard() {
       });
       setGridV2ConversionError(null);
       setIsGridV2ConversionOpen(false);
-      addNotification(
-        'info',
-        'Anteprima layout v2 applicata alla bozza. Salva normalmente per confermare oppure annulla la conversione.',
-      );
+      addNotification('info', t('home.ge2.conversionReady'));
     } catch (error) {
       setGridV2ConversionError(
-        error instanceof Error ? error.message : 'Non è stato possibile preparare il layout v2.',
+        error instanceof Error ? error.message : t('home.ge2.conversionFailed'),
       );
     }
   }, [
     addNotification,
     applyDashboardEditorSnapshot,
     authoritativeDashboardLayout,
-    beginDashboardEditorMutation,
-    dashboardEditorSnapshot,
     dashboardSecurity,
     effectiveRuntimeMode,
-    gridEngine2SaveSession,
     haDashboardLayoutPersistence.loadStatus,
     haDashboardLayoutPersistence.pendingRemoteUpdate,
     haDashboardLayoutPersistence.serverRevision,
     haDashboardLayoutPersistence.structuralLoadSnapshot,
     haStates,
-    hasGridEngine2Edits,
     isEditMode,
     isGridEngine2HomeActive,
+    resetDashboardEditorHistory,
+    t,
   ]);
-
-  const undoGridV2Conversion = useCallback(() => {
-    const baseline = gridV2ConversionBaselineRef.current;
-    if (!isEditMode || !baseline) return;
-    beginDashboardEditorMutation();
-    applyDashboardEditorSnapshot(cloneDashboardEditorSnapshot(baseline.snapshot));
-    setGridEngine2SaveSession(baseline.saveSession);
-    setHasGridEngine2Edits(baseline.hadGridEngine2Edits);
-    gridV2ConversionBaselineRef.current = null;
-    setGridV2ConversionError(null);
-    setIsGridV2ConversionOpen(false);
-    addNotification('info', 'Conversione v2 annullata. La configurazione precedente è stata ripristinata nella bozza.');
-  }, [addNotification, applyDashboardEditorSnapshot, beginDashboardEditorMutation, isEditMode]);
 
   useEffect(() => {
     const baseline = editSessionBaselineRef.current;
@@ -10273,7 +10298,7 @@ export function MainBoard() {
     navigateWithinDashboard('/settings/entities');
   };
 
-  const addWidget = (kind: WidgetKind, destination: WidgetCatalogDestination) => {
+  const addWidget = (kind: WidgetKind, destination: WidgetCatalogDestination, choice?: { entityId: string; title: string }) => {
     beginDashboardEditorMutation();
     const id = `${kind}.custom_${nextWidgetIdRef.current++}`;
     const selectedStackSection = destination.type === 'stack' && !LEGACY_STACKS_READ_ONLY
@@ -10326,7 +10351,7 @@ export function MainBoard() {
       : kind === 'light'
         ? LIGHT_WIDGET_HEIGHT_OFF
         : widgetBaseHeight;
-    const defaultEntityId = entityOptions[kind][0] ?? '';
+    const defaultEntityId = choice?.entityId ?? entityOptions[kind][0] ?? '';
     const isVacuumDemo = effectiveRuntimeMode === 'demo' && kind === 'vacuum' && isDemoVacuumEntity(defaultEntityId);
     const shouldUseStarterLightSlot =
       kind === 'light' &&
@@ -10382,7 +10407,7 @@ export function MainBoard() {
       const newWidget: Widget = {
         id,
         kind,
-        title: `New ${kind}`,
+        title: choice?.title ?? `New ${kind}`,
         entityId: defaultEntityId,
         dataSource: effectiveRuntimeMode === 'demo' && Boolean(defaultEntityId) ? 'mock' : 'ha',
         isFavorite: Boolean(targetSection?.kind === 'stack-grid' && (targetSection.stackUseFavoritesGrid ?? false)),
@@ -10460,6 +10485,17 @@ export function MainBoard() {
     }
     setSelectedSectionId(null);
     return id;
+  };
+
+  // After "Aggiungi": the new piece is selected at the bottom, in view, with its panel closed below
+  // 1024 px (dashboard-modifica.html: "la card arriva in fondo, già selezionata").
+  const finishAdding = (id: string) => {
+    setIsCatalogOpen(false);
+    if (!id) return;
+    if (!isDesktopViewport) holdEditSheet();
+    window.setTimeout(() => {
+      document.querySelector(`[data-grid-engine-root-item="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }, 150);
   };
 
   const addSection = (kind: SectionKind) => {
@@ -10657,6 +10693,9 @@ export function MainBoard() {
     if (selectedWidget.parentSectionId) {
       const parentSection = sections.find((section) => section.id === selectedWidget.parentSectionId);
       setWidgets(parentSection && isStackSection(parentSection) ? compactStackSectionLayout(parentSection, nextWidgets) : nextWidgets);
+    } else if (isGridEngine2HomeActive) {
+      // Grid Engine 2 keeps the other cards where they are: the saved widths do not move, so neither do the canonical coordinates.
+      setWidgets(nextWidgets);
     } else {
       const compacted = compactRootCanvasLayout(sections, nextWidgets);
       setSections(compacted.sections);
@@ -10666,14 +10705,48 @@ export function MainBoard() {
   };
 
   const requestToggleEditMode = () => {
-    if (!canToggleEditMode) {
+    if (!canToggleEditMode || isDashboardSaveBusy) {
       return;
     }
     if (!isEditMode) {
       void loadRightSidebarManager();
     }
-    setEditConfirm(isEditMode ? 'exit' : 'enter');
+    const action = isEditMode ? 'exit' : 'enter';
+    // 02/12: the pencil enters at once and Fine saves and leaves (dashboard-modifica.html). The dialog
+    // stays only when it tells something: the first transfer of the layout to Home Assistant, or a save
+    // that cannot happen.
+    const mustExplain = action === 'enter'
+      ? requiresDashboardLayoutMigration
+      : hasUnsavedDashboardEdits && (Boolean(legacyStackSaveBlock) || (hasGridEngine2Edits && !gridEngine2SaveGate.allowed));
+    if (mustExplain) {
+      setEditConfirm(action);
+      return;
+    }
+    setIsDashboardSaveBusy(true);
+    void confirmEditAction(action).finally(() => setIsDashboardSaveBusy(false));
   };
+
+  useEffect(() => {
+    if (!pendingLayoutUpgrade || !isDashboardCanvasView) return;
+    if (isEditMode) {
+      if (pendingLayoutUpgrade === 'arrangement') openHome2Activation();
+      else openGridV2Conversion();
+      layoutUpgradeEntryAskedRef.current = false;
+      setPendingLayoutUpgrade(null);
+      return;
+    }
+    if (!layoutUpgradeEntryAskedRef.current) {
+      if (!canToggleEditMode || isDashboardSaveBusy) return;
+      layoutUpgradeEntryAskedRef.current = true;
+      requestToggleEditMode();
+      return;
+    }
+    // Editing did not start (the transfer dialog was cancelled, or entering failed): nothing more to do.
+    if (!editConfirm && !isDashboardSaveBusy) {
+      layoutUpgradeEntryAskedRef.current = false;
+      setPendingLayoutUpgrade(null);
+    }
+  });
 
   const standaloneHomeAssistantUrl = !isHaManagedByParent && effectiveRuntimeMode === 'real'
     ? normalizeHassUrl(haUrl)
@@ -10849,6 +10922,18 @@ export function MainBoard() {
     setEditConfirm(null);
   }, [applyDashboardEditorSnapshot, clearGridEngine2SaveSession, effectiveRuntimeMode]);
 
+  // "Annulla tutto" (02/12): the Dashboard goes back to how it was at the pencil and the editing goes on.
+  // The baseline and the recovery copy of the session stay; the draft goes with the unsaved flag.
+  const restartDashboardEditSession = useCallback(() => {
+    const baseline = editSessionBaselineRef.current;
+    if (baseline) applyDashboardEditorSnapshot(cloneDashboardEditorSnapshot(baseline));
+    clearGridEngine2SaveSession();
+    resetDashboardEditorHistory();
+    setIsCatalogOpen(false);
+    setSelectedWidgetId(null);
+    setSelectedSectionId(null);
+  }, [applyDashboardEditorSnapshot, clearGridEngine2SaveSession, resetDashboardEditorHistory]);
+
   const discardPendingDashboardEditDraft = useCallback(() => {
     if (typeof window !== 'undefined') {
       discardDashboardEditDraft(window.sessionStorage, effectiveRuntimeMode);
@@ -10998,9 +11083,9 @@ export function MainBoard() {
     if (isEditMode && !canToggleEditMode) suspendDashboardEditSession();
   }, [canToggleEditMode, isEditMode, suspendDashboardEditSession]);
 
-  const confirmEditAction = async () => {
+  const confirmEditAction = async (action: typeof editConfirm = editConfirm) => {
     if (isDashboardSaveBusy) return;
-    if (editConfirm === 'refresh') {
+    if (action === 'refresh') {
       if (hasUnsavedDashboardEdits) {
         try {
           saveDashboardEditDraft(window.sessionStorage, {
@@ -11020,11 +11105,11 @@ export function MainBoard() {
       window.location.reload();
       return;
     }
-    if (editConfirm === 'enter' && !canToggleEditMode) {
+    if (action === 'enter' && !canToggleEditMode) {
       setEditConfirm(null);
       return;
     }
-    if (editConfirm === 'enter') {
+    if (action === 'enter') {
       if (typeof window === 'undefined') {
         setEditConfirm(null);
         return;
@@ -11082,8 +11167,11 @@ export function MainBoard() {
       setPendingDashboardEditDraft(null);
       setHasUnsavedDashboardEdits(false);
       clearGridEngine2SaveSession();
+      // Editing starts with nothing selected: a card touched in use does not open its panel (02/12).
+      setSelectedWidgetId(null);
+      setSelectedSectionId(null);
     }
-    if (editConfirm === 'exit') {
+    if (action === 'exit') {
       if (!dashboardSecurity.can('edit_dashboard')) {
         discardDashboardEditSession();
         return;
@@ -11334,11 +11422,9 @@ export function MainBoard() {
   const isDashboardCanvasView =
     !isConsumptionView && !isAutomationView && !isAppGalleryView && !isRoomsView && !isSecurityView && !isSettingsView && !isCasaView;
   const viewportPreviewGridWidth = resolveDashboardViewportPreviewWidth(viewportPreviewMode);
-  const availableViewportPreviewModes: readonly DashboardViewportPreviewMode[] = isDesktopViewport
-    ? ['auto', 'desktop', 'tablet', 'compact', 'mobile']
-    : ['auto', 'tablet', 'compact', 'mobile'];
   const shouldShowMobileSidebarShell =
-    !isImmersiveView && isCompactViewport && !isCatalogOpen && isDashboardCanvasView && !isProfileOpen && !isKioskChrome;
+    // While editing, the header "Modifica" takes the place of this row (dashboard-modifica.html).
+    !isImmersiveView && isCompactViewport && !isEditMode && !isCatalogOpen && isDashboardCanvasView && !isProfileOpen && !isKioskChrome;
   const isNestedDashboardPage = !isIrrigationPage && isNestedDashboardNavigationTarget(currentNavigationRoute);
   const shouldShowBottomBar =
     !isImmersiveView &&
@@ -11442,18 +11528,6 @@ export function MainBoard() {
     haDashboardLayoutPersistence.serverRevision !== null &&
     visibleDashboardEditDraft.baseRevision !== haDashboardLayoutPersistence.serverRevision,
   );
-  const renderDashboardEditToolbar = (embedded = false) => (
-    <DashboardEditToolbar
-      embedded={embedded}
-      saveStatus={dashboardLayoutSaveStatus}
-      canUndo={canUndoDashboardEdit}
-      canRedo={canRedoDashboardEdit}
-      onUndo={undoDashboardEdit}
-      onRedo={redoDashboardEdit}
-      remoteRevision={haDashboardLayoutPersistence.pendingRemoteUpdate?.revision}
-      onRemoteUpdateClick={() => setIsDashboardConflictOpen(true)}
-    />
-  );
   // Stanze, and Impostazioni › Piani e stanze, which opens in the column of Settings (impostazioni.html).
   const roomsDashboard = (
     <RoomsDashboard
@@ -11525,45 +11599,6 @@ export function MainBoard() {
         onOpenUpdates={() => navigateWithinDashboard('/settings/system')}
       />
 
-      {canPersistDashboardLayout && !isCompactViewport ? (
-        <div className="fixed left-1/2 top-[calc(env(safe-area-inset-top)+0.75rem)] z-[215] -translate-x-1/2 md:top-6 lg:hidden">
-          {renderDashboardEditToolbar()}
-        </div>
-      ) : null}
-
-      {canPersistDashboardLayout && isDashboardCanvasView && !isCatalogOpen && !isXsViewport ? (
-        <div className="pointer-events-none fixed inset-x-2 bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] z-[215] flex justify-center md:bottom-5">
-          <div className="pointer-events-auto max-w-full">
-            <React.Suspense fallback={
-              <div className="liquid-glass-navigation rounded-full p-1.5">
-                {renderDashboardEditToolbar(true)}
-              </div>
-            }>
-              <DashboardViewportPreviewBar
-                previewMode={viewportPreviewMode}
-                canvasBreakpoint={canvasGridBreakpoint}
-                onPreviewModeChange={setViewportPreviewMode}
-                availableModes={availableViewportPreviewModes}
-                primaryAction={
-                  <button
-                    type="button"
-                    onClick={() => setIsCatalogOpen(true)}
-                    className="flex min-h-9 items-center gap-1.5 rounded-full px-2.5 text-[color:var(--ui-accent)] transition-colors hover:bg-[color:var(--ui-fill-tertiary)]"
-                    aria-label={t('dashboard.catalog.open')}
-                  >
-                    <Plus size={15} aria-hidden />
-                    <span className="hidden text-xs font-semibold sm:inline">{t('dashboard.catalog')}</span>
-                  </button>
-                }
-                desktopActions={
-                  renderDashboardEditToolbar(true)
-                }
-              />
-            </React.Suspense>
-          </div>
-        </div>
-      ) : null}
-
       {runtimeMode === 'demo' && !isMobileSidebarOpen ? (
         <button
           type="button"
@@ -11588,62 +11623,39 @@ export function MainBoard() {
       {shouldShowMobileSidebarShell ? (
         <>
           <div
-            role={isEditMode ? 'toolbar' : undefined}
-            aria-label={isEditMode ? t('dashboard.history') : undefined}
             data-drawer-push="top"
             data-drawer-open={isMobileSidebarOpen}
-            className={`mobile-drawer-push fixed top-0 z-[174] md:hidden ${
-            isEditMode
-              ? 'liquid-glass-navigation left-3 right-3 mt-[calc(env(safe-area-inset-top)+0.5rem)] flex items-center gap-1 p-1'
-              : 'inset-x-0 flex items-center justify-between px-[18px] pt-[calc(env(safe-area-inset-top)+20px)]'
-          }`}
+            className="mobile-drawer-push fixed inset-x-0 top-0 z-[174] flex items-center justify-between px-[18px] pt-[calc(env(safe-area-inset-top)+20px)] md:hidden"
           >
-            {isEditMode ? (
-              <>
-                <button
-                  type="button"
-                  onClick={() => setIsCatalogOpen(true)}
-                  className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-full px-3 text-[color:var(--ui-accent)] transition-colors hover:bg-[color:var(--ui-fill-tertiary)] active:scale-95"
-                  aria-label={t('dashboard.catalog.open')}
-                >
-                  <Plus size={17} aria-hidden />
-                  <span className="text-xs font-semibold">{t('dashboard.catalog')}</span>
-                </button>
-                <div className="flex min-w-0 flex-1 justify-center overflow-hidden">
-                  {renderDashboardEditToolbar(true)}
-                </div>
-                <button
-                  type="button"
+            {/* The same round glass button of every page header (pageHeader.css, REGOLE-app.md §2). */}
+            <button
+              type="button"
+              onClick={() => setIsMobileSidebarOpen(true)}
+              onPointerEnter={preloadMobileSidebarDrawer}
+              onPointerDown={preloadMobileSidebarDrawer}
+              onFocus={preloadMobileSidebarDrawer}
+              className="page-round-button liquid-glass-control"
+              aria-label={t('dashboard.menu.open')}
+              aria-expanded={isMobileSidebarOpen}
+            >
+              <Menu />
+            </button>
+            {/* The pencil of the Dashboard, beside the bell, only for who may edit it (dashboard-modifica.html). */}
+            <span className="flex items-center gap-2.5">
+              {canToggleEditMode ? (
+                <PageHeaderButton
+                  label={t('navigation.edit.enter')}
+                  icon={<PencilLine />}
+                  tinted
+                  busy={isDashboardSaveBusy}
                   onClick={requestToggleEditMode}
-                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[color:var(--ui-text-primary)] transition-colors hover:bg-[color:var(--ui-fill-tertiary)] active:scale-95"
-                  aria-label={t('dashboard.edit.exit')}
-                >
-                  <X size={18} />
-                </button>
-              </>
-            ) : (
-              <>
-                {/* The same round glass button of every page header (pageHeader.css, REGOLE-app.md §2). */}
-                <button
-                  type="button"
-                  onClick={() => setIsMobileSidebarOpen(true)}
-                  onPointerEnter={preloadMobileSidebarDrawer}
-                  onPointerDown={preloadMobileSidebarDrawer}
-                  onFocus={preloadMobileSidebarDrawer}
-                  className="page-round-button liquid-glass-control"
-                  aria-label={t('dashboard.menu.open')}
-                  aria-expanded={isMobileSidebarOpen}
-                >
-                  <Menu />
-                </button>
-                <XsNotificationBell />
-              </>
-            )}
+                />
+              ) : null}
+              <XsNotificationBell />
+            </span>
           </div>
           <LazyMobileSidebarDrawer
             isOpen={isMobileSidebarOpen}
-            isEditMode={isEditMode}
-            canToggleEditMode={canToggleEditMode}
             quickPaths={visibleSidebarPaths}
             activeRoute={activeNavigationRoute}
             isSettingsActive={isSettingsView}
@@ -11668,7 +11680,6 @@ export function MainBoard() {
             }}
             onNavigate={navigateWithinDashboard}
             onPathClick={handleSidebarPathClick}
-            onToggleEditMode={requestToggleEditMode}
             onOpenProfile={openSettingsRoute}
             onOpenSettings={openSettingsRoute}
             showHomeAssistantReturn={showHomeAssistantReturn}
@@ -11677,7 +11688,6 @@ export function MainBoard() {
             onDisconnectHomeAssistant={signOutOfHomeAssistant ?? disconnectHa}
             onClose={() => setIsMobileSidebarOpen(false)}
             onPrefetchRoute={prefetchDashboardWorkspace}
-            onPrefetchEditMode={prefetchDashboardBuilder}
           />
         </>
       ) : null}
@@ -11691,6 +11701,7 @@ export function MainBoard() {
           quickPaths={visibleSidebarPaths}
           activeRoute={activeNavigationRoute}
           canToggleEditMode={canToggleEditMode}
+          isEditBusy={isDashboardSaveBusy}
           onPathClick={handleSidebarPathClick}
           onToggleEditMode={requestToggleEditMode}
           onOpenProfile={openSettingsRoute}
@@ -11850,6 +11861,15 @@ export function MainBoard() {
               navigationRoute={activeNavigationRoute}
               onNavigate={navigateWithinDashboard}
               onSignOut={signOutOfHomeAssistant}
+              layoutUpgrade={GRID_ENGINE_2_STANDARD_EDITOR_ENABLED && runtimeMode !== null && dashboardSecurity.can('edit_dashboard') ? {
+                arrangement: isGridEngine2HomeActive ? 'on' : 'available',
+                sizes: !isGridEngine2HomeActive ? 'unavailable' : gridMetricsVersion === 'v2' ? 'on' : 'available',
+                onStart: (step) => {
+                  layoutUpgradeEntryAskedRef.current = false;
+                  setPendingLayoutUpgrade(step);
+                  navigateWithinDashboard('/home');
+                },
+              } : undefined}
               profilePage={isProfileRoute ? (
                 <React.Suspense fallback={null}>
                   <ModernProfilePage
@@ -11918,7 +11938,30 @@ export function MainBoard() {
         ) : (
           <>
             <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col gap-2">
-            {!isEditMode ? (
+            {isEditMode ? (
+              // One header while editing: "Modifica", its tools and Fine (dashboard-modifica.html, REGOLE-app.md §2).
+              <GlassEditBar
+                size={isCompactViewport ? 'phone' : isDesktopViewport ? 'desktop' : 'tablet'}
+                busy={isDashboardSaveBusy}
+                history={{ canUndo: canUndoDashboardEdit, canRedo: canRedoDashboardEdit, onUndo: undoDashboardEdit, onRedo: redoDashboardEdit }}
+                preview={{
+                  value: viewportPreviewMode === 'tablet' || viewportPreviewMode === 'mobile' ? viewportPreviewMode : 'auto',
+                  onChange: setViewportPreviewMode,
+                }}
+                // Only the Grid Engine 2 editor has Libera and Compatta.
+                arrangement={GRID_ENGINE_2_STANDARD_EDITOR_ENABLED ? {
+                  value: dashboardArrangement,
+                  open: isArrangementOpen,
+                  onOpen: () => {
+                    setSelectedWidgetId(null);
+                    setSelectedSectionId(null);
+                    setIsArrangementOpen(true);
+                  },
+                } : undefined}
+                onAdd={() => setIsCatalogOpen(true)}
+                onDone={requestToggleEditMode}
+              />
+            ) : (
               <HomeAttentionCenter
                 runtimeMode={effectiveRuntimeMode}
                 connected={isHaConnected}
@@ -11930,61 +11973,26 @@ export function MainBoard() {
                 widgets={widgets}
                 onOpenItem={handleOpenHomeAttentionItem}
               />
-            ) : null}
+            )}
+            {isDemoSeedPending ? null : (
             <DeviceExtrasProvider value={deviceExtras.extras}>
             <HouseStatesProvider value={sensorHouseStates}>
             <GridCanvas
-              topRightOverlay={isEditMode ? (
-                <div className="flex items-center gap-2">
-                  {GRID_ENGINE_2_STANDARD_EDITOR_ENABLED && !isGridEngine2HomeActive ? (
-                    <button
-                      type="button"
-                      onPointerDown={(event) => event.stopPropagation()}
-                      onClick={openHome2Activation}
-                      className="liquid-glass-control inline-flex min-h-10 items-center gap-2 rounded-full border border-emerald-300/25 bg-[#07150f]/90 px-3 text-xs font-semibold text-emerald-50 shadow-xl transition hover:border-emerald-200/45 hover:bg-[#0b2419] active:scale-95"
-                      aria-label="Attiva nuova Home 2.0"
-                    >
-                      <LayoutDashboard className="h-4 w-4" aria-hidden="true" />
-                      <span>Attiva nuova Home 2.0</span>
-                    </button>
-                  ) : null}
-                  {isGridEngine2HomeActive && gridMetricsVersion !== 'v2' ? (
-                    <button
-                      type="button"
-                      onPointerDown={(event) => event.stopPropagation()}
-                      onClick={openGridV2Conversion}
-                      className="liquid-glass-control inline-flex min-h-10 items-center gap-2 rounded-full border border-violet-300/25 bg-[#120b20]/90 px-3 text-xs font-semibold text-violet-50 shadow-xl transition hover:border-violet-200/45 hover:bg-[#211039] active:scale-95"
-                      aria-label={t('home.ge2.conversionTitle')}
-                    >
-                      <LayoutDashboard className="h-4 w-4" aria-hidden="true" />
-                      <span>{t('home.ge2.conversionTitle')}</span>
-                    </button>
-                  ) : null}
-                  {gridV2ConversionBaselineRef.current ? (
-                    <button
-                      type="button"
-                      onPointerDown={(event) => event.stopPropagation()}
-                      onClick={undoGridV2Conversion}
-                      className="liquid-glass-control inline-flex min-h-10 items-center gap-2 rounded-full border border-white/15 bg-black/35 px-3 text-xs font-semibold text-white/85 shadow-xl transition hover:bg-white/15 active:scale-95"
-                    >
-                      {t('home.ge2.undoConversion')}
-                    </button>
-                  ) : null}
-                  {GRID_ENGINE_2_PREVIEW_DIAGNOSTIC_ENABLED && GridEditorPreviewDialog && !isCompactViewport ? (
-                    <button
-                      type="button"
-                      onPointerDown={(event) => event.stopPropagation()}
-                      onClick={openGridEditorPreview}
-                      onMouseEnter={() => void loadGridEditorPreviewDialog()}
-                      onFocus={() => void loadGridEditorPreviewDialog()}
-                      className="liquid-glass-control inline-flex min-h-10 items-center gap-2 rounded-full border border-cyan-300/20 bg-[#07101b]/85 px-3 text-xs font-semibold text-cyan-50 shadow-xl transition hover:border-cyan-200/35 hover:bg-[#0b1b2b] active:scale-95"
-                      aria-label="Prova Grid Engine 2.0"
-                    >
-                      <FlaskConical className="h-4 w-4" aria-hidden="true" />
-                      <span className="hidden sm:inline">Prova Grid Engine 2.0</span>
-                    </button>
-                  ) : null}
-                </div>
+              // The new arrangement and the new sizes are in Settings › Dashboard (dashboard-modifica, commit 6);
+              // on the page only the trial of the editor, in development.
+              topRightOverlay={isEditMode && GRID_ENGINE_2_PREVIEW_DIAGNOSTIC_ENABLED && GridEditorPreviewDialog && !isCompactViewport ? (
+                <button
+                  type="button"
+                  onPointerDown={(event) => event.stopPropagation()}
+                  onClick={openGridEditorPreview}
+                  onMouseEnter={() => void loadGridEditorPreviewDialog()}
+                  onFocus={() => void loadGridEditorPreviewDialog()}
+                  className="liquid-glass-control inline-flex min-h-10 items-center gap-2 rounded-full border border-cyan-300/20 bg-[#07101b]/85 px-3 text-xs font-semibold text-cyan-50 shadow-xl transition hover:border-cyan-200/35 hover:bg-[#0b1b2b] active:scale-95"
+                  aria-label="Prova Grid Engine 2.0"
+                >
+                  <FlaskConical className="h-4 w-4" aria-hidden="true" />
+                  <span className="hidden sm:inline">Prova Grid Engine 2.0</span>
+                </button>
               ) : undefined}
               isEditMode={isEditMode}
               gridEngine2Active={isGridEngine2HomeActive && GRID_ENGINE_2_STANDARD_EDITOR_ENABLED}
@@ -12003,13 +12011,13 @@ export function MainBoard() {
               selectedWidgetId={selectedWidgetId}
               selectedSectionId={selectedSectionId}
               onHoldEditSheet={holdEditSheet}
-              onOpenEditSheet={isCompactViewport ? openEditSheet : undefined}
-              isCatalogOpen={isCatalogOpen}
+              // Below 1024 px a tap opens the panel (sheet or window); from 1024 px it is in the column.
+              onOpenEditSheet={!isDesktopViewport ? openEditSheet : undefined}
               widgetTypeLayoutOverrides={widgetTypeLayoutOverrides}
               widgetLayoutOverrides={widgetLayoutOverrides}
               responsiveLayouts={responsiveLayouts}
               structuralLoadSnapshot={haDashboardLayoutPersistence.structuralLoadSnapshot}
-              onCloseCatalog={() => setIsCatalogOpen(false)}
+              onOpenCatalog={() => setIsCatalogOpen(true)}
               onSelectWidget={(id) => {
                 if (
                   isEditMode &&
@@ -12235,8 +12243,6 @@ export function MainBoard() {
                 });
               }}
               onStackBreakpointLayoutChange={updateStackResponsiveLayout}
-              onAddWidget={addWidget}
-              onAddSection={addSection}
               onRemoveSection={removeSection}
               onUpdateSection={updateSection}
               haConnected={isHaConnected}
@@ -12246,6 +12252,21 @@ export function MainBoard() {
             />
             </HouseStatesProvider>
             </DeviceExtrasProvider>
+            )}
+            {/* On a phone Undo and Redo live in the pill: it stays while a step can still be redone. */}
+            {canPersistDashboardLayout && (hasUnsavedDashboardEdits || haDashboardLayoutPersistence.pendingRemoteUpdate || (isCompactViewport && canRedoDashboardEdit)) ? (
+              <GlassEditDock
+                count={dashboardUndoCount}
+                hasChanges={hasUnsavedDashboardEdits}
+                history={isCompactViewport ? { canUndo: canUndoDashboardEdit, canRedo: canRedoDashboardEdit, onUndo: undoDashboardEdit, onRedo: redoDashboardEdit } : undefined}
+                notice={haDashboardLayoutPersistence.pendingRemoteUpdate ? {
+                  label: t('dashboard.remoteVersion.label', { revision: haDashboardLayoutPersistence.pendingRemoteUpdate.revision }),
+                  ariaLabel: t('dashboard.remoteVersion.aria', { revision: haDashboardLayoutPersistence.pendingRemoteUpdate.revision }),
+                  onPress: () => setIsDashboardConflictOpen(true),
+                } : undefined}
+                onDiscard={restartDashboardEditSession}
+              />
+            ) : null}
             {deviceExtras.confirmOff ? (
               <React.Suspense fallback={<GlassSheetSkeleton onClose={deviceExtras.closeConfirmOff} />}>
                 <ProtectedOffDialog name={deviceExtras.confirmOff.name} onConfirm={deviceExtras.confirmOff.turnOff} onClose={deviceExtras.closeConfirmOff} />
@@ -12257,7 +12278,8 @@ export function MainBoard() {
               <React.Suspense
                 fallback={
                   <DashboardSidebarPlaceholder
-                    isCompactViewport={isCompactViewport}
+                    isCompactViewport={!isDesktopViewport}
+                    presentation={isCompactViewport ? 'sheet' : 'window'}
                     loading
                     title={activeDevice?.name}
                     onClose={activeDevice ? clearContextSelection : undefined}
@@ -12270,6 +12292,45 @@ export function MainBoard() {
               isEditMode={isEditMode}
               commandsEnabled={effectiveRuntimeMode === 'demo' || isHaConnected}
               isCompactViewport={isCompactViewport}
+              // The column only from 1024 px; a window between 768 and 1023, a sheet below (dashboard-modifica.html).
+              presentation={isCompactViewport ? 'sheet' : isDesktopViewport ? 'column' : 'window'}
+              onOpenCatalog={() => setIsCatalogOpen(true)}
+              addPanel={isEditMode && isCatalogOpen ? {
+                title: t('home.add.title'),
+                onClose: () => setIsCatalogOpen(false),
+                content: (
+                  <React.Suspense fallback={<DashboardSidebarSkeleton />}>
+                    <DashboardAddPanel
+                      compact={!isDesktopViewport}
+                      entityOptions={entityOptions}
+                      haEntityIds={haEntityIds}
+                      haStates={haStatesForUi}
+                      entityRegistry={haEntityRegistry}
+                      areas={haAreas}
+                      houseContext={dashboardHouseContext}
+                      onAddCard={(kind, choice) => finishAdding(addWidget(kind, { type: 'canvas' }, choice))}
+                      onAddSection={(kind) => finishAdding(addSection(kind))}
+                      onClose={() => setIsCatalogOpen(false)}
+                    />
+                  </React.Suspense>
+                ),
+              } : isEditMode && isArrangementOpen ? {
+                title: t('builder.editMode'),
+                onClose: () => setIsArrangementOpen(false),
+                content: (
+                  <React.Suspense fallback={<DashboardSidebarSkeleton />}>
+                    <DashboardArrangementPanel
+                      compact={!isDesktopViewport}
+                      value={dashboardArrangement}
+                      onChange={(next) => {
+                        setDashboardArrangement(next);
+                        setIsArrangementOpen(false);
+                      }}
+                      onClose={() => setIsArrangementOpen(false)}
+                    />
+                  </React.Suspense>
+                ),
+              } : undefined}
               theme={appearance}
               activeDevice={activeDevice}
               compactEditSheetHeld={compactEditSheet === 'held'}
@@ -12406,7 +12467,7 @@ export function MainBoard() {
               </DeviceExtrasProvider>
               </React.Suspense>
             ) : (
-              <DashboardSidebarPlaceholder isCompactViewport={isCompactViewport} />
+              <DashboardSidebarPlaceholder isCompactViewport={!isDesktopViewport} />
             )}
           </>
         )}
@@ -12579,9 +12640,8 @@ export function MainBoard() {
           setIsHome2ActivationOpen(false);
           setHome2ActivationError(null);
         }}
-        eyebrow="Grid Engine 2.0"
-        title="Attiva nuova Home 2.0"
-        description="Grid Engine 2.0 introduce una nuova gestione della disposizione delle card. I widget e le relative configurazioni saranno conservati, ma dovrai organizzare nuovamente la tua Home."
+        title={t('home.ge2.activationTitle')}
+        description={t('home.ge2.activationDescription')}
         variant="responsive"
         size="md"
         zIndex={235}
@@ -12605,7 +12665,7 @@ export function MainBoard() {
               onClick={() => void activateGridEngine2Home()}
               className="glass-button rounded-xl border-emerald-300/45 bg-emerald-500/16 px-4 py-2.5 text-sm font-semibold text-emerald-100 hover:bg-emerald-500/26"
             >
-              Attiva nuova Home 2.0
+              {t('home.ge2.activationConfirm')}
             </button>
           </>
         }
@@ -12627,7 +12687,6 @@ export function MainBoard() {
           setIsGridV2ConversionOpen(false);
           setGridV2ConversionError(null);
         }}
-        eyebrow="Grid Engine 2.0"
         title={t('home.ge2.conversionTitle')}
         description={t('home.ge2.conversionDescription')}
         variant="responsive"
@@ -12653,7 +12712,7 @@ export function MainBoard() {
               onClick={() => void activateGridV2Layout()}
               className="glass-button rounded-xl border-violet-300/45 bg-violet-500/16 px-4 py-2.5 text-sm font-semibold text-violet-100 hover:bg-violet-500/26"
             >
-              Mostra anteprima v2
+              {t('home.ge2.conversionConfirm')}
             </button>
           </>
         }
@@ -12664,7 +12723,7 @@ export function MainBoard() {
           </div>
         ) : (
           <p className="text-sm leading-6 text-[color:var(--ui-text-secondary)]">
-            La conversione modifica soltanto la bozza aperta e prepara tutti e sei i breakpoint. Potrai provarla, modificarla e annullarla prima del normale salvataggio Home Assistant.
+            {t('home.ge2.conversionNote')}
           </p>
         )}
       </GlassModal>
@@ -12674,7 +12733,6 @@ export function MainBoard() {
         onClose={() => {
           if (!isDashboardSaveBusy) setEditConfirm(null);
         }}
-        eyebrow={editConfirm === 'enter' ? t('dashboard.edit.eyebrow.enter') : editConfirm === 'refresh' ? t('dashboard.edit.eyebrow.refresh') : t('dashboard.edit.eyebrow.exit')}
         title={editConfirm === 'enter' ? t('dashboard.edit.title.enter') : editConfirm === 'refresh' ? t('dashboard.edit.title.refresh') : t('dashboard.edit.title.exit')}
         description={
           editConfirm === 'enter'
@@ -12723,7 +12781,7 @@ export function MainBoard() {
                 (editConfirm === 'exit' && hasUnsavedDashboardEdits && Boolean(legacyStackSaveBlock)) ||
                 (editConfirm === 'exit' && hasUnsavedDashboardEdits && hasGridEngine2Edits && !gridEngine2SaveGate.allowed)
               }
-              onClick={confirmEditAction}
+              onClick={() => void confirmEditAction()}
               className={`glass-button rounded-xl px-4 py-2 text-sm font-semibold ${
                 editConfirm === 'enter'
                   ? 'border-blue-300/45 bg-blue-500/16 text-blue-100 hover:bg-blue-500/26'

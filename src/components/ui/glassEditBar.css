@@ -1,0 +1,34 @@
+/*
+ * Where the header of a page being edited sits: above the cards, never scrolling away, so that
+ * Fine is always at hand (accepted difference from the prototype, 02/12). The margins are those of
+ * the page header (REGOLE-app.md §2): 14 px above and 16 at the sides on a phone; wider elsewhere.
+ */
+.glass-edit-bar {
+  flex: none;
+  padding: calc(14px + env(safe-area-inset-top, 0px)) 16px 6px;
+}
+
+.glass-edit-bar.is-tablet,
+.glass-edit-bar.is-desktop {
+  padding: 20px 24px 6px;
+}
+
+/* Under "Modifica": the chip of the arrangement, then the hint (dashboard-modifica.html). */
+.glass-edit-bar-subrow {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.glass-edit-bar-hint {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.glass-edit-bar-arrangement .page-header-chip-icon:first-child {
+  color: var(--ui-accent);
+}

@@ -20,6 +20,7 @@ import {
 import { isPathActiveForLocation } from '../../utils/navigationPathMatch';
 import { navigationBarRoutes, useNavigationBar } from '../../navigation/navigationBarPreferences';
 import { activeNavigationIndex } from '../../navigation/activeNavigation';
+import { GlassLoader } from '../ui/GlassLoader';
 
 type LeftSidebarProps = {
   isEditMode: boolean;
@@ -30,6 +31,8 @@ type LeftSidebarProps = {
   activeRoute?: string;
   isSettingsActive?: boolean;
   canToggleEditMode: boolean;
+  /** The pencil is opening the Dashboard for editing, or Fine is saving. */
+  isEditBusy?: boolean;
   onPathClick: (entry: SidebarQuickPath) => void;
   onToggleEditMode: () => void;
   onOpenProfile: () => void;
@@ -55,6 +58,7 @@ export function LeftSidebar({
   activeRoute,
   isSettingsActive = false,
   canToggleEditMode,
+  isEditBusy = false,
   onPathClick,
   onToggleEditMode,
   onOpenProfile,
@@ -88,12 +92,13 @@ export function LeftSidebar({
   // Dashboard, then the entries chosen on this device (up to 7); the photo stays at the top.
   const deviceEntries = useNavigationBar();
   const navigationQuickPaths = resolveDashboardNavigationEntries(quickPaths, navigationBarRoutes(deviceEntries, 'side'), t, can);
-  // Edit belongs to the Dashboard: on the other pages it is not there (it stays while editing, to leave).
+  // Edit belongs to the Dashboard and to who may edit it: elsewhere, and to the others, there is no pencil
+  // at all, not even a dimmed one (it stays while editing, to leave). dashboard-modifica.html, 02/12.
   const isDashboardRoute =
     !activeRoute ||
     normalizeDashboardNavigationPath(activeRoute.split(/[?#]/, 1)[0]) === '/' ||
     isPathActiveForLocation('/home', activeRoute);
-  const showEditToggle = isDashboardRoute || isEditMode;
+  const showEditToggle = (isDashboardRoute && canToggleEditMode) || isEditMode;
   // The entry of the page in view: the most precise one, or Casa for a function opened from Casa (REGOLE-app.md §3).
   const activeIndex = activeNavigationIndex(navigationQuickPaths.map((entry) => entry.path), activeRoute, { casaForFunctions: true });
   const isPathEntryActive = (entry: SidebarQuickPath) => navigationQuickPaths.indexOf(entry) === activeIndex;
@@ -169,29 +174,25 @@ export function LeftSidebar({
 
         {showEditToggle ? (
         <div className={`relative ${isCompactSidebar ? 'mb-2' : 'mb-3'}`}>
+          {/* In evidence, in the colour of the app; while editing it is full and is "Fine". */}
           <button
             type="button"
             onPointerEnter={onPrefetchEditMode}
             onPointerDown={onPrefetchEditMode}
             onFocus={onPrefetchEditMode}
-            onClick={onToggleEditMode}
+            onClick={isEditBusy ? undefined : onToggleEditMode}
             disabled={!canToggleEditMode}
-            aria-label={t('navigation.edit.toggle')}
+            aria-label={isEditMode ? t('navigation.edit.exit') : t('navigation.edit.enter')}
             aria-pressed={isEditMode}
-            title={
-              canToggleEditMode
-                ? isEditMode
-                  ? t('navigation.edit.exit')
-                  : t('navigation.edit.enter')
-                : t('navigation.edit.unavailable')
-            }
+            aria-busy={isEditBusy || undefined}
+            title={isEditMode ? t('navigation.edit.exit') : t('navigation.edit.enter')}
             className={`${navButtonSizeClass} flex items-center justify-center transition-colors disabled:cursor-not-allowed disabled:opacity-35 ${
               isEditMode
-                ? 'liquid-glass-selection text-[color:var(--ui-accent)]'
-                : 'text-[color:var(--ui-text-secondary)] hover:text-[color:var(--ui-text-primary)] hover:bg-[color:var(--ui-fill-tertiary)]'
+                ? 'bg-[color:var(--ui-accent)] text-[color:var(--ui-accent-contrast)]'
+                : 'bg-[color:color-mix(in_srgb,var(--ui-accent)_12%,transparent)] text-[color:var(--ui-accent)] hover:bg-[color:color-mix(in_srgb,var(--ui-accent)_18%,transparent)]'
             }`}
           >
-            <PencilLine size={utilityIconSize} />
+            {isEditBusy ? <GlassLoader size="sm" /> : <PencilLine size={utilityIconSize} />}
           </button>
         </div>
         ) : null}

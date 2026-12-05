@@ -1,7 +1,8 @@
-import type { ReactNode, Ref } from 'react';
+import React, { type ReactNode, type Ref } from 'react';
 import clsx from 'clsx';
-import { ChevronLeft } from 'lucide-react';
+import { Check, ChevronDown, ChevronLeft } from 'lucide-react';
 import { useI18n } from '../../i18n/I18nProvider';
+import { GlassLoader } from './GlassLoader';
 import './pageHeader.css';
 
 export type PageHeaderProps = {
@@ -70,24 +71,32 @@ export type PageHeaderButtonProps = {
   expanded?: boolean;
   /** Over the icon, as the count of the unread notifications. */
   badge?: ReactNode;
+  /** Its action is running (the pencil while the Dashboard opens for editing): the small ring takes the icon's place. */
+  busy?: boolean;
+  /** The icon in the colour of the app, as the pencil of the Dashboard. */
+  tinted?: boolean;
+  /** Nothing to do now, as Undo with nothing to undo. */
+  disabled?: boolean;
   ref?: Ref<HTMLButtonElement>;
   className?: string;
 };
 
 /** A round glass button of 44 px, for ‹ and for the tools of a header (and of the Dashboard). */
-export function PageHeaderButton({ label, icon, onClick, pressed, expanded, badge, ref, className }: PageHeaderButtonProps) {
+export function PageHeaderButton({ label, icon, onClick, pressed, expanded, badge, busy = false, tinted = false, disabled, ref, className }: PageHeaderButtonProps) {
   return (
     <button
       ref={ref}
       type="button"
-      className={clsx('page-round-button liquid-glass-control', badge != null && 'relative', className)}
+      className={clsx('page-round-button liquid-glass-control', badge != null && 'relative', tinted && 'is-tinted', className)}
       aria-label={label}
       aria-pressed={pressed}
       aria-expanded={expanded}
-      onClick={onClick}
+      aria-busy={busy || undefined}
+      disabled={disabled}
+      onClick={busy ? undefined : onClick}
     >
       <span aria-hidden="true" className="flex">
-        {icon}
+        {busy ? <GlassLoader size="sm" /> : icon}
       </span>
       {badge}
     </button>
@@ -146,6 +155,78 @@ export function PageHeaderChip({ children, icon, trailingIcon, onClick, pressed,
     >
       {content}
     </button>
+  );
+}
+
+export type PageHeaderMenuOption<T extends string> = { value: T; label: string; icon?: ReactNode };
+
+export type PageHeaderMenuProps<T extends string> = {
+  /** The name of the menu, spoken and written above nothing: "Anteprima". */
+  label: string;
+  options: readonly PageHeaderMenuOption<T>[];
+  value: T;
+  onChange: (value: T) => void;
+  className?: string;
+};
+
+/**
+ * A chip of the header that opens a short menu of choices, with a tick on the one in use:
+ * "Questo schermo / Tablet / Telefono" in the Dashboard being edited. Closes on a choice,
+ * on a press outside it and on Escape.
+ */
+export function PageHeaderMenu<T extends string>({ label, options, value, onChange, className }: PageHeaderMenuProps<T>) {
+  const [open, setOpen] = React.useState(false);
+  const ref = React.useRef<HTMLDivElement | null>(null);
+  const selected = options.find((option) => option.value === value) ?? options[0];
+  React.useEffect(() => {
+    if (!open) return undefined;
+    const onPointer = (event: PointerEvent) => {
+      if (!ref.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false);
+    };
+    window.addEventListener('pointerdown', onPointer);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('pointerdown', onPointer);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+  return (
+    <div ref={ref} className={clsx('page-header-menu', className)}>
+      <PageHeaderChip
+        icon={selected?.icon}
+        trailingIcon={<ChevronDown />}
+        label={`${label}: ${selected?.label ?? ''}`}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((current) => !current)}
+      >
+        {selected?.label}
+      </PageHeaderChip>
+      {open ? (
+        <div role="menu" aria-label={label} className="page-header-menu-list liquid-glass-control">
+          {options.map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              role="menuitemradio"
+              aria-checked={option.value === value}
+              className="page-header-menu-item"
+              onClick={() => {
+                onChange(option.value);
+                setOpen(false);
+              }}
+            >
+              {option.icon ? <span aria-hidden="true" className="page-header-menu-icon">{option.icon}</span> : null}
+              <span className="page-header-menu-text">{option.label}</span>
+              {option.value === value ? <Check aria-hidden="true" className="page-header-menu-check" /> : null}
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </div>
   );
 }
 

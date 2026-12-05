@@ -2,11 +2,9 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { Responsive, type ResponsiveLayouts } from 'react-grid-layout/legacy';
 import {
   GripVertical,
-  Settings2,
   MoreHorizontal,
+  Plus,
 } from 'lucide-react';
-import DeferredGlassLoader from '../ui/DeferredGlassLoader';
-import LazyLoadBoundary from '../common/LazyLoadBoundary';
 import { SectionCardRenderer, WidgetCardRenderer } from '../widgets/CardRenderer';
 import type { WidgetDisplayMetrics } from '../widgets/widgetDisplayVariant';
 import { SCENES_CATALOG } from '../widgets/ScenesCard';
@@ -25,7 +23,6 @@ import type {
   SceneRunState,
   SectionKind,
   Widget,
-  WidgetCatalogDestination,
   WidgetKind,
   SceneKey,
 } from '../../types/dashboardModels';
@@ -92,6 +89,7 @@ import { isLegacyStackKind, LEGACY_STACKS_READ_ONLY } from './legacyStacks';
 import { snapGridV2ResizeDestination } from './gridEngine2/gridV2ResizeAdapter';
 import type { GridLayoutMode } from './gridEngine2/model';
 import { solveLayout } from './gridEngine2/solveLayout';
+import { useDashboardArrangementLayoutMode } from './dashboardArrangement';
 import {
   gridGestureAutoScrollVelocity,
   useGridGesture,
@@ -122,13 +120,6 @@ import {
 } from '../../services/dashboardStructuralLoadSnapshot';
 import 'react-grid-layout/css/styles.css';
 import 'react-resizable/css/styles.css';
-
-const loadDashboardCatalogModal = () => import('./DashboardCatalogModal');
-const DashboardCatalogModal = React.lazy(loadDashboardCatalogModal);
-
-export function preloadDashboardCatalog() {
-  return loadDashboardCatalogModal();
-}
 
 const ResponsiveGridLayout = Responsive;
 const GRID_ENGINE_2_RUNTIME_RENDER_LOG_PREFIX = '[DomusUI:grid-engine2:runtime-render]';
@@ -165,12 +156,12 @@ type GridCanvasProps = {
   runningSceneBySectionId: Partial<Record<string, SceneRunState>>;
   selectedWidgetId: string | null;
   selectedSectionId: string | null;
-  isCatalogOpen: boolean;
   widgetTypeLayoutOverrides: WidgetTypeLayoutOverrides;
   widgetLayoutOverrides: WidgetLayoutOverrides;
   responsiveLayouts: DashboardResponsiveLayouts;
   structuralLoadSnapshot: DashboardStructuralLoadSnapshot;
-  onCloseCatalog: () => void;
+  /** "Aggiungi una card", the dashed tile under the cards while editing (dashboard-modifica.html). */
+  onOpenCatalog?: () => void;
   onSelectWidget: (id: string | null) => void;
   onSelectSection: (id: string | null) => void;
   onWeatherClick: () => void;
@@ -241,8 +232,6 @@ type GridCanvasProps = {
     origin: GridEngineEditorGeometryOrigin;
   }>) => void;
   onStackBreakpointLayoutChange: (sectionId: string, breakpoint: GridBreakpoint, next: GridItem[]) => void;
-  onAddWidget: (kind: WidgetKind, destination: WidgetCatalogDestination) => string;
-  onAddSection: (kind: SectionKind) => string;
   onRemoveSection: (id: string) => void;
   onUpdateSection: (id: string, updater: (section: DashboardSection) => DashboardSection) => void;
   haConnected: boolean;
@@ -263,7 +252,6 @@ function GridEngineEditorInteractionLayer({
   useTouchDragHandle,
   onSelect,
   onOpenSettings,
-  settingsLabel,
   onKeyDown,
 }: Readonly<{
   id: string;
@@ -273,9 +261,8 @@ function GridEngineEditorInteractionLayer({
   gesture: GridEngineEditorGestureController;
   useTouchDragHandle: boolean;
   onSelect: () => void;
-  /** On a phone the settings open only from here; the drag handle lifts the card. */
+  /** Below 1024 px a tap opens the settings too (sheet or window); the blue dot lifts the card. */
   onOpenSettings?: () => void;
-  settingsLabel?: string;
   onKeyDown: (event: React.KeyboardEvent<HTMLButtonElement>) => void;
 }>) {
   const active = gesture.state.activeId === id && gesture.state.phase !== 'IDLE';
@@ -309,24 +296,29 @@ function GridEngineEditorInteractionLayer({
         onLostPointerCapture={gesture.onLostPointerCapture}
         onClick={(event) => {
           event.stopPropagation();
-          if (!gesture.consumeSuppressedClick(id)) onSelect();
+          if (!gesture.consumeSuppressedClick(id)) {
+            onSelect();
+            onOpenSettings?.();
+          }
         }}
         onKeyDown={(event) => {
           if (event.key === 'Enter' || event.key === ' ') {
             event.preventDefault();
             onSelect();
+            onOpenSettings?.();
             return;
           }
           onKeyDown(event);
         }}
       />
-      {useTouchDragHandle && selected ? (
+      {selected ? (
+        // The blue dot at the top right, out of the title's way (dashboard-modifica.html).
         <button
           type="button"
           data-grid-engine-editor-drag={id}
           aria-label={`Trascina ${label}`}
-          title="Tieni premuto e trascina"
-          className="grid-editor-chip absolute left-0 top-0 z-40 touch-none"
+          title={useTouchDragHandle ? 'Tieni premuto e trascina' : 'Trascina per spostare'}
+          className="grid-editor-chip grid-editor-dot absolute right-0 top-0 z-40 touch-none"
           style={{ touchAction: 'none' }}
           onPointerDown={(event) => {
             event.preventDefault();
@@ -337,25 +329,6 @@ function GridEngineEditorInteractionLayer({
         >
           <span aria-hidden="true">
             <GripVertical className="h-4 w-4" />
-          </span>
-        </button>
-      ) : null}
-      {onOpenSettings && selected && !lifted ? (
-        <button
-          type="button"
-          data-grid-no-drag="true"
-          data-grid-engine-editor-settings={id}
-          aria-label={settingsLabel}
-          title={settingsLabel}
-          className="grid-editor-chip absolute right-0 top-0 z-40"
-          onPointerDown={(event) => event.stopPropagation()}
-          onClick={(event) => {
-            event.stopPropagation();
-            onOpenSettings();
-          }}
-        >
-          <span aria-hidden="true">
-            <Settings2 className="h-4 w-4" />
           </span>
         </button>
       ) : null}
@@ -1310,12 +1283,11 @@ export function GridCanvas({
   runningSceneBySectionId,
   selectedWidgetId,
   selectedSectionId,
-  isCatalogOpen,
   widgetTypeLayoutOverrides,
   widgetLayoutOverrides,
   responsiveLayouts,
   structuralLoadSnapshot,
-  onCloseCatalog,
+  onOpenCatalog,
   onSelectWidget,
   onSelectSection,
   onWeatherClick,
@@ -1374,8 +1346,6 @@ export function GridCanvas({
   onWidgetBreakpointLayoutOverrideChange,
   onGridEngine2Commit,
   onStackBreakpointLayoutChange,
-  onAddWidget,
-  onAddSection,
   onUpdateSection,
   haConnected,
   haStates,
@@ -1415,7 +1385,8 @@ export function GridCanvas({
   const [isCanvasTouchLocked, setIsCanvasTouchLocked] = useState(false);
   const [compactDragArmedItemId, setCompactDragArmedItemId] = useState<string | null>(null);
   const [keyboardLayoutAnnouncement, setKeyboardLayoutAnnouncement] = useState('');
-  const [gridEngine2EditorMode, setGridEngine2EditorMode] = useState<GridLayoutMode>('manual');
+  // Libera (manual) or Compatta (automatic): chosen on this device with the chip under "Modifica".
+  const gridEngine2EditorMode: GridLayoutMode = useDashboardArrangementLayoutMode();
   const [gridEngine2EditorError, setGridEngine2EditorError] = useState<string | null>(null);
   const gridEngine2EditorRequested = isEditMode && (
     gridEngine2Active || GRID_ENGINE_2_STANDARD_EDITOR_ENABLED
@@ -3034,6 +3005,37 @@ export function GridCanvas({
     gridEngine2EditorGesture.cancel();
     setGridEngine2EditorError(null);
   }, [gridEngine2EditorGesture.cancel, gridEngine2EditorMode, gridEngineActiveBreakpoint, isEditMode]);
+  // Switching to Compatta closes the empty spaces at once, as one change that Annulla takes back.
+  const previousGridEngine2EditorModeRef = useRef(gridEngine2EditorMode);
+  useEffect(() => {
+    const previous = previousGridEngine2EditorModeRef.current;
+    previousGridEngine2EditorModeRef.current = gridEngine2EditorMode;
+    if (previous === gridEngine2EditorMode || gridEngine2EditorMode !== 'automatic') return;
+    if (!isEditMode || !gridEngine2EditorReady) return;
+    try {
+      const output = solveLayout({
+        items: gridEngine2EditorBaseline,
+        cols: gridEngineActiveCols,
+        mode: 'automatic',
+        intent: { type: 'COMPACT' },
+      });
+      const before = new Map(gridEngine2EditorBaseline.map((item) => [item.i, item]));
+      const moved = output.some((item) => before.get(item.i)?.x !== item.x || before.get(item.i)?.y !== item.y);
+      if (!moved) return;
+      commitGridEngine2EditorPreview({
+        source: gridEngine2EditorBaseline,
+        output,
+        intent: { type: 'COMPACT' },
+        mode: 'automatic',
+      });
+    } catch (error) {
+      setGridEngine2EditorError(
+        error instanceof Error ? error.message : 'Compattazione Grid Engine 2.0 non valida.',
+      );
+    }
+    // Only a change of the arrangement starts it; the rest is read as it is at that moment.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gridEngine2EditorMode]);
 
   const gridEngine2EditorStructuralLayout = gridEngine2EditorGesture.state.preview?.output
     ?? gridEngine2EditorBaseline;
@@ -3596,7 +3598,8 @@ export function GridCanvas({
         section.stackShowHeader !== false &&
         typeof sectionTitle === 'string' &&
         sectionTitle.trim().length > 0;
-      const showCompactSectionMenu = isCompactEditCardMenuMode && (isScenesSection || isStack);
+      // With the Grid Engine 2 editor a section is tapped like a card: no "⋯" (dashboard-modifica.html).
+      const showCompactSectionMenu = isCompactEditCardMenuMode && !gridEngine2EditorReady && (isScenesSection || isStack);
       const compactSectionMenuLabel = sectionTitle || sectionLabel(section.kind) || t('home.catalog.fallbackSection');
       const hideEditModeBadges =
         section.kind === 'greeting' || section.kind === 'weather' || section.kind === 'scenes' || isStack;
@@ -4020,69 +4023,19 @@ export function GridCanvas({
               {topRightOverlay}
             </div>
           ) : null}
-          {gridEngine2EditorReady && onOpenEditSheet ? (
-            // On a phone the canvas belongs to the cards: how they behave sits in a bar under them.
-            <div data-testid="grid-engine-2-editor-status" className="grid-editor-dock liquid-glass-navigation fixed inset-x-3 z-[60] flex flex-col items-center gap-1.5 px-3 py-2">
-              {!selectedWidgetId && !selectedSectionId ? (
-                <p className="m-0 text-center text-xs font-medium text-[color:var(--ui-text-secondary)]">{t('builder.editHint')}</p>
-              ) : null}
-              <div className="flex rounded-full bg-[color:var(--ui-fill-tertiary)] p-0.5" role="group" aria-label={t('builder.editMode')}>
-                {(['manual', 'automatic'] as const).map((mode) => (
-                  <button
-                    key={mode}
-                    type="button"
-                    data-testid={`grid-engine-2-editor-mode-${mode}`}
-                    aria-pressed={gridEngine2EditorMode === mode}
-                    onPointerDown={(event) => event.stopPropagation()}
-                    onClick={() => setGridEngine2EditorMode(mode)}
-                    className={`min-h-9 rounded-full px-4 text-[13px] font-semibold transition-colors ${
-                      gridEngine2EditorMode === mode
-                        ? 'bg-[#0a84ff] text-white'
-                        : 'text-[color:var(--ui-text-secondary)]'
-                    }`}
-                  >
-                    {t(mode === 'manual' ? 'builder.editMode.manual' : 'builder.editMode.automatic')}
-                  </button>
-                ))}
-              </div>
-            </div>
-          ) : gridEngine2EditorRequested ? (
+          {gridEngine2EditorRequested && !gridEngine2EditorReady && import.meta.env.DEV ? (
+            // Why the old editor took over ("RGL fallback · …") is a word for developers only (commit 6).
             <div
               data-testid="grid-engine-2-editor-status"
-              className={`absolute right-2 top-14 z-50 flex max-w-[calc(100%-1rem)] items-center gap-1 rounded-full border px-2 py-1.5 text-[10px] font-semibold uppercase tracking-[0.1em] shadow-xl backdrop-blur-xl sm:right-3 ${
-                gridEngine2EditorReady
-                  ? 'border-cyan-300/30 bg-[#071722]/92 text-cyan-50'
-                  : 'border-amber-300/30 bg-[#241807]/92 text-amber-50'
-              }`}
+              className="absolute right-2 top-14 z-50 flex max-w-[calc(100%-1rem)] items-center gap-1 rounded-full border border-amber-300/30 bg-[#241807]/92 px-2 py-1.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-amber-50 shadow-xl backdrop-blur-xl sm:right-3"
             >
               <span className="px-1">
-                {gridEngine2EditorReady ? 'Grid Engine 2.0' : `RGL fallback · ${
+                {`RGL fallback · ${
                   gridEngine2EditorPreparation.status === 'fallback'
                     ? gridEngine2EditorPreparation.reason
                     : 'geometry-pending'
                 }`}
               </span>
-              {gridEngine2EditorReady ? (
-                <>
-                  {(['manual', 'automatic'] as const).map((mode) => (
-                    <button
-                      key={mode}
-                      type="button"
-                      data-testid={`grid-engine-2-editor-mode-${mode}`}
-                      aria-pressed={gridEngine2EditorMode === mode}
-                      onPointerDown={(event) => event.stopPropagation()}
-                      onClick={() => setGridEngine2EditorMode(mode)}
-                      className={`rounded-full px-2 py-1 transition ${
-                        gridEngine2EditorMode === mode
-                          ? 'bg-cyan-300/20 text-cyan-50'
-                          : 'text-white/48 hover:bg-white/10 hover:text-white/78'
-                      }`}
-                    >
-                      {mode}
-                    </button>
-                  ))}
-                </>
-              ) : null}
             </div>
           ) : null}
           {gridEngine2EditorError ? (
@@ -4296,7 +4249,6 @@ export function GridCanvas({
                           onSelectWidget(null);
                         }}
                         onOpenSettings={onOpenEditSheet}
-                        settingsLabel={t('builder.configureNamed', { name: sectionEditorLabel })}
                         onKeyDown={(event) => handleCanvasItemKeyDown(
                           event,
                           section.id,
@@ -4525,7 +4477,6 @@ export function GridCanvas({
                           onSelectSection(null);
                         }}
                         onOpenSettings={onOpenEditSheet}
-                        settingsLabel={t('builder.configureNamed', { name: widget.title || widget.id })}
                         onKeyDown={(event) => handleCanvasItemKeyDown(
                           event,
                           widget.id,
@@ -4557,31 +4508,16 @@ export function GridCanvas({
             </GridEngineRootRendererSwitch>
             ) : null}
           </div>
+          {isEditMode && onOpenCatalog ? (
+            // Under the cards, what "+" does in the header (dashboard-modifica.html, ".addtile").
+            <button type="button" className="dashboard-add-tile" onClick={onOpenCatalog}>
+              <Plus size={18} strokeWidth={2.4} aria-hidden="true" />
+              {t('home.sidebar.addCard')}
+            </button>
+          ) : null}
         </div>
       </div>
 
-      {isEditMode && isCatalogOpen ? (
-        <LazyLoadBoundary
-          fallback={
-            <DeferredGlassLoader
-              label={t('home.catalog.title')}
-              overlay
-            />
-          }
-          mode="section"
-          resetKey={isCatalogOpen}
-        >
-          <DashboardCatalogModal
-            isOpen
-            onClose={onCloseCatalog}
-            sections={sections}
-            widgets={widgets}
-            selectedSectionId={selectedSectionId}
-            onAddWidget={onAddWidget}
-            onAddSection={onAddSection}
-          />
-        </LazyLoadBoundary>
-      ) : null}
 
       <style
         dangerouslySetInnerHTML={{

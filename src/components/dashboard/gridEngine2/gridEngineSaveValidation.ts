@@ -54,9 +54,12 @@ function geometry(item: GridItem, id = item.i): GridItem {
   return { i: id, x: item.x, y: item.y, w: item.w, h: item.h };
 }
 
-function layoutFingerprint(layout: readonly GridItem[] | undefined) {
+function layoutFingerprint(layout: readonly GridItem[] | undefined, excluded: ReadonlySet<string> = new Set()) {
   if (!layout) return 'missing';
-  return JSON.stringify(layout.map((item) => geometry(item)).sort((left, right) => left.i.localeCompare(right.i)));
+  return JSON.stringify(layout
+    .filter((item) => !excluded.has(item.i))
+    .map((item) => geometry(item))
+    .sort((left, right) => left.i.localeCompare(right.i)));
 }
 
 function rootInventory(dashboard: DashboardLayoutConfiguration) {
@@ -68,8 +71,23 @@ function rootInventory(dashboard: DashboardLayoutConfiguration) {
   ].sort((left, right) => left.id.localeCompare(right.id));
 }
 
-function inventoryFingerprint(dashboard: DashboardLayoutConfiguration) {
-  return JSON.stringify(rootInventory(dashboard));
+/**
+ * The root cards added or removed in this edit session ("Aggiungi", "Togli la card"), and those that
+ * changed role (a card moved into a Stack, a section turned into a card): only the last ones block.
+ */
+function rootInventoryChange(
+  dashboard: DashboardLayoutConfiguration,
+  baseline: DashboardLayoutConfiguration,
+) {
+  const current = new Map(rootInventory(dashboard).map((entry) => [entry.id, entry.role]));
+  const source = new Map(rootInventory(baseline).map((entry) => [entry.id, entry.role]));
+  return {
+    added: [...current.keys()].filter((id) => !source.has(id)),
+    removed: [...source.keys()].filter((id) => !current.has(id)),
+    reclassified: [...current.entries()]
+      .filter(([id, role]) => source.has(id) && source.get(id) !== role)
+      .map(([id]) => id),
+  };
 }
 
 function describeRootInventoryChange(
@@ -122,13 +140,13 @@ function intersects(first: GridItem, second: GridItem) {
     && first.y < second.y + second.h && first.y + first.h > second.y;
 }
 
-function canonicalRootFingerprint(dashboard: DashboardLayoutConfiguration) {
+function canonicalRootFingerprint(dashboard: DashboardLayoutConfiguration, excluded: ReadonlySet<string> = new Set()) {
   return JSON.stringify([
     ...dashboard.sections.map((section) => geometry(section.layout, section.id)),
     ...dashboard.widgets
       .filter((widget) => !widget.parentSectionId)
       .map((widget) => geometry(widget.layout, widget.id)),
-  ].sort((left, right) => left.i.localeCompare(right.i)));
+  ].filter((item) => !excluded.has(item.i)).sort((left, right) => left.i.localeCompare(right.i)));
 }
 
 function positiveInteger(value: unknown) {
@@ -232,12 +250,19 @@ export function validateGridEngine2DashboardForSave(input: Readonly<{
   for (const id of findDuplicateIds(input.dashboard)) {
     issues.push({ code: 'DUPLICATE_INVENTORY_ID', id, message: `L'inventario contiene più volte ${id}.` });
   }
-  if (inventoryFingerprint(input.dashboard) !== inventoryFingerprint(input.baseline)) {
+  // Adding or removing a card in the same session as a move is allowed (02/12 redesign: "Aggiungi" lives
+  // inside editing). A card that changes role (into a Stack, or a section into a card) still blocks.
+  const inventoryChange = rootInventoryChange(input.dashboard, input.baseline);
+  const sessionCards = new Set([...inventoryChange.added, ...inventoryChange.removed]);
+  if (inventoryChange.reclassified.length > 0) {
     issues.push({
       code: 'INVENTORY_CHANGED',
       message: describeRootInventoryChange(input.dashboard, input.baseline),
     });
   }
+  // A card added or removed in the session is left out of the comparison of the widths not edited:
+  // adding writes it only in the width being edited, and the other widths place it when they show it.
+  // The width being edited must still hold every card (see the touched breakpoints below).
 
   const stackIds = new Set(input.dashboard.sections
     .filter((section) => STACK_KINDS.has(section.kind))
@@ -323,7 +348,7 @@ export function validateGridEngine2DashboardForSave(input: Readonly<{
     const baselineLayout = input.baseline.responsiveLayouts.root?.[breakpoint];
     const touch = touchedByBreakpoint.get(breakpoint);
     if (!touch) {
-      if (layoutFingerprint(currentLayout) !== layoutFingerprint(baselineLayout)) {
+      if (layoutFingerprint(currentLayout, sessionCards) !== layoutFingerprint(baselineLayout, sessionCards)) {
         issues.push({
           code: 'UNTOUCHED_BREAKPOINT_CHANGED',
           breakpoint,
@@ -415,7 +440,7 @@ export function validateGridEngine2DashboardForSave(input: Readonly<{
         });
       }
     }
-  } else if (canonicalRootFingerprint(input.dashboard) !== canonicalRootFingerprint(input.baseline)) {
+  } else if (canonicalRootFingerprint(input.dashboard, sessionCards) !== canonicalRootFingerprint(input.baseline, sessionCards)) {
     issues.push({
       code: 'CANONICAL_LAYOUT_CHANGED',
       message: 'Le coordinate canoniche sono cambiate senza una commit XL.',

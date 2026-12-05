@@ -1967,6 +1967,52 @@ button:not(:disabled):active,
 }
 
 /*
+ * The blue dot to move the selected card (dashboard-modifica.html, ".handle"): 30 px at its top right
+ * corner, half outside it, so that it never covers the title. The touch target stays 44 px.
+ */
+.grid-editor-chip.grid-editor-dot {
+  transform: translate(15px, -15px);
+  touch-action: none;
+}
+
+.grid-editor-dot > span {
+  height: 30px;
+  width: 30px;
+  background: var(--ui-accent);
+  color: var(--ui-accent-contrast);
+  box-shadow: 0 4px 10px -4px rgb(0 0 0 / 0.4);
+}
+
+.grid-editor-dot svg {
+  height: 15px;
+  width: 15px;
+  stroke-width: 2.4;
+}
+
+/* "Aggiungi una card" under the cards while editing (dashboard-modifica.html, ".addtile"). */
+.dashboard-add-tile {
+  display: flex;
+  min-height: 72px;
+  width: calc(100% - 16px);
+  margin: 12px 8px 0;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1.5px dashed var(--ui-text-tertiary);
+  border-radius: 24px;
+  background: transparent;
+  color: var(--ui-accent);
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.dashboard-add-tile:focus-visible {
+  outline: 2px solid var(--ui-focus-ring);
+  outline-offset: 2px;
+}
+
+/*
  * The size of a card: a line inside its lower right corner, parallel to the
  * edge and clear of the ring, which leaves the low cards room for the settings
  * button.
@@ -2006,12 +2052,6 @@ button:not(:disabled):active,
 
 .grid-editor-resize:focus-visible svg {
   filter: drop-shadow(0 0 2px #0a84ff) drop-shadow(0 0 3px #ffffff);
-}
-
-/* Above the home indicator of a phone. */
-.grid-editor-dock {
-  bottom: calc(env(safe-area-inset-bottom) + 0.75rem);
-  border-radius: 26px;
 }
 
 /* The ring and the buttons say what is selected: no tick on every card. */

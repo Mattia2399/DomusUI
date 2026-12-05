@@ -1156,6 +1156,12 @@ function safeParse(raw: string | null): StoredLayout | null {
   }
 }
 
+/** Whether this browser keeps a Dashboard of its own for this mode (nothing is read beyond that). */
+export function hasSavedDashboardLayout(runtimeMode: DashboardRuntimeMode): boolean {
+  if (typeof window === 'undefined') return false;
+  return window.localStorage.getItem(getDashboardLayoutStorageKey(runtimeMode)) !== null;
+}
+
 export function loadDashboardLayout(runtimeMode: DashboardRuntimeMode = 'real'): {
   sections: DashboardSection[];
   widgets: Widget[];

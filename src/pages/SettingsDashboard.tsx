@@ -3,9 +3,11 @@ import { selectHouseholdPeople } from '../services/houseMembers';
 import {
   History,
   LayoutDashboard,
+  LayoutGrid,
   Layers3,
   LockKeyhole,
   MonitorSmartphone,
+  Ruler,
 } from 'lucide-react';
 import type { HaArea, HaConnectionStatus } from '../hooks/useHaLiveConnection';
 import type {
@@ -134,6 +136,15 @@ type SettingsDashboardProps = {
   profilePage?: React.ReactElement;
   /** Piani e stanze (RoomsPage), drawn by MainBoard: it opens in the column of this list. */
   floorsPage?: React.ReactElement;
+  /**
+   * The new arrangement and the new sizes of the cards (dashboard-modifica, commit 6): no more pills on the
+   * Dashboard; here, for who manages the system. `onStart` opens the Dashboard in editing with the dialog.
+   */
+  layoutUpgrade?: {
+    arrangement: 'available' | 'on';
+    sizes: 'available' | 'on' | 'unavailable';
+    onStart: (step: 'arrangement' | 'sizes') => void;
+  };
   /**
    * Signs this browser out of Home Assistant: for every signed-in account,
    * whatever its role (Q12). Absent inside the Home Assistant panel, where
@@ -514,6 +525,7 @@ export default function SettingsDashboard({
   profilePage,
   floorsPage,
   onSignOut,
+  layoutUpgrade,
 }: SettingsDashboardProps) {
   const { locale, t } = useI18n();
   const security = useDashboardSecurity();
@@ -1000,6 +1012,36 @@ export default function SettingsDashboard({
           <GlassList ariaLabel={t('settings.house.dashboard.open')} footer={t('settings.dashboard.customizeHint')}>
             <GlassListRow command title={t('settings.house.dashboard.open')} onPress={() => navigateTo('/home')} />
           </GlassList>
+          {layoutUpgrade && access.can('system.manage') ? (
+            <GlassList
+              caption={t('settings.dashboard.group.advanced')}
+              ariaLabel={t('settings.dashboard.group.advanced')}
+              footer={t('settings.dashboard.advancedHint')}
+            >
+              <GlassListRow
+                title={t('settings.dashboard.arrangement')}
+                note={t('settings.dashboard.arrangementNote')}
+                icon={<LayoutGrid size={17} />}
+                iconShape="square"
+                tone="accent"
+                {...(layoutUpgrade.arrangement === 'on'
+                  ? { value: t('settings.dashboard.inUse') }
+                  : { action: { label: t('settings.dashboard.turnOn'), ariaLabel: t('home.ge2.activationTitle'), onPress: () => layoutUpgrade.onStart('arrangement') } })}
+              />
+              {layoutUpgrade.sizes !== 'unavailable' ? (
+                <GlassListRow
+                  title={t('settings.dashboard.sizes')}
+                  note={t('settings.dashboard.sizesNote')}
+                  icon={<Ruler size={17} />}
+                  iconShape="square"
+                  tone="accent"
+                  {...(layoutUpgrade.sizes === 'on'
+                    ? { value: t('settings.dashboard.inUse') }
+                    : { action: { label: t('settings.dashboard.tryIt'), ariaLabel: t('home.ge2.conversionTitle'), onPress: () => layoutUpgrade.onStart('sizes') } })}
+                />
+              ) : null}
+            </GlassList>
+          ) : null}
           {canSeeVersions ? (
             <SettingsLayoutVersionsSection
               revisions={layoutRevisions}

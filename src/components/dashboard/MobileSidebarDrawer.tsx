@@ -4,7 +4,6 @@ import {
   ChevronRight,
   ExternalLink,
   LogOut,
-  PencilLine,
   Plus,
   Settings,
   X,
@@ -66,8 +65,6 @@ const ENERGY_REFRESH_MS = 15_000;
 
 export type MobileSidebarDrawerProps = {
   isOpen: boolean;
-  isEditMode: boolean;
-  canToggleEditMode: boolean;
   quickPaths: SidebarQuickPath[];
   activeRoute?: string;
   isSettingsActive?: boolean;
@@ -92,7 +89,6 @@ export type MobileSidebarDrawerProps = {
   onRunScene?: (sceneId: string) => void;
   onNavigate?: (path: string) => void;
   onPathClick: (entry: SidebarQuickPath) => void;
-  onToggleEditMode: () => void;
   onOpenProfile: () => void;
   onOpenSettings: () => void;
   showHomeAssistantReturn?: boolean;
@@ -101,7 +97,6 @@ export type MobileSidebarDrawerProps = {
   onDisconnectHomeAssistant: () => void | Promise<void>;
   onClose: () => void;
   onPrefetchRoute?: (path: string) => void;
-  onPrefetchEditMode?: () => void;
 };
 
 function useEnergyNow(callApi: EnergyCallApi | undefined, enabled: boolean): SidebarQuickCardData['energy'] {
@@ -313,8 +308,6 @@ const DrawerAction = React.forwardRef<
 
 export function MobileSidebarDrawer({
   isOpen,
-  isEditMode,
-  canToggleEditMode,
   quickPaths,
   activeRoute,
   isSettingsActive = false,
@@ -337,7 +330,6 @@ export function MobileSidebarDrawer({
   onRunScene,
   onNavigate,
   onPathClick,
-  onToggleEditMode,
   onOpenProfile,
   onOpenSettings,
   showHomeAssistantReturn = false,
@@ -346,7 +338,6 @@ export function MobileSidebarDrawer({
   onDisconnectHomeAssistant,
   onClose,
   onPrefetchRoute,
-  onPrefetchEditMode,
 }: MobileSidebarDrawerProps) {
   const { locale, t } = useI18n();
   const drawerRef = React.useRef<HTMLElement | null>(null);
@@ -376,8 +367,6 @@ export function MobileSidebarDrawer({
   ]
     .filter(Boolean)
     .join(' · ');
-  // Edit mode only where a page can be edited (or while it is on).
-  const showEditMode = canToggleEditMode || isEditMode;
   const updateCount = isOpen ? availableUpdateCount(states) : 0;
   const securityCount = securityAttentionCount(attentionItems);
   const litLights = isOpen ? lightsOn(states) : [];
@@ -425,13 +414,6 @@ export function MobileSidebarDrawer({
   const handleReturnToHomeAssistant = () => {
     if (!canReturnToHomeAssistant) return;
     onReturnToHomeAssistant?.();
-    onClose();
-  };
-  const handleToggleEditMode = () => {
-    if (!canToggleEditMode) {
-      return;
-    }
-    onToggleEditMode();
     onClose();
   };
   const chooseQuickKind = (kind: SidebarQuickCardKind) => {
@@ -681,17 +663,6 @@ export function MobileSidebarDrawer({
               onPrefetch={() => onPrefetchRoute?.('/settings')}
               onClick={handleOpenSettings}
             />
-            {showEditMode ? (
-              <DrawerAction
-                icon={PencilLine}
-                label={isEditMode ? t('navigation.edit.exit') : t('navigation.edit.enter')}
-                active={isEditMode}
-                toggle
-                disabled={!canToggleEditMode}
-                onPrefetch={onPrefetchEditMode}
-                onClick={handleToggleEditMode}
-              />
-            ) : null}
             {showHomeAssistantReturn ? (
               <DrawerAction
                 icon={ExternalLink}

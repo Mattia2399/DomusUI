@@ -1,4 +1,5 @@
 import React from 'react';
+import { ChevronLeft } from 'lucide-react';
 import { usePanelEditorWords } from '../../i18n/panelEditorTranslations';
 import { GlassButton } from '../ui/GlassButton';
 import { GlassSegmented } from '../ui/GlassSegmented';
@@ -7,6 +8,7 @@ import { ControlsTab } from './ControlsTab';
 import { controlRows, entityNameOf, FIXED_PANEL_KINDS, relatedLooksOf } from './controlsModel';
 import { useDeviceControls } from './deviceControls';
 import { DeviceTab } from './DeviceTab';
+import { HeadBackContext } from './headBack';
 import { usePanelKit } from './panelKit';
 import type { PanelEditorProps } from './panelEditorTypes';
 import { usePanelHouseContext } from '../devices/panels/panelData';
@@ -39,9 +41,19 @@ export default function PanelEditor(props: PanelEditorProps) {
   const device = useDeviceControls(kit, props.widget, props.haStates, nameOf);
   const rows = kit ? controlRows(kit, props.widget, device.controls.layout, device.controls.controls, relatedLooksOf(props.haStates), entityNameOf(props.haStates)) : [];
 
+  // A detail inside a tab (a control, the steps to add one) puts the round ‹ in the head, on the row
+  // of the title and of Fine, and the tabs give way to it (the same as the detail of a scene, 03/12).
+  const [back, setBack] = React.useState<(() => void) | null>(null);
+  const offerBack = React.useCallback((next: (() => void) | null) => setBack(() => next), []);
+  const inDetail = back !== null;
   return (
     <div className={`panel-editor ${props.compact ? 'is-sheet' : 'is-column'}`} data-testid="panel-editor">
-      <header className="panel-editor-head">
+      <header className={inDetail ? 'panel-editor-head has-back' : 'panel-editor-head'}>
+        {back ? (
+          <GlassButton variant="soft" className="panel-editor-back is-round" aria-label={words('back')} onClick={back}>
+            <ChevronLeft size={20} strokeWidth={2.4} aria-hidden="true" />
+          </GlassButton>
+        ) : null}
         <span>
           <span>{words('edit')}</span>
           <h3>{props.widget.title}</h3>
@@ -50,6 +62,7 @@ export default function PanelEditor(props: PanelEditorProps) {
           {words('done')}
         </GlassButton>
       </header>
+      {inDetail ? null : (
       <GlassSegmented<PanelEditorTab>
         ariaLabel={words('tabs')}
         options={[
@@ -60,6 +73,8 @@ export default function PanelEditor(props: PanelEditorProps) {
         value={tab}
         onChange={setTab}
       />
+      )}
+      <HeadBackContext.Provider value={offerBack}>
       <div className="panel-editor-scroll">
         {tab === 'appearance' ? (
           <AppearanceTab {...props} showPreview />
@@ -69,6 +84,7 @@ export default function PanelEditor(props: PanelEditorProps) {
           <ControlsTab {...props} houseContext={houseContext} kit={kit} rows={rows} ready={device.controls.ready} fixed={fixed} selected={control} onSelect={setControl} />
         )}
       </div>
+      </HeadBackContext.Provider>
       {tab === 'controls' && !fixed ? device.reader : null}
     </div>
   );

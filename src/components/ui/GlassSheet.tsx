@@ -37,8 +37,12 @@ export type GlassSheetProps = {
   /**
    * Its shape when no PageFrame is around, as over a panel: from the bottom, or a column at the right.
    * `auto`: a column where the screen is wide, from the bottom on a phone (the pages of Settings).
+   * `window`: in the middle, at most 560 px wide, over a dimmed page that keeps its width
+   * (a tablet: the panel of a Dashboard card, dashboard-modifica.html).
    */
-  layout?: 'sheet' | 'column' | 'auto';
+  layout?: 'sheet' | 'column' | 'auto' | 'window';
+  /** The content brings its own head (title and Fine or close): the sheet shows none, the title stays spoken. */
+  bare?: boolean;
   /** Over something already open, as a panel. */
   zIndex?: number;
   /** The colour of the action and of the tint, when it is a device's and not a function's: a sheet is in a portal and cannot inherit it. */
@@ -75,7 +79,7 @@ function useWideScreen(active: boolean) {
   return wide;
 }
 
-export function GlassSheet({ isOpen, onClose, title, detail, children, action, note, footer, closeLabel, layout: askedLayout, zIndex, accent, fn }: GlassSheetProps) {
+export function GlassSheet({ isOpen, onClose, title, detail, children, action, note, footer, closeLabel, layout: askedLayout, bare = false, zIndex, accent, fn }: GlassSheetProps) {
   const { t } = useI18n();
   const frame = usePageFrame();
   const wide = useWideScreen(askedLayout === 'auto');
@@ -151,10 +155,11 @@ export function GlassSheet({ isOpen, onClose, title, detail, children, action, n
         }}
         onEnterComplete={() => surface?.classList.remove('is-context-detail-transitioning')}
         initialFocusRef={contentRef}
-        overlayData={{ layout: embedded ? 'embedded' : layout, fn: fn ?? frame?.fn }}
+        overlayData={{ layout: embedded ? 'embedded' : layout, fn: fn ?? frame?.fn, bare: bare ? 'true' : undefined }}
         zIndex={zIndex}
         panelStyle={accent ? ({ '--fn-accent': accent.color, '--fn-on-fill': accent.ink } as React.CSSProperties) : undefined}
-        panelMotion={layout === 'column' ? 'side' : 'rise'}
+        panelMotion={layout === 'column' ? 'side' : layout === 'window' ? 'pop' : 'rise'}
+        showCloseButton={!bare}
         className="page-sheet-overlay"
         panelClassName="page-sheet"
         bodyClassName="page-sheet-body"
