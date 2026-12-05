@@ -14,6 +14,8 @@ export type GlassConfirmProps = GlassControlState & {
   question?: React.ReactNode;
   /** Always asking: something else opened the question, as the power of a protected plug. */
   asking?: boolean;
+  /** The button itself in red, before asking: taking something away, as a card from the Dashboard. */
+  danger?: boolean;
   icon?: React.ReactNode;
   onConfirm: () => void;
   onCancel?: () => void;
@@ -21,7 +23,7 @@ export type GlassConfirmProps = GlassControlState & {
 };
 
 /* The first touch asks in the same place, with Cancel and the action in red. A second touch does it. */
-export function GlassConfirm({ label, confirmLabel, cancelLabel, question, asking: alwaysAsking, icon, onConfirm, onCancel, className, disabled, pending, error }: GlassConfirmProps) {
+export function GlassConfirm({ label, confirmLabel, cancelLabel, question, asking: alwaysAsking, danger, icon, onConfirm, onCancel, className, disabled, pending, error }: GlassConfirmProps) {
   const [askingNow, setAsking] = React.useState(false);
   const asking = alwaysAsking ?? askingNow;
   const cancelButton = React.useRef<HTMLButtonElement>(null);
@@ -48,7 +50,7 @@ export function GlassConfirm({ label, confirmLabel, cancelLabel, question, askin
         ref={startButton}
         variant="soft"
         size="lg"
-        className={clsx('glass-confirm-start', className)}
+        className={clsx('glass-confirm-start', danger && 'is-danger', className)}
         disabled={disabled}
         pending={pending}
         error={error}

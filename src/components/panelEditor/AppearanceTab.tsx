@@ -41,7 +41,7 @@ export function AppearanceTab({ widget, breakpoint, cardPreview, size, lightGrow
       ) : null}
       <section>
         <h4 className="panel-editor-heading">{words('size')}</h4>
-        <SizePicker label={words('size')} options={size.options.map((option) => ({ ...option, label: sizeWords[option.id] ?? option.label }))} value={size.active} current={size.current} onChange={size.pick} />
+        <SizePicker label={words('size')} options={size.options.map((option) => ({ ...option, label: sizeWords[option.id] ?? option.label }))} value={size.active} current={size.current} cell={size.cell} onChange={size.pick} />
       </section>
       {lightGrowth ? (
         <section>
@@ -70,7 +70,7 @@ export function AppearanceTab({ widget, breakpoint, cardPreview, size, lightGrow
         />
       </FoldRow>
       <div className="panel-editor-danger">
-        <GlassConfirm label={words('removeCard')} question={words('removeCardConfirm')} confirmLabel={words('removeCard')} cancelLabel={words('cancel')} onConfirm={onRemove} />
+        <GlassConfirm danger label={words('removeCard')} question={words('removeCardConfirm')} confirmLabel={words('removeCard')} cancelLabel={words('cancel')} onConfirm={onRemove} />
       </div>
     </div>
   );

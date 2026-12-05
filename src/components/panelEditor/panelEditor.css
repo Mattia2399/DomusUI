@@ -197,3 +197,161 @@
   border-top: 1px solid var(--control-track);
   padding-top: 16px;
 }
+
+/* A link in a note of the panel (the documentation of a weather source): in the colour of the app. */
+.panel-editor-note a {
+  color: var(--ui-accent);
+  font-weight: 600;
+}
+
+/* The head and the tabs keep their height when the content below grows or shrinks (no squeezing). */
+.panel-editor > .panel-editor-head,
+.panel-editor > .liquid-segmented-control {
+  flex-shrink: 0;
+}
+
+/* The ‹ of a detail in the head: the filled soft button of the panel, round, without words (03/12). */
+.panel-editor-back.is-round.glass-btn {
+  height: 44px;
+  min-height: 44px;
+  width: 44px;
+  flex: none;
+  justify-content: center;
+  padding: 0;
+  border-radius: 50%;
+}
+
+/* The head with the round ‹ of a detail: ‹, the title taking the room, Fine. */
+.panel-editor-head.has-back > span {
+  flex: 1;
+}
+
+/* The icon and the name of a control of the device: the same row as the editable ones, to read. */
+.panel-editor-icon-button.is-static {
+  display: inline-flex;
+  height: 48px;
+  width: 48px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--control-soft);
+  color: var(--control-ink);
+}
+
+.panel-editor-name-row.is-static {
+  align-items: center;
+}
+
+.panel-editor-static-name {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: 17px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* "Disposizione delle card": two choices, each with a drawing of what it does (dashboard-modifica.html). */
+.arrangement-options {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.arrangement-option {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 14px;
+  border: 0;
+  border-radius: 22px;
+  padding: 14px;
+  background: var(--control-soft);
+  color: var(--control-ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+/* The ring is drawn inside the edge: the scrolling area of the panel would cut one drawn outside. */
+.arrangement-option.is-on {
+  box-shadow: inset 0 0 0 2px var(--ui-accent);
+}
+
+.arrangement-option:focus-visible {
+  outline: 2px solid var(--control-focus);
+  outline-offset: -5px;
+}
+
+.arrangement-option-text {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.arrangement-option-text b {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.arrangement-option-text span {
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.arrangement-option-text small {
+  color: var(--control-ink-2);
+  font-size: 13px;
+}
+
+.arrangement-option-check {
+  display: flex;
+  width: 22px;
+  flex: none;
+  color: var(--ui-accent);
+}
+
+.arrangement-picture {
+  width: 84px;
+  height: 56px;
+  flex: none;
+}
+
+.arrangement-picture .is-card {
+  fill: var(--ui-accent);
+  opacity: 0.85;
+}
+
+.arrangement-picture .is-gap {
+  fill: none;
+  stroke: var(--control-ink-2);
+  stroke-dasharray: 4 3;
+  stroke-width: 1.5;
+}
+
+.arrangement-picture .is-arrow {
+  fill: none;
+  stroke: var(--ui-accent-contrast);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2.4;
+}
+
+.arrangement-picture .is-rising {
+  animation: arrangement-rise 2.4s ease-in-out infinite;
+}
+
+@keyframes arrangement-rise {
+  0%, 25% { transform: translateY(0); }
+  55%, 85% { transform: translateY(-30px); }
+  100% { transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .arrangement-picture .is-rising {
+    animation: none;
+  }
+}

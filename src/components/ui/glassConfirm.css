@@ -2,6 +2,10 @@
   width: 100%;
 }
 
+.glass-confirm-start.is-danger {
+  color: var(--state-error);
+}
+
 .glass-confirm {
   width: 100%;
 }

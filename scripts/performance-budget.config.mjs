@@ -120,7 +120,7 @@ export const surfaces = [
   // presents its sources with a sheet (2026-11-27). Their surfaces come back with the new pages.
   // Dashboard builder: the card catalog opened while editing Home. Baseline 44,500 / 16,000.
   {
-    id: 'dashboard-builder', label: 'Builder · catalogo card', sources: ['src/components/dashboard/DashboardCatalogModal.tsx'], requires: 'home', kind: 'feature',
+    id: 'dashboard-builder', label: 'Builder · catalogo card', sources: ['src/components/panelEditor/AddPanel.tsx'], requires: 'home', kind: 'feature',
     budget: { metric: 'incremental', raw: { warning: 55 * KB, limit: 65 * KB }, gzip: { warning: 20 * KB, limit: 24 * KB } },
   },
   // Right sidebar (editing and device panels). Baseline 245,400 / 62,600.

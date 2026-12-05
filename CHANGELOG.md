@@ -1,5 +1,46 @@
 # Changelog
 
+## 1.6.1-beta.3 - 2026-12-05
+
+### Dashboard editing
+
+- The pencil starts editing at once, with no confirmation. On a phone it sits
+  in the Dashboard header beside the bell; on a tablet or a computer it stays
+  in the side bar, in the app colour, and becomes Done while editing. It is
+  shown only on the Dashboard and only to people allowed to edit it.
+- Done saves and leaves; with nothing changed it just leaves. Changes are
+  thrown away with "Undo all" in the pill at the bottom, after a
+  confirmation. Saving, drafts and recovery work as before.
+- While editing, one "Edit" header holds the tools the screen has room for:
+  "+" and Done on a phone; Undo, Redo, "+" and Done on a tablet; on a computer
+  also the preview menu (This screen / Tablet / Phone). The old top and bottom
+  edit bars are gone, and on a phone the navigation bar hides while editing.
+- The options of a card open in one panel: a sheet from the bottom below
+  768 px, a window in the middle from 768 to 1023 px, and the column at the
+  right from 1024 px (it used to start at 768 px). The page never changes its
+  width. Sections use the same panel: Scenes have Appearance and Content,
+  Greeting has Appearance and Weather.
+- The selected card has a blue dot at its top right corner to move it; the
+  handle no longer covers the title. The panel preview draws the card as it
+  looks on the Dashboard, and removing a card or a section is shown in red.
+- "+" and the dashed "Add a card" tile under the cards open Add in the same
+  sheet, window or column: tap a type, then a device, and the card lands at
+  the bottom, already selected.
+- Card arrangement: the old Manual / Automatic becomes Free and Compact, in a
+  chip under the "Edit" title with a drawing of each. Free keeps the cards
+  where you leave them; Compact moves them up to fill the gaps. Switching to
+  Compact closes the gaps at once, as one change Undo takes back. The choice
+  is kept on this device; Free is the default.
+- Adding or removing a card and then moving another one can be saved: Done no
+  longer stops with "the root inventory changed", where the only way out was
+  to discard the work. Removing a card no longer moves the other cards with
+  the old engine's rule.
+- The steps to the new arrangement and the new sizes moved to Settings ›
+  Dashboard › Advanced, for those who manage the system. A Demo with nothing
+  saved starts with the new arrangement and the new cards, and is not saved
+  until Done. Technical labels of the layout engine appear only in
+  development builds.
+
 ## 1.6.1-beta.2 - 2026-12-02
 
 ### Updates

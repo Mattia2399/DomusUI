@@ -116,18 +116,21 @@ export function useDashboardEditorHistory<TSnapshot>({
     return true;
   }, [finalizeTransaction, limit, publishHistoryState]);
 
-  useEffect(() => {
-    if (!enabled) {
-      if (transactionTimeoutRef.current !== null) {
-        window.clearTimeout(transactionTimeoutRef.current);
-        transactionTimeoutRef.current = null;
-      }
-      transactionBaselineRef.current = null;
-      pastRef.current = [];
-      futureRef.current = [];
-      setHistoryState({ past: 0, future: 0 });
+  /** Forgets every step: when editing stops, and after "Annulla tutto", which goes back to the start. */
+  const reset = useCallback(() => {
+    if (transactionTimeoutRef.current !== null) {
+      window.clearTimeout(transactionTimeoutRef.current);
+      transactionTimeoutRef.current = null;
     }
-  }, [enabled]);
+    transactionBaselineRef.current = null;
+    pastRef.current = [];
+    futureRef.current = [];
+    setHistoryState({ past: 0, future: 0 });
+  }, []);
+
+  useEffect(() => {
+    if (!enabled) reset();
+  }, [enabled, reset]);
 
   useEffect(() => {
     if (!enabled) {
@@ -172,5 +175,6 @@ export function useDashboardEditorHistory<TSnapshot>({
     canRedo: historyState.future > 0,
     undoCount: historyState.past,
     redoCount: historyState.future,
+    reset,
   };
 }

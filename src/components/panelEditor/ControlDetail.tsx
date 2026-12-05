@@ -1,5 +1,4 @@
 import React from 'react';
-import { ChevronLeft } from 'lucide-react';
 import { usePanelEditorWords } from '../../i18n/panelEditorTranslations';
 import { isInternalPath } from '../devices/panels/related/relatedModel';
 import { EntityPicker, type PickerEntity } from '../editor/EntityPicker';
@@ -17,6 +16,7 @@ import type { Widget } from '../../types/dashboardModels';
 import type { RelatedControl } from '../../types/relatedControl';
 import type { PanelPlace } from '../devices/panels/registry';
 import { relatedLooksOf, relatedWithLook, type ControlRow } from './controlsModel';
+import { useHeadBack } from './headBack';
 import type { PanelKit } from './panelKit';
 
 export type ControlDetailProps = {
@@ -28,15 +28,18 @@ export type ControlDetailProps = {
   lookName: (look: string) => string;
   kit: PanelKit;
   onChange: (rows: ControlRow[]) => void;
+  /** Back to the list: the round ‹ in the head of the editor. */
   onBack: () => void;
 };
 
 /*
- * One control, as the pages of the panel: back to Controlli, its name, the real control at
- * the top. What is short to choose is in view at once; only the entity opens, being large.
+ * One control, as the pages of the panel: its icon and its name, the real control under them.
+ * The way back is the round ‹ in the head of the editor. What is short to choose is in view at
+ * once; only the entity opens, being large.
  */
 export function ControlDetail({ row, rows, widget, haStates, entities, lookName, kit, onChange, onBack }: ControlDetailProps) {
   const words = usePanelEditorWords();
+  useHeadBack(onBack);
   const fold = useOneOpen<'entity'>();
   const [choosingIcon, setChoosingIcon] = React.useState(false);
   const [pathProblem, setPathProblem] = React.useState(false);
@@ -57,13 +60,13 @@ export function ControlDetail({ row, rows, widget, haStates, entities, lookName,
 
   return (
     <div className="panel-editor-tab panel-editor-detail">
-      <div>
-        <GlassButton variant="soft" className="panel-editor-back" onClick={onBack}>
-          <ChevronLeft size={18} strokeWidth={2.4} aria-hidden="true" />
-          {words('backToControls')}
-        </GlassButton>
-        <h3 className="panel-editor-detail-title">{shownName}</h3>
-      </div>
+      {/* A control of the device: its icon and its name, to read; a related one has them to change, below. */}
+      {related ? null : (
+        <div className="panel-editor-name-row is-static">
+          <span className="panel-editor-icon-button is-static" aria-hidden="true">{row.icon}</span>
+          <p className="panel-editor-static-name">{shownName}</p>
+        </div>
+      )}
 
       {preview ? (
         <div className="panel-editor-control-preview" inert aria-label={words('controlPreview')}>

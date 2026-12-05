@@ -1907,7 +1907,8 @@ function StackGridComponent({
           </p>
         </>
       ) : null}
-      {isEditMode && isGridStack ? (
+      {import.meta.env.DEV && isEditMode && isGridStack ? (
+        // The columns of a stack: a word for developers only (dashboard-modifica, commit 6).
         <div className="liquid-glass-card pointer-events-none absolute right-2 top-2 z-20 rounded-md px-2 py-1 text-[10px] font-medium text-cyan-100">
           {`stack cols ${cols} | canvas cols ${canvasLinkedCols}`}
         </div>

@@ -12,6 +12,7 @@ import type { MockEntityStateMap } from '../../types/ha';
 import type { Widget } from '../../types/dashboardModels';
 import type { PanelPlace } from '../devices/panels/registry';
 import { newRelatedControl, RELATED_PREFIX, relatedLooksOf, type ControlRow } from './controlsModel';
+import { useHeadBack } from './headBack';
 
 export type AddControlProps = {
   widget: Widget;
@@ -33,14 +34,18 @@ export function AddControl({ widget, rows, haStates, entities, icons, onAdd, onC
   const [place, setPlace] = React.useState<PanelPlace>('more');
   const used = new Set([widget.entityId, ...rows.map((row) => row.related?.entityId).filter((id): id is string => Boolean(id))]);
   const looks = entityId ? relatedLooksOf(haStates)({ entityId }).filter(Boolean) : [];
+  // The round ‹ in the head of the editor: from the entity back to the list, from the look back to the entity.
+  const inHead = useHeadBack(entityId ? () => setEntityId(null) : onCancel);
 
   if (!entityId) {
     return (
       <div className="panel-editor-tab">
         <div className="panel-editor-detail-head">
-          <GlassButton variant="text" onClick={onCancel}>
-            {words('backToControls')}
-          </GlassButton>
+          {inHead ? null : (
+            <GlassButton variant="text" onClick={onCancel}>
+              {words('backToControls')}
+            </GlassButton>
+          )}
           <b>{words('addStepEntity')}</b>
         </div>
         <EntityPicker
@@ -59,9 +64,11 @@ export function AddControl({ widget, rows, haStates, entities, icons, onAdd, onC
   return (
     <div className="panel-editor-tab">
       <div className="panel-editor-detail-head">
-        <GlassButton variant="text" onClick={() => setEntityId(null)}>
-          {words('back')}
-        </GlassButton>
+        {inHead ? null : (
+          <GlassButton variant="text" onClick={() => setEntityId(null)}>
+            {words('back')}
+          </GlassButton>
+        )}
         <b>{entityName}</b>
       </div>
       <section>

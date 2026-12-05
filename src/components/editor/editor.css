@@ -89,13 +89,12 @@
   overflow-y: auto;
 }
 
+/* The heading of a group in a list ("Altre stanze"): as the headings of the panel, not in capitals. */
 .editor-heading {
   margin: 10px 4px 2px;
   color: var(--control-ink-2);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
 }
 
 .editor-empty {

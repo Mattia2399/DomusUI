@@ -4,7 +4,7 @@ import type { Widget } from '../../types/dashboardModels';
 import type { HaEntityRegistryEntry } from '../../services/haRegistryPresentation';
 import type { HaArea } from '../../hooks/useHaLiveConnection';
 import type { WidgetTypeBreakpointLayoutOverride } from '../../types/widgetTypeLayout';
-import type { SizeOption } from '../editor/SizePicker';
+import type { SizeCell, SizeOption } from '../editor/SizePicker';
 
 type Override = WidgetTypeBreakpointLayoutOverride;
 
@@ -22,6 +22,8 @@ export type PanelEditorProps = {
     active: string | null;
     current: { w: number; h: number };
     pick: (option: SizeOption) => void;
+    /** One column and one row of the real grid, when the card has been measured. */
+    cell?: SizeCell | null;
   };
   /** Only for lights: whether the card grows when the light is on. */
   lightGrowth?: { on: boolean; available: boolean; set: (on: boolean) => void };

@@ -3,18 +3,12 @@ import type { LockPanelData } from '../settings/lockPanelTypes';
 import { normalizeLockCardState, resolveLockLastChange, translateLockCardState } from '../widgets/lockCardModel';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-  Eye,
-  EyeOff,
-  HelpCircle,
   Home,
   X,
 } from 'lucide-react';
 import type { MediaPlayRequest } from '../settings/deviceContextTypes';
 import { translateClimateStatus } from '../settings/climateControlLabels';
-import GlassCombobox from '../ui/GlassCombobox';
 import GlassDropdown, { type GlassDropdownOption } from '../ui/GlassDropdown';
-import GlassToggle from '../ui/GlassToggle';
-import GlassSegmentSelect from '../ui/GlassSegmentSelect';
 import { WidgetCardRenderer } from '../widgets/CardRenderer';
 import {
   resolveWidgetDisplayVariant,
@@ -41,7 +35,7 @@ import {
   SWITCH_CARD_CAPABILITY,
   VACUUM_CARD_CAPABILITY,
 } from '../widgets/cardCapabilityRegistry';
-import { resolveGridLightRuntimeMetrics, type GridMetricsVersion } from './gridEngine2/gridMetrics';
+import { resolveGridLightRuntimeMetrics, resolveGridMetrics, type GridMetricsVersion } from './gridEngine2/gridMetrics';
 import type {
   CameraDeviceInfo,
   CameraHistoryEntry,
@@ -59,18 +53,12 @@ import { filterEntityIdsForWidgetKind, type HaEntityRegistryEntry } from '../../
 import type { HaArea } from '../../hooks/useHaLiveConnection';
 import type {
   DashboardSection,
-  SceneActionConfig,
-  SceneActionType,
-  SceneIconKey,
-  SceneKey,
-  WeatherSecondaryInfo,
   Widget,
   WidgetKind,
 } from '../../types/dashboardModels';
 import { FAVORITES_GRID_TITLE, ROOT_CANVAS_COLS } from '../../types/dashboardModels';
 import type { DashboardAppearance } from '../../theme/dashboardTheme';
 import { getGreetingDefaults } from '../widgets/GreetingCard';
-import { ScenesCard, getSceneIconNode, SCENE_ICON_OPTIONS, SCENES_CATALOG } from '../widgets/ScenesCard';
 import { GRID_ENGINE_COLS, GRID_ENGINE_GAP_PX, GRID_ENGINE_ROW_UNIT_PX } from './DashboardGrid';
 import { resolveWidgetTypeLayoutSpan } from './dashboardBreakpointConfig';
 import {
@@ -89,7 +77,8 @@ import type {
   WidgetTypeLayoutOverrides,
 } from '../../types/widgetTypeLayout';
 import type { AlarmActionAuthOptions } from '../../utils/alarmSecurityPolicy';
-import { DASHBOARD_SIDEBAR_WIDTH_CLASS, DashboardSidebarSkeleton } from './DashboardSidebarPlaceholder';
+import { DASHBOARD_SIDEBAR_WIDTH_CLASS, DashboardEditEmptyState, DashboardSidebarSkeleton } from './DashboardSidebarPlaceholder';
+import { GlassSheet } from '../ui/GlassSheet';
 import { PanelSheet } from '../devices/panels/shell/PanelSheet';
 import LazyLoadBoundary from '../common/LazyLoadBoundary';
 import { GlassSkeleton } from '../ui/GlassSkeleton';
@@ -103,17 +92,14 @@ const loadContextSidebar = onceLoaded(() =>
 );
 const ContextSidebar = React.lazy(loadContextSidebar);
 const PanelEditor = React.lazy(() => import('../panelEditor/PanelEditor'));
+// The panel of a section, with the same head and tabs as the panel of a card (dashboard-modifica.html).
+const SectionEditor = React.lazy(() => import('../panelEditor/SectionEditor'));
 
 /** What a panel of the Home opens in, ready before the first tap. */
 export const preloadDeviceContext = () => Promise.resolve(loadContextSidebar()).then((sidebar) => sidebar.preload());
 
-const GridV2ScenesCard = React.lazy(() => import('../widgets/GridV2ScenesCard'));
 
-const BUILDER_INPUT_CLASS = 'ui-input w-full rounded-xl px-3 py-2.5 text-sm';
-const BUILDER_TEXTAREA_CLASS = `${BUILDER_INPUT_CLASS} resize-none`;
 const BUILDER_LABEL_CLASS = 'mb-2 text-xs font-semibold uppercase tracking-[0.16em] text-[color:var(--ui-text-secondary)]';
-const BUILDER_HELPER_CLASS = 'mt-2 text-[11px] leading-snug text-[color:var(--ui-text-tertiary)]';
-const BUILDER_CONTENT_CARD_CLASS = 'dashboard-content-surface rounded-2xl p-3';
 
 type ContextSidebarActions = {
   toggleLamp: () => void;
@@ -198,32 +184,6 @@ type ContextSidebarActions = {
 };
 
 const STACK_SECTION_MIN_COLUMNS = 2;
-const WEATHER_UNIT_OPTIONS: GlassDropdownOption[] = [
-  { id: 'C', name: '\u00B0C' },
-  { id: 'F', name: '\u00B0F' },
-];
-const WEATHER_LAYOUT_OPTIONS: GlassDropdownOption[] = [
-  { id: 'auto', name: 'Auto' },
-  { id: 'card', name: 'Card' },
-  { id: 'chip', name: 'Chip' },
-];
-const WEATHER_FORECAST_TYPE_OPTIONS: GlassDropdownOption[] = [
-  { id: 'daily', name: 'Giornaliero' },
-  { id: 'hourly', name: 'Orario' },
-];
-const SCENE_ACTION_TYPE_OPTIONS: GlassDropdownOption[] = [
-  { id: 'script', name: 'Script' },
-  { id: 'service', name: 'Servizio' },
-];
-
-const SCENE_ACTION_SERVICE_SUGGESTIONS = [
-  'script.turn_on',
-  'scene.turn_on',
-  'light.turn_on',
-  'light.turn_off',
-  'media_player.media_play_pause',
-  'vacuum.start',
-];
 const GRID_LAYOUT_PREVIEW_MAX_ROWS = 6;
 const GRID_ENGINE_ROOT_HORIZONTAL_PADDING: Record<DashboardGridBreakpoint, number> = {
   '2xl': 0,
@@ -237,25 +197,6 @@ const GRID_ENGINE_ROOT_HORIZONTAL_PADDING: Record<DashboardGridBreakpoint, numbe
 
 function findDropdownOption(options: GlassDropdownOption[], id: string | number) {
   return options.find((option) => option.id === String(id)) ?? options[0] ?? null;
-}
-
-function isValidSceneServiceId(serviceId: string) {
-  const trimmed = serviceId.trim();
-  const dotIndex = trimmed.indexOf('.');
-  return dotIndex > 0 && dotIndex < trimmed.length - 1;
-}
-
-function isValidScenePayloadJson(payloadJson: string | undefined) {
-  const trimmed = payloadJson?.trim() ?? '';
-  if (!trimmed) {
-    return true;
-  }
-  try {
-    const parsed = JSON.parse(trimmed);
-    return Boolean(parsed) && typeof parsed === 'object' && !Array.isArray(parsed);
-  } catch {
-    return false;
-  }
 }
 
 function clampGridSpan(value: number, max: number) {
@@ -440,174 +381,26 @@ function resolveHumidifierPresetTarget(
   });
 }
 
-const WEATHER_LAYOUT_PREVIEWS: Record<
-  'auto' | 'chip' | 'card',
-  { title: string; description: string; chips: string[] }
-> = {
-  auto: {
-    title: 'Auto responsive',
-    description: 'Passa automaticamente tra chip e card in base allo spazio disponibile.',
-    chips: ['Chip 2x2', 'Card 4x4'],
-  },
-  chip: {
-    title: 'Chip fisso 2x2',
-    description: 'Formato compatto: temperatura, icona animata e seconda info.',
-    chips: ['2 colonne', '2 righe'],
-  },
-  card: {
-    title: 'Card fissa 4x4',
-    description: 'Formato esteso: header meteo completo con previsioni sottostanti.',
-    chips: ['4 colonne', '4 righe'],
-  },
-};
-
-type WeatherSecondaryInfoOption = {
-  value: WeatherSecondaryInfo;
-  label: string;
-  description: string;
-};
-
-const WEATHER_SECONDARY_INFO_META: Record<WeatherSecondaryInfo, WeatherSecondaryInfoOption> = {
-  auto: {
-    value: 'auto',
-    label: 'Auto',
-    description: 'Scelta automatica in base ai dati disponibili.',
-  },
-  precipitation: {
-    value: 'precipitation',
-    label: 'Pioggia',
-    description: 'Probabilita di precipitazione.',
-  },
-  wind: {
-    value: 'wind',
-    label: 'Vento',
-    description: 'Velocita del vento.',
-  },
-  humidity: {
-    value: 'humidity',
-    label: 'Umidita',
-    description: 'Percentuale umidita relativa.',
-  },
-  pressure: {
-    value: 'pressure',
-    label: 'Pressione',
-    description: 'Pressione atmosferica.',
-  },
-  visibility: {
-    value: 'visibility',
-    label: 'Visibilita',
-    description: 'Distanza di visibilita.',
-  },
-  uv_index: {
-    value: 'uv_index',
-    label: 'Indice UV',
-    description: 'Indice UV attuale.',
-  },
-  cloud_coverage: {
-    value: 'cloud_coverage',
-    label: 'Nuvolosita',
-    description: 'Copertura nuvolosa.',
-  },
-  dew_point: {
-    value: 'dew_point',
-    label: 'Dew point',
-    description: 'Punto di rugiada.',
-  },
-  condition: {
-    value: 'condition',
-    label: 'Condizione',
-    description: 'Descrizione meteo sintetica.',
-  },
-  range: {
-    value: 'range',
-    label: 'Range H/L',
-    description: 'Temperatura minima e massima.',
-  },
-};
-
 function toFiniteNumber(value: unknown) {
   return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
-}
-
-function hasNumericAttribute(attributes: Record<string, unknown> | undefined, keys: string[]) {
-  if (!attributes) {
-    return false;
-  }
-  return keys.some((key) => toFiniteNumber(attributes[key]) !== undefined);
-}
-
-function resolveWeatherSecondaryInfoOptions(weather: DashboardStateShape['weather']): WeatherSecondaryInfoOption[] {
-  const attrs = weather.rawAttributes;
-  const firstForecast = weather.forecast[0];
-  const hasPrecipitation =
-    hasNumericAttribute(attrs, ['precipitation_probability', 'rain_probability', 'precipitation']) ||
-    toFiniteNumber(firstForecast?.precipitationProbability) !== undefined ||
-    toFiniteNumber(firstForecast?.precipitationAmount) !== undefined ||
-    toFiniteNumber(firstForecast?.precipitation) !== undefined ||
-    (toFiniteNumber(weather.precipitation) ?? 0) > 0 ||
-    (toFiniteNumber(weather.precipitationAmount) ?? 0) > 0;
-  const hasWind =
-    hasNumericAttribute(attrs, ['wind_speed', 'native_wind_speed', 'wind_gust_speed']) ||
-    toFiniteNumber(firstForecast?.windSpeed) !== undefined ||
-    toFiniteNumber(firstForecast?.windGustSpeed) !== undefined ||
-    (toFiniteNumber(weather.windSpeed) ?? 0) > 0;
-  const hasHumidity =
-    hasNumericAttribute(attrs, ['humidity', 'relative_humidity']) ||
-    toFiniteNumber(firstForecast?.humidity) !== undefined ||
-    toFiniteNumber(weather.humidity) !== undefined;
-  const hasPressure =
-    hasNumericAttribute(attrs, ['pressure']) ||
-    toFiniteNumber(firstForecast?.pressure) !== undefined ||
-    toFiniteNumber(weather.pressure) !== undefined;
-  const hasVisibility =
-    hasNumericAttribute(attrs, ['visibility']) ||
-    toFiniteNumber(weather.visibility) !== undefined;
-  const hasUv =
-    hasNumericAttribute(attrs, ['uv_index']) ||
-    toFiniteNumber(firstForecast?.uvIndex) !== undefined ||
-    toFiniteNumber(weather.uvIndex) !== undefined;
-  const hasCloudCoverage =
-    hasNumericAttribute(attrs, ['cloud_coverage']) ||
-    toFiniteNumber(firstForecast?.cloudCoverage) !== undefined ||
-    toFiniteNumber(weather.cloudCoverage) !== undefined;
-  const hasDewPoint =
-    hasNumericAttribute(attrs, ['dew_point', 'native_dew_point']) ||
-    toFiniteNumber(firstForecast?.dewPoint) !== undefined ||
-    toFiniteNumber(weather.dewPoint) !== undefined;
-
-  const options: WeatherSecondaryInfoOption[] = [WEATHER_SECONDARY_INFO_META.auto];
-  if (hasPrecipitation) {
-    options.push(WEATHER_SECONDARY_INFO_META.precipitation);
-  }
-  if (hasWind) {
-    options.push(WEATHER_SECONDARY_INFO_META.wind);
-  }
-  if (hasHumidity) {
-    options.push(WEATHER_SECONDARY_INFO_META.humidity);
-  }
-  if (hasPressure) {
-    options.push(WEATHER_SECONDARY_INFO_META.pressure);
-  }
-  if (hasVisibility) {
-    options.push(WEATHER_SECONDARY_INFO_META.visibility);
-  }
-  if (hasUv) {
-    options.push(WEATHER_SECONDARY_INFO_META.uv_index);
-  }
-  if (hasCloudCoverage) {
-    options.push(WEATHER_SECONDARY_INFO_META.cloud_coverage);
-  }
-  if (hasDewPoint) {
-    options.push(WEATHER_SECONDARY_INFO_META.dew_point);
-  }
-  options.push(WEATHER_SECONDARY_INFO_META.condition, WEATHER_SECONDARY_INFO_META.range);
-  return options;
 }
 
 type RightSidebarManagerProps = {
   isEditMode: boolean;
   commandsEnabled?: boolean;
   isCompactViewport?: boolean;
+  /**
+   * Where the panel opens (dashboard-modifica.html): a sheet from the bottom on a phone, a window in
+   * the middle on a tablet, the column at the right from 1024 px. Without it: sheet when compact, else column.
+   */
+  presentation?: 'sheet' | 'window' | 'column';
+  /** "Aggiungi una card" in the empty column while editing. */
+  onOpenCatalog?: () => void;
+  /**
+   * "Aggiungi" while it is open: shown in the same sheet, window or column as the panel of a card
+   * (dashboard-modifica.html, point 9), in place of it; closing the surface closes it.
+   */
+  addPanel?: { content: React.ReactNode; title: string; onClose: () => void };
   /** On a phone: what is selected stays on the canvas, its settings closed. */
   compactEditSheetHeld?: boolean;
   theme?: DashboardAppearance;
@@ -768,6 +561,9 @@ export function RightSidebarManager({
   isEditMode,
   commandsEnabled = true,
   isCompactViewport = false,
+  presentation,
+  onOpenCatalog,
+  addPanel,
   compactEditSheetHeld = false,
   theme = 'dark',
   activeDevice,
@@ -821,28 +617,22 @@ export function RightSidebarManager({
   const [isContextSheetDragging, setIsContextSheetDragging] = React.useState(false);
   const [contextSheetDragOffset, setContextSheetDragOffset] = React.useState(0);
   const [layoutApplyScope, setLayoutApplyScope] = React.useState<'widget' | 'type'>('widget');
-  const [sectionConfigTab, setSectionConfigTab] = React.useState<'layout' | 'settings'>('settings');
-  const [greetingConfigTab, setGreetingConfigTab] = React.useState<'title' | 'weather'>('title');
-  const [selectedSceneConfigId, setSelectedSceneConfigId] = React.useState<SceneKey | null>(null);
   const hasEditSelection = Boolean(selectedWidget || selectedSection);
   const contextSheetStartYRef = React.useRef<number | null>(null);
   const contextSheetPointerIdRef = React.useRef<number | null>(null);
   const contextSheetDragOffsetRef = React.useRef(0);
   const CONTEXT_SHEET_CLOSE_THRESHOLD_PX = 88;
-  const shouldShowCompactContextSheet = !isEditMode && isCompactViewport && Boolean(activeDevice);
-  const shouldShowCompactEditSheet = isEditMode && isCompactViewport && hasEditSelection && !compactEditSheetHeld;
+  const shape = presentation ?? (isCompactViewport ? 'sheet' : 'column');
+  const shouldShowCompactContextSheet = !isEditMode && shape === 'sheet' && Boolean(activeDevice);
+  const shouldShowCompactEditSheet = isEditMode && shape === 'sheet' && (Boolean(addPanel) || (hasEditSelection && !compactEditSheetHeld));
+  // What closes the sheet or the window: "Aggiungi" when it is open, otherwise the panel of the card.
+  const closeEditSurface = addPanel ? addPanel.onClose : onCloseContextSidebar;
   const shouldShowAnyCompactSheet = shouldShowCompactContextSheet || shouldShowCompactEditSheet;
 
 
   React.useEffect(() => {
     setLayoutApplyScope('widget');
   }, [activeGridBreakpoint, selectedWidget?.id]);
-
-  React.useEffect(() => {
-    setSectionConfigTab('settings');
-    setGreetingConfigTab('title');
-    setSelectedSceneConfigId(null);
-  }, [selectedSection?.id]);
 
   const resetContextSheetDrag = React.useCallback(() => {
     setIsContextSheetDragging(false);
@@ -884,11 +674,11 @@ export function RightSidebarManager({
       }
       const shouldClose = contextSheetDragOffsetRef.current >= CONTEXT_SHEET_CLOSE_THRESHOLD_PX;
       if (shouldClose) {
-        onCloseContextSidebar();
+        closeEditSurface();
       }
       resetContextSheetDrag();
     },
-    [onCloseContextSidebar, resetContextSheetDrag],
+    [closeEditSurface, resetContextSheetDrag],
   );
   React.useEffect(() => {
     if (!shouldShowAnyCompactSheet) {
@@ -1064,7 +854,23 @@ export function RightSidebarManager({
   );
 
   if (!isEditMode) {
-    if (isCompactViewport) {
+    // A tablet: the details of the device in a window in the middle, with the panel's own head;
+    // the page keeps its width.
+    if (shape === 'window') {
+      return (
+        <GlassSheet
+          layout="window"
+          bare
+          isOpen={Boolean(activeDevice)}
+          onClose={onCloseContextSidebar}
+          title={contextDeviceTitle}
+          zIndex={188}
+        >
+          {contextSidebarPanel}
+        </GlassSheet>
+      );
+    }
+    if (shape === 'sheet') {
       return (
         <PanelSheet
           isOpen={Boolean(activeDevice)}
@@ -1145,37 +951,8 @@ export function RightSidebarManager({
     );
   }
 
+  const isPanelSection = selectedSection?.kind === 'greeting' || selectedSection?.kind === 'weather' || selectedSection?.kind === 'scenes';
   const greetingDefaults = selectedSection?.kind === 'greeting' ? getGreetingDefaults(state) : null;
-  const titleAuto = selectedSection?.titleAuto ?? true;
-  const subtitleAuto = selectedSection?.subtitleAuto ?? true;
-  const showWeather = selectedSection?.kind === 'greeting' ? selectedSection.showWeather ?? true : selectedSection?.kind === 'weather';
-  const sectionTitleValue = titleAuto ? greetingDefaults?.title ?? '' : selectedSection?.title ?? '';
-  const sectionSubtitleValue = subtitleAuto ? greetingDefaults?.subtitle ?? '' : selectedSection?.subtitle ?? '';
-  const weatherLayout = selectedSection?.weatherLayout ?? 'auto';
-  const weatherUnit = selectedSection?.weatherUnit ?? 'C';
-  const weatherEntityId = selectedSection?.weatherEntityId ?? '';
-  const weatherForecastType = selectedSection?.weatherForecastType === 'hourly' ? 'hourly' : 'daily';
-  const weatherForecastDays = selectedSection?.weatherForecastDays ?? 4;
-  const weatherSecondaryInfo = selectedSection?.weatherSecondaryInfo ?? 'auto';
-  const weatherSecondaryInfoOptions = resolveWeatherSecondaryInfoOptions(state.weather);
-  const localizedWeatherForecastTypeOptions = WEATHER_FORECAST_TYPE_OPTIONS.map((option) => ({ ...option, name: bt(option.name) }));
-  const localizedSceneActionTypeOptions = SCENE_ACTION_TYPE_OPTIONS.map((option) => ({ ...option, name: bt(option.name) }));
-  const weatherSecondaryDropdownOptions = weatherSecondaryInfoOptions.map((option) => ({
-    id: option.value,
-    name: bt(option.label),
-  }));
-  const weatherSecondaryInfoValues = new Set(weatherSecondaryInfoOptions.map((option) => option.value));
-  const safeWeatherSecondaryInfo = weatherSecondaryInfoValues.has(weatherSecondaryInfo)
-    ? weatherSecondaryInfo
-    : 'auto';
-  const weatherSelectedInfoMeta = WEATHER_SECONDARY_INFO_META[safeWeatherSecondaryInfo];
-  const weatherLayoutPreview = WEATHER_LAYOUT_PREVIEWS[weatherLayout];
-  const weatherForecastDayOptions = (weatherForecastType === 'hourly' ? [1, 2, 3, 4, 5, 6, 7, 8] : [1, 2, 3, 4, 5, 6, 7]).map(
-    (days) => ({
-      id: String(days),
-      name: `${days} ${bt(weatherForecastType === 'hourly' ? 'ore' : 'giorni')}`,
-    }),
-  );
   const isStackGridSection = selectedSection?.kind === 'stack-grid';
   const activeCanvasCols = Math.max(1, Math.round(GRID_ENGINE_COLS[activeGridBreakpoint] ?? 1));
   const stackColumnOptionMax = activeCanvasCols;
@@ -1196,20 +973,6 @@ export function RightSidebarManager({
         ...stackManualColumnOptions,
       ]
     : stackManualColumnOptions;
-  const weatherEntitySuggestions = haConnected
-    ? haEntityIds.filter((entityId) => entityId.startsWith('weather.'))
-    : [];
-  const scenesSelected = selectedSection?.scenes ?? SCENES_CATALOG.slice(0, 4).map((scene) => scene.id);
-  const sceneLabels: Partial<Record<SceneKey, string>> = selectedSection?.sceneLabels ?? {};
-  const sceneIcons: Partial<Record<SceneKey, SceneIconKey>> = selectedSection?.sceneIcons ?? {};
-  const sceneActions: Partial<Record<SceneKey, SceneActionConfig>> = selectedSection?.sceneActions ?? {};
-  const sceneScripts: Partial<Record<SceneKey, string>> = selectedSection?.sceneScripts ?? {};
-  const sceneScriptSuggestions = haConnected
-    ? haEntityIds.filter((entityId) => entityId.startsWith('script.'))
-    : [];
-  // On a v2 Home the strip of a room sits on the page, as in Stanze.
-  const scenesShowBackground = selectedSection?.scenesShowBackground ?? !isGridV2Metrics;
-  const scenesShowBorder = selectedSection?.scenesShowBorder ?? !isGridV2Metrics;
   const stackShowBackground = selectedSection?.stackShowBackground ?? true;
   const stackShowBorder = selectedSection?.stackShowBorder ?? true;
   const stackShowHeader = selectedSection?.stackShowHeader ?? true;
@@ -1828,6 +1591,16 @@ export function RightSidebarManager({
     selectedWidgetDisplayMetrics?.widgetId === selectedWidget.id
       ? selectedWidgetDisplayMetrics
       : null;
+  // The drawings of the sizes: one column as wide as on the canvas (from the measured card), rows and gaps of the grid.
+  const sizeDrawingGrid = resolveGridMetrics(gridMetricsVersion);
+  const sizeDrawingCell = selectedWidgetCanvasMetrics && layoutPickerWidth > 0
+    ? {
+        width: (selectedWidgetCanvasMetrics.width - sizeDrawingGrid.horizontalGap * (layoutPickerWidth - 1)) / layoutPickerWidth,
+        height: sizeDrawingGrid.rowHeight,
+        columnGap: sizeDrawingGrid.horizontalGap,
+        rowGap: sizeDrawingGrid.verticalGap,
+      }
+    : null;
   const layoutPreviewSourceWidthPx = selectedWidgetCanvasMetrics?.width ?? layoutPreviewCardWidthPx;
   const layoutPreviewSourceHeightPx = selectedWidgetCanvasMetrics?.height ?? layoutPreviewCardHeightPx;
   const layoutPreviewMaxWidthPx = isCompactLayoutEditor ? 272 : 296;
@@ -1850,187 +1623,21 @@ export function RightSidebarManager({
       }
     : null;
 
-  const resolveSceneAction = (sceneId: SceneKey): SceneActionConfig => {
-    const configured = sceneActions[sceneId];
-    if (configured) {
-      return configured;
-    }
-    const legacyScript = sceneScripts[sceneId];
-    if (legacyScript?.trim().length) {
-      return {
-        type: 'script',
-        scriptEntityId: legacyScript,
-      };
-    }
-    return {
-      type: 'script',
-    };
-  };
-  const resolveSceneLabel = (sceneId: SceneKey, fallback: string) => {
-    const customLabel = sceneLabels[sceneId]?.trim();
-    return customLabel && customLabel.length > 0 ? customLabel : fallback;
-  };
-  const resolveSceneIconKey = (sceneId: SceneKey, fallback: SceneIconKey): SceneIconKey => {
-    return sceneIcons[sceneId] ?? fallback;
-  };
-  const resolveSceneIconLabel = (iconKey: SceneIconKey) => {
-    return SCENE_ICON_OPTIONS.find((option) => option.id === iconKey)?.label ?? iconKey;
-  };
-  const resolveSceneActionStatus = (
-    sceneId: SceneKey,
-    isActive: boolean,
-    actionConfig: SceneActionConfig,
-  ) => {
-    if (!isActive) {
-      return {
-        label: 'Nascosta',
-        className: 'border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] text-[color:var(--ui-text-tertiary)]',
-        dotClassName: 'bg-[color:var(--ui-text-disabled)]',
-      };
-    }
-
-    if (actionConfig.type === 'service') {
-      const hasService = isValidSceneServiceId(actionConfig.service ?? '');
-      const hasValidPayload = isValidScenePayloadJson(actionConfig.payloadJson);
-      if (!hasService) {
-        return {
-          label: bt('Manca servizio'),
-          className: 'border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] text-[color:var(--ui-text-secondary)]',
-          dotClassName: 'bg-amber-200/72',
-        };
-      }
-      if (!hasValidPayload) {
-        return {
-          label: bt('JSON non valido'),
-          className: 'border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] text-[color:var(--ui-text-secondary)]',
-          dotClassName: 'bg-rose-200/72',
-        };
-      }
-      return {
-        label: 'Servizio',
-        className: 'border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] text-[color:var(--ui-text-secondary)]',
-        dotClassName: 'bg-emerald-200/72',
-      };
-    }
-
-    const configuredScript = actionConfig.scriptEntityId?.trim() ?? sceneScripts[sceneId]?.trim() ?? '';
-    return configuredScript
-      ? {
-          label: 'Script',
-          className: 'border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] text-[color:var(--ui-text-secondary)]',
-          dotClassName: 'bg-emerald-200/72',
-        }
-      : {
-          label: bt('Manca script'),
-          className: 'border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] text-[color:var(--ui-text-secondary)]',
-          dotClassName: 'bg-amber-200/72',
-        };
-  };
-  const selectedSceneConfig =
-    selectedSection?.kind === 'scenes'
-      ? SCENES_CATALOG.find((scene) => scene.id === selectedSceneConfigId) ??
-        SCENES_CATALOG.find((scene) => scenesSelected.includes(scene.id)) ??
-        SCENES_CATALOG[0] ??
-        null
-      : null;
-  const upsertSceneLabel = (section: DashboardSection, sceneId: SceneKey, nextLabel: string): DashboardSection => {
-    const nextSceneLabels: Partial<Record<SceneKey, string>> = {
-      ...(section.sceneLabels ?? {}),
-    };
-    if (nextLabel.trim().length === 0) {
-      delete nextSceneLabels[sceneId];
-    } else {
-      nextSceneLabels[sceneId] = nextLabel;
-    }
-    return {
-      ...section,
-      sceneLabels: Object.keys(nextSceneLabels).length ? nextSceneLabels : undefined,
-    };
-  };
-  const upsertSceneIcon = (
-    section: DashboardSection,
-    sceneId: SceneKey,
-    nextIconKey: SceneIconKey | '',
-  ): DashboardSection => {
-    const nextSceneIcons: Partial<Record<SceneKey, SceneIconKey>> = {
-      ...(section.sceneIcons ?? {}),
-    };
-    if (!nextIconKey) {
-      delete nextSceneIcons[sceneId];
-    } else {
-      nextSceneIcons[sceneId] = nextIconKey;
-    }
-    return {
-      ...section,
-      sceneIcons: Object.keys(nextSceneIcons).length ? nextSceneIcons : undefined,
-    };
-  };
-  const upsertSceneAction = (
-    section: DashboardSection,
-    sceneId: SceneKey,
-    updater: (current: SceneActionConfig) => SceneActionConfig,
-  ): DashboardSection => {
-    const nextSceneActions: Partial<Record<SceneKey, SceneActionConfig>> = {
-      ...(section.sceneActions ?? {}),
-    };
-    const currentAction =
-      nextSceneActions[sceneId] ??
-      (section.sceneScripts?.[sceneId]?.trim().length
-        ? {
-            type: 'script' as const,
-            scriptEntityId: section.sceneScripts?.[sceneId],
-          }
-        : {
-            type: 'script' as const,
-          });
-    const nextAction = updater(currentAction);
-    const hasMeaningfulValue =
-      Boolean(nextAction.type) ||
-      (nextAction.scriptEntityId?.trim().length ?? 0) > 0 ||
-      (nextAction.service?.trim().length ?? 0) > 0 ||
-      (nextAction.entityId?.trim().length ?? 0) > 0 ||
-      (nextAction.payloadJson?.trim().length ?? 0) > 0;
-
-    if (hasMeaningfulValue) {
-      nextSceneActions[sceneId] = nextAction;
-    } else {
-      delete nextSceneActions[sceneId];
-    }
-
-    return {
-      ...section,
-      sceneActions: Object.keys(nextSceneActions).length ? nextSceneActions : undefined,
-    };
-  };
-  const isCompactEditOverlayMode = isEditMode && isCompactViewport;
+  const isCompactEditOverlayMode = isEditMode && shape === 'sheet';
   const compactEditPanelVisible = shouldShowCompactEditSheet;
   const editSidebarContainerClass = isCompactEditOverlayMode
-    ? `liquid-glass-sheet fixed inset-x-0 bottom-0 z-[219] flex max-h-[78dvh] min-h-[16rem] w-full flex-col p-3 py-2 transition-all duration-250 ${
+    ? `liquid-glass-sheet fixed inset-x-0 bottom-0 z-[219] flex h-[var(--panel-sheet-height)] w-full flex-col p-3 py-2 transition-all duration-250 ${
         compactEditPanelVisible ? 'translate-y-0 opacity-100 pointer-events-auto' : 'translate-y-full opacity-0 pointer-events-none'
       }`
-    : `liquid-glass-panel ${sidebarWidthClass} flex flex-col p-3 py-1 sm:p-4 sm:py-2 lg:p-5`;
+    : shape === 'window'
+      ? 'flex h-full min-h-0 flex-col p-4'
+      : `liquid-glass-panel ${sidebarWidthClass} flex flex-col p-3 py-1 sm:p-4 sm:py-2 lg:p-5`;
   const editSidebarStyle =
     isCompactEditOverlayMode && contextSheetDragOffset > 0
       ? { transform: `translateY(${contextSheetDragOffset}px)`, transitionDuration: '0ms' }
       : undefined;
 
-  return (
-    <>
-      <AnimatePresence>
-        {compactEditPanelVisible ? (
-          <motion.button
-            key="edit-sidebar-overlay"
-            type="button"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            onClick={onCloseContextSidebar}
-            className="fixed inset-0 z-[218] bg-[color:var(--ui-scrim)] transition-opacity"
-            aria-label={t('builder.closeConfiguration')}
-          />
-        ) : null}
-      </AnimatePresence>
+  const editAside = (
       <aside className={`builder-sidebar ${editSidebarContainerClass}`} style={editSidebarStyle}>
       {isCompactEditOverlayMode ? (
         <div
@@ -2043,7 +1650,9 @@ export function RightSidebarManager({
           <span className="liquid-glass-drag-handle" />
         </div>
       ) : null}
-      {selectedWidget ? null : (
+      {addPanel ? addPanel.content : (<>
+      {!selectedWidget && !selectedSection ? <DashboardEditEmptyState onAdd={onOpenCatalog} /> : null}
+      {selectedWidget || !selectedSection || isPanelSection ? null : (
       <div className="flex items-start justify-between gap-3">
         {isCompactEditOverlayMode ? (
           <div className="min-w-0">
@@ -2071,758 +1680,27 @@ export function RightSidebarManager({
         ) : null}
       </div>
       )}
-      {!selectedWidget && !selectedSection ? (
-        <div className="dashboard-content-surface-soft mt-5 flex flex-1 items-center justify-center rounded-2xl border-dashed p-6 text-center">
-          <p className="text-sm text-[color:var(--ui-text-secondary)]">{t('builder.empty')}</p>
-        </div>
+      {!selectedWidget && !selectedSection ? null : selectedSection && isPanelSection ? (
+        <React.Suspense fallback={<GlassSkeleton shape="rows" className="mt-3 min-h-0 flex-1" />}>
+          <SectionEditor
+            section={selectedSection}
+            compact={shape !== 'column'}
+            gridMetricsV2={isGridV2Metrics}
+            userName={state.userName}
+            onUpdateUserName={onUpdateUserName}
+            greetingDefaults={greetingDefaults}
+            weather={state.weather}
+            haConnected={haConnected}
+            haEntityIds={haEntityIds}
+            onUpdateSection={onUpdateSection}
+            onRemove={() => onRemoveSection(selectedSection.id)}
+            onDone={onCloseContextSidebar}
+          />
+        </React.Suspense>
       ) : selectedSection ? (
         <div className="flex-1 mt-5 flex flex-col min-h-0">
-          {selectedSection.kind === 'greeting' ? (
-            <>
-              <GlassSegmentSelect<'title' | 'weather'>
-                ariaLabel="Sezione configurazione saluto"
-                className="mb-3 shrink-0"
-                options={[
-                  { value: 'title' as const, label: bt('Titolo e info') },
-                  { value: 'weather' as const, label: 'Meteo' },
-                ]}
-                value={greetingConfigTab}
-                onChange={setGreetingConfigTab}
-                optionClassName="h-auto py-2 uppercase tracking-[0.14em]"
-              />
-              <div className="space-y-4 overflow-y-auto glass-scrollbar pr-1">
-                {greetingConfigTab === 'title' ? (
-                  <>
-                    <label className="block">
-                      <p className={BUILDER_LABEL_CLASS}>{bt('Nome utente')}</p>
-                      <input
-                        value={state.userName}
-                        onChange={(event) => onUpdateUserName(event.target.value)}
-                        placeholder="Nome"
-                        disabled={haConnected}
-                        className={`${BUILDER_INPUT_CLASS} disabled:cursor-not-allowed disabled:opacity-60`}
-                      />
-                      <p className={BUILDER_HELPER_CLASS}>
-                        {haConnected
-                          ? bt('Con Home Assistant connesso, il saluto usa automaticamente l utente autenticato.')
-                          : bt('Usato nei saluti automatici.')}
-                      </p>
-                    </label>
-                    <label className="block">
-                      <div className="mb-2 flex items-center justify-between">
-                        <p className={BUILDER_LABEL_CLASS}>{bt('Titolo')}</p>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            onUpdateSection(selectedSection.id, (section) => {
-                              const nextAuto = !(section.titleAuto ?? true);
-                              const nextTitle =
-                                !nextAuto && (!section.title || section.title.trim().length === 0)
-                                  ? greetingDefaults?.title ?? ''
-                                  : section.title;
-                              return {
-                                ...section,
-                                titleAuto: nextAuto,
-                                title: nextTitle,
-                              };
-                            })
-                          }
-                          className={`text-[10px] uppercase tracking-[0.2em] px-2 py-1 rounded-full border transition-colors ${
-                            titleAuto
-                              ? 'liquid-glass-selection border-[color:var(--ui-border-strong)]'
-                              : 'border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] text-[color:var(--ui-text-secondary)] hover:bg-[color:var(--ui-fill-secondary)]'
-                          }`}
-                        >
-                          Auto
-                        </button>
-                      </div>
-                      <textarea
-                        rows={2}
-                        value={sectionTitleValue}
-                        onChange={(event) =>
-                          onUpdateSection(selectedSection.id, (section) => ({
-                            ...section,
-                            title: event.target.value,
-                          }))
-                        }
-                        disabled={titleAuto}
-                        className={`${BUILDER_TEXTAREA_CLASS} disabled:cursor-not-allowed disabled:opacity-60`}
-                      />
-                    </label>
-                    <label className="block">
-                      <div className="mb-2 flex items-center justify-between">
-                        <p className={BUILDER_LABEL_CLASS}>{bt('Sottotitolo')}</p>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            onUpdateSection(selectedSection.id, (section) => {
-                              const nextAuto = !(section.subtitleAuto ?? true);
-                              const nextSubtitle =
-                                !nextAuto && (!section.subtitle || section.subtitle.trim().length === 0)
-                                  ? greetingDefaults?.subtitle ?? ''
-                                  : section.subtitle;
-                              return {
-                                ...section,
-                                subtitleAuto: nextAuto,
-                                subtitle: nextSubtitle,
-                              };
-                            })
-                          }
-                          className={`text-[10px] uppercase tracking-[0.2em] px-2 py-1 rounded-full border transition-colors ${
-                            subtitleAuto
-                              ? 'liquid-glass-selection border-[color:var(--ui-border-strong)]'
-                              : 'border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] text-[color:var(--ui-text-secondary)] hover:bg-[color:var(--ui-fill-secondary)]'
-                          }`}
-                        >
-                          Auto
-                        </button>
-                      </div>
-                      <textarea
-                        rows={3}
-                        value={sectionSubtitleValue}
-                        onChange={(event) =>
-                          onUpdateSection(selectedSection.id, (section) => ({
-                            ...section,
-                            subtitle: event.target.value,
-                          }))
-                        }
-                        disabled={subtitleAuto}
-                        className={`${BUILDER_TEXTAREA_CLASS} disabled:cursor-not-allowed disabled:opacity-60`}
-                      />
-                    </label>
-                    <div className={`${BUILDER_CONTENT_CARD_CLASS} flex items-center justify-between gap-3`}>
-                      <div className="min-w-0">
-                        <p className="text-xs uppercase tracking-[0.16em] text-[color:var(--ui-text-secondary)]">
-                          {bt('Data')}
-                        </p>
-                        <p className="mt-1 text-[11px] text-[color:var(--ui-text-tertiary)]">
-                          {bt('Mostra la data sopra il saluto.')}
-                        </p>
-                      </div>
-                      <GlassToggle
-                        checked={selectedSection.greetingShowDate ?? false}
-                        onChange={(nextChecked) =>
-                          onUpdateSection(selectedSection.id, (section) => ({
-                            ...section,
-                            greetingShowDate: nextChecked,
-                          }))
-                        }
-                        label={bt('Mostra la data nella card saluto')}
-                        tone="green"
-                      />
-                    </div>
-                  </>
-                ) : (
-                  <div className={`${BUILDER_CONTENT_CARD_CLASS} space-y-3`}>
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="min-w-0">
-                        <p className="text-xs uppercase tracking-[0.16em] text-[color:var(--ui-text-secondary)]">
-                          {bt('Meteo nella card')}
-                        </p>
-                        <p className="mt-1 text-[11px] text-[color:var(--ui-text-tertiary)]">
-                          {bt('Mostra il widget meteo dentro la card saluto.')}
-                        </p>
-                      </div>
-                      <GlassToggle
-                        checked={Boolean(showWeather)}
-                        onChange={(nextChecked) =>
-                          onUpdateSection(selectedSection.id, (section) => ({
-                            ...section,
-                            showWeather: nextChecked,
-                          }))
-                        }
-                        label={bt('Mostra il meteo nella card saluto')}
-                        tone="green"
-                      />
-                    </div>
-                    {showWeather ? (
-                      <div className="space-y-3 border-t border-[color:var(--ui-separator)] pt-3">
-                      <div className="dashboard-content-surface-soft rounded-xl px-3 py-2.5">
-                        <p className="text-[11px] font-medium text-[color:var(--ui-text-primary)]">{bt('Layout meteo responsive')}</p>
-                        <p className="mt-1 text-[11px] text-[color:var(--ui-text-secondary)]">
-                          {bt('Il meteo usa il chip quando la card è stretta e le previsioni quando c’è spazio.')}
-                        </p>
-                      </div>
-                      <label className="block">
-                        <p className={BUILDER_LABEL_CLASS}>{bt('Unita')}</p>
-                        <GlassDropdown
-                          options={WEATHER_UNIT_OPTIONS}
-                          selected={findDropdownOption(WEATHER_UNIT_OPTIONS, weatherUnit)}
-                          onChange={(option) =>
-                            onUpdateSection(selectedSection.id, (section) => ({
-                              ...section,
-                              weatherUnit: option.id as typeof weatherUnit,
-                            }))
-                          }
-                        />
-                      </label>
-                      <label className="block">
-                        <p className={BUILDER_LABEL_CLASS}>{bt('Entita meteo')}</p>
-                        <GlassCombobox
-                          value={weatherEntityId}
-                          options={weatherEntitySuggestions}
-                          onChange={(nextValue) =>
-                            onUpdateSection(selectedSection.id, (section) => ({
-                              ...section,
-                              weatherEntityId: nextValue,
-                            }))
-                          }
-                          placeholder="weather.home"
-                        />
-                      </label>
-                      <label className="block">
-                        <p className={BUILDER_LABEL_CLASS}>{bt('Seconda info')}</p>
-                        <GlassDropdown
-                          options={weatherSecondaryDropdownOptions}
-                          selected={findDropdownOption(weatherSecondaryDropdownOptions, safeWeatherSecondaryInfo)}
-                          onChange={(option) =>
-                            onUpdateSection(selectedSection.id, (section) => ({
-                              ...section,
-                              weatherSecondaryInfo: option.id as WeatherSecondaryInfo,
-                            }))
-                          }
-                        />
-                        <p className="mt-2 text-[11px] text-[color:var(--ui-text-secondary)]">{bt(weatherSelectedInfoMeta.description)}</p>
-                      </label>
-                      <label className="block">
-                        <p className={BUILDER_LABEL_CLASS}>{bt('Forecast')}</p>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                          <GlassDropdown
-                            options={localizedWeatherForecastTypeOptions}
-                            selected={findDropdownOption(localizedWeatherForecastTypeOptions, weatherForecastType)}
-                            onChange={(option) =>
-                              onUpdateSection(selectedSection.id, (section) => ({
-                                ...section,
-                                weatherForecastType: option.id as typeof weatherForecastType,
-                                weatherForecastDays: Math.max(
-                                  1,
-                                  Math.min(
-                                    option.id === 'hourly' ? 8 : 7,
-                                    section.weatherForecastDays ?? 4,
-                                  ),
-                                ),
-                              }))
-                            }
-                          />
-                          <GlassDropdown
-                            options={weatherForecastDayOptions}
-                            selected={findDropdownOption(weatherForecastDayOptions, weatherForecastDays)}
-                            onChange={(option) =>
-                              onUpdateSection(selectedSection.id, (section) => ({
-                                ...section,
-                                weatherForecastDays: Number(option.id),
-                              }))
-                            }
-                          />
-                        </div>
-                      </label>
-                      </div>
-                    ) : null}
-                  </div>
-                )}
-              </div>
-              <button
-                type="button"
-                onClick={() => onRemoveSection(selectedSection.id)}
-                className="mt-4 inline-flex items-center justify-center gap-2 rounded-xl border border-rose-300/45 bg-rose-500/16 px-4 py-2.5 text-sm font-semibold text-rose-100 hover:bg-rose-500/26"
-              >
-                <X size={16} />
-                {t('builder.removeTitle')}
-              </button>
-            </>
-          ) : selectedSection.kind === 'weather' ? (
-            <>
-            <div className="space-y-4 overflow-y-auto glass-scrollbar pr-1">
-              <label className="block">
-                <p className={BUILDER_LABEL_CLASS}>{bt('Layout')}</p>
-                <GlassDropdown
-                  options={WEATHER_LAYOUT_OPTIONS}
-                  selected={findDropdownOption(WEATHER_LAYOUT_OPTIONS, weatherLayout)}
-                  onChange={(option) =>
-                    onUpdateSection(selectedSection.id, (section) => ({
-                      ...section,
-                      weatherLayout: option.id as typeof weatherLayout,
-                    }))
-                  }
-                />
-                <div className="dashboard-content-surface-soft mt-2 rounded-xl px-3 py-2.5">
-                  <p className="text-[11px] font-medium text-[color:var(--ui-text-primary)]">{bt(weatherLayoutPreview.title)}</p>
-                  <p className="mt-1 text-[11px] text-[color:var(--ui-text-secondary)]">{bt(weatherLayoutPreview.description)}</p>
-                  <div className="mt-2 flex flex-wrap gap-1.5">
-                    {weatherLayoutPreview.chips.map((chip) => (
-                      <span
-                        key={chip}
-                        className="rounded-full border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] px-2 py-0.5 text-[10px] uppercase tracking-[0.12em] text-[color:var(--ui-text-secondary)]"
-                      >
-                        {chip}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              </label>
-              <label className="block">
-                <p className={BUILDER_LABEL_CLASS}>{bt('Unita')}</p>
-                <GlassDropdown
-                  options={WEATHER_UNIT_OPTIONS}
-                  selected={findDropdownOption(WEATHER_UNIT_OPTIONS, weatherUnit)}
-                  onChange={(option) =>
-                    onUpdateSection(selectedSection.id, (section) => ({
-                      ...section,
-                      weatherUnit: option.id as typeof weatherUnit,
-                    }))
-                  }
-                />
-              </label>
-              <label className="block">
-                <p className={BUILDER_LABEL_CLASS}>{bt('Entita meteo')}</p>
-                <GlassCombobox
-                  value={weatherEntityId}
-                  options={weatherEntitySuggestions}
-                  onChange={(nextValue) =>
-                    onUpdateSection(selectedSection.id, (section) => ({
-                      ...section,
-                      weatherEntityId: nextValue,
-                    }))
-                  }
-                  placeholder="weather.home"
-                />
-                <p className={BUILDER_HELPER_CLASS}>
-                  {haConnected && weatherEntitySuggestions.length > 0
-                    ? bt('Suggerimenti live dalle entita weather.* di Home Assistant.')
-                    : bt('Inserisci manualmente l\'entity id weather.* da usare per questa card.')}
-                </p>
-                <div className="mt-2 flex items-center gap-2 text-[11px] text-[color:var(--ui-text-secondary)]">
-                  <span>{bt('Consiglio provider')}</span>
-                  <span className="group relative inline-flex items-center">
-                    <button
-                      type="button"
-                      className="glass-icon-button h-11 w-11"
-                      aria-label="Suggerimento OpenWeatherMap"
-                    >
-                      <HelpCircle size={12} />
-                    </button>
-                    <span className="liquid-glass-panel pointer-events-none absolute left-1/2 top-full z-30 mt-2 w-72 -translate-x-1/2 rounded-xl px-3 py-2 text-[11px] leading-relaxed text-[color:var(--ui-text-primary)] opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
-                      Per forecast live completi (giornaliero + orario) e dati meteo piu ricchi, consigliamo
-                      l'integrazione OpenWeatherMap in modalita v3.0.
-                      <a
-                        href="https://www.home-assistant.io/integrations/openweathermap/"
-                        target="_blank"
-                        rel="noreferrer"
-                        className="pointer-events-auto ml-1 font-semibold text-cyan-200 underline underline-offset-2 hover:text-cyan-100"
-                      >
-                        Documentazione ufficiale
-                      </a>
-                    </span>
-                  </span>
-                </div>
-              </label>
-              <label className="block">
-                <p className={BUILDER_LABEL_CLASS}>{bt('Seconda info')}</p>
-                <GlassDropdown
-                  options={weatherSecondaryDropdownOptions}
-                  selected={findDropdownOption(weatherSecondaryDropdownOptions, safeWeatherSecondaryInfo)}
-                  onChange={(option) =>
-                    onUpdateSection(selectedSection.id, (section) => ({
-                      ...section,
-                      weatherSecondaryInfo: option.id as WeatherSecondaryInfo,
-                    }))
-                  }
-                />
-                <p className="mt-2 text-[11px] text-[color:var(--ui-text-secondary)]">{bt(weatherSelectedInfoMeta.description)}</p>
-              </label>
-              <label className="block">
-                <p className={BUILDER_LABEL_CLASS}>{bt('Forecast')}</p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <GlassDropdown
-                    options={localizedWeatherForecastTypeOptions}
-                    selected={findDropdownOption(localizedWeatherForecastTypeOptions, weatherForecastType)}
-                    onChange={(option) =>
-                      onUpdateSection(selectedSection.id, (section) => ({
-                        ...section,
-                        weatherForecastType: option.id as typeof weatherForecastType,
-                        weatherForecastDays: Math.max(
-                          1,
-                          Math.min(
-                            option.id === 'hourly' ? 8 : 7,
-                            section.weatherForecastDays ?? 4,
-                          ),
-                        ),
-                      }))
-                    }
-                  />
-                  <GlassDropdown
-                    options={weatherForecastDayOptions}
-                    selected={findDropdownOption(weatherForecastDayOptions, weatherForecastDays)}
-                    onChange={(option) =>
-                      onUpdateSection(selectedSection.id, (section) => ({
-                        ...section,
-                        weatherForecastDays: Number(option.id),
-                      }))
-                    }
-                  />
-                </div>
-                <p className={BUILDER_HELPER_CLASS}>
-                  Le opzioni forecast sono visibili in modalita card e in auto quando la card ha spazio sufficiente.
-                </p>
-              </label>
-            </div>
-            <button
-              type="button"
-              onClick={() => onRemoveSection(selectedSection.id)}
-              className="mt-4 inline-flex items-center justify-center gap-2 rounded-xl border border-rose-300/45 bg-rose-500/16 px-4 py-2.5 text-sm font-semibold text-rose-100 hover:bg-rose-500/26"
-            >
-              <X size={16} />
-              {t('builder.removeWeather')}
-            </button>
-            </>
-          ) : selectedSection.kind === 'scenes' ? (
-            <>
-              <GlassSegmentSelect<'layout' | 'settings'>
-                ariaLabel="Sezione configurazione scenari"
-                className="mb-3 shrink-0"
-                options={[
-                  { value: 'layout' as const, label: 'Layout' },
-                  { value: 'settings' as const, label: 'Setting' },
-                ]}
-                value={sectionConfigTab}
-                onChange={setSectionConfigTab}
-                optionClassName="h-auto py-2 uppercase tracking-[0.16em]"
-              />
-
-              {sectionConfigTab === 'layout' ? (
-                <div className="space-y-4 overflow-y-auto glass-scrollbar pr-1">
-                  <label className="block">
-                    <p className={BUILDER_LABEL_CLASS}>{bt('Titolo')}</p>
-                    <input
-                      value={selectedSection.title ?? 'Scenari'}
-                      onChange={(event) =>
-                        onUpdateSection(selectedSection.id, (section) => ({
-                          ...section,
-                          title: event.target.value,
-                        }))
-                      }
-                      placeholder="Scenari"
-                      className={BUILDER_INPUT_CLASS}
-                    />
-                  </label>
-
-                  <div className="space-y-2">
-                    <p className={BUILDER_LABEL_CLASS}>{bt('Anteprima')}</p>
-                    <div className="dashboard-content-surface overflow-hidden rounded-[1.5rem] p-0">
-                      <div className="h-[7rem] w-full">
-                        {isGridV2Metrics ? (
-                          <React.Suspense fallback={<GlassSkeleton shape="card" />}>
-                            <GridV2ScenesCard
-                              title={selectedSection.title ?? 'Scenari'}
-                              scenes={scenesSelected}
-                              sceneLabels={sceneLabels}
-                              sceneIcons={sceneIcons}
-                              framed
-                            />
-                          </React.Suspense>
-                        ) : (
-                          <ScenesCard
-                            title={selectedSection.title ?? 'Scenari'}
-                            scenes={scenesSelected}
-                            sceneLabels={sceneLabels}
-                            sceneIcons={sceneIcons}
-                            compact
-                          />
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-3">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onUpdateSection(selectedSection.id, (section) => ({
-                          ...section,
-                          scenesShowBackground: !(section.scenesShowBackground ?? !isGridV2Metrics),
-                        }))
-                      }
-                      className={`rounded-xl border px-3 py-2 text-xs uppercase tracking-[0.16em] transition-colors ${
-                        scenesShowBackground
-                          ? 'liquid-glass-selection border-[color:var(--ui-border-strong)]'
-                          : 'border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] text-[color:var(--ui-text-secondary)] hover:bg-[color:var(--ui-fill-secondary)]'
-                      }`}
-                    >
-                      Background
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onUpdateSection(selectedSection.id, (section) => ({
-                          ...section,
-                          scenesShowBorder: !(section.scenesShowBorder ?? !isGridV2Metrics),
-                        }))
-                      }
-                      className={`rounded-xl border px-3 py-2 text-xs uppercase tracking-[0.16em] transition-colors ${
-                        scenesShowBorder
-                          ? 'liquid-glass-selection border-[color:var(--ui-border-strong)]'
-                          : 'border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] text-[color:var(--ui-text-secondary)] hover:bg-[color:var(--ui-fill-secondary)]'
-                      }`}
-                    >
-                      Border
-                    </button>
-                  </div>
-
-                  <div className={BUILDER_CONTENT_CARD_CLASS}>
-                    <div className="flex items-center justify-between gap-3">
-                      <p className="text-xs uppercase tracking-[0.16em] text-[color:var(--ui-text-secondary)]">{bt('Scene visibili')}</p>
-                      <span className="rounded-full border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] px-2.5 py-1 text-xs font-semibold text-[color:var(--ui-text-primary)]">
-                        {scenesSelected.length}/{SCENES_CATALOG.length}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                <div className="space-y-4 overflow-y-auto glass-scrollbar pr-1">
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between gap-3">
-                      <p className={BUILDER_LABEL_CLASS}>{bt('Scene')}</p>
-                      <span className="text-[11px] text-[color:var(--ui-text-tertiary)]">{scenesSelected.length} visibili</span>
-                    </div>
-                    <div className="space-y-2">
-                      {SCENES_CATALOG.map((scene) => {
-                        const isActive = scenesSelected.includes(scene.id);
-                        const isSelectedScene = selectedSceneConfig?.id === scene.id;
-                        const displayLabel = resolveSceneLabel(scene.id, scene.label);
-                        const displayIconKey = resolveSceneIconKey(scene.id, scene.defaultIcon);
-                        const actionStatus = resolveSceneActionStatus(scene.id, isActive, resolveSceneAction(scene.id));
-                        return (
-                          <div
-                            key={`scene-row-${scene.id}`}
-                            className={`flex items-center gap-2 rounded-2xl border p-2 transition-colors ${
-                              isSelectedScene
-                                ? 'liquid-glass-selection border-[color:var(--ui-border-strong)]'
-                                : isActive
-                                  ? 'border-[color:var(--ui-border-strong)] bg-[color:var(--ui-fill-secondary)]'
-                                  : 'border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)]'
-                            }`}
-                          >
-                            <button
-                              type="button"
-                              onClick={() => setSelectedSceneConfigId(scene.id)}
-                              className="flex min-w-0 flex-1 items-center gap-3 rounded-xl text-left"
-                            >
-                              <span
-                                className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br ${scene.color} text-[#fff] shadow-md`}
-                              >
-                                {getSceneIconNode(displayIconKey, 18)}
-                              </span>
-                              <span className="min-w-0 flex-1">
-                                <span className="block truncate text-sm font-semibold text-[color:var(--ui-text-primary)]">{displayLabel}</span>
-                                <span className="mt-1 block truncate text-[11px] text-[color:var(--ui-text-tertiary)]">{scene.label}</span>
-                              </span>
-                              <span className={`hidden shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-medium sm:inline-flex ${actionStatus.className}`}>
-                                <span className={`h-1.5 w-1.5 rounded-full ${actionStatus.dotClassName}`} />
-                                <span>{actionStatus.label}</span>
-                              </span>
-                            </button>
-                            <button
-                              type="button"
-                              aria-label={t(isActive ? 'builder.hideNamed' : 'builder.showNamed', { name: displayLabel })}
-                              title={isActive ? bt('Nascondi scena') : bt('Mostra scena')}
-                              onClick={() => {
-                                setSelectedSceneConfigId(scene.id);
-                                onUpdateSection(selectedSection.id, (section) => {
-                                  const currentScenes = section.scenes ?? scenesSelected;
-                                  return {
-                                    ...section,
-                                    scenes: isActive
-                                      ? currentScenes.filter((item) => item !== scene.id)
-                                      : [...currentScenes, scene.id],
-                                  };
-                                });
-                              }}
-                              className={`shrink-0 rounded-full border px-3 py-1.5 text-[10px] uppercase tracking-[0.14em] transition-colors ${
-                                isActive
-                                  ? 'liquid-glass-selection border-[color:var(--ui-border-strong)]'
-                                  : 'border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] text-[color:var(--ui-text-secondary)] hover:bg-[color:var(--ui-fill-secondary)]'
-                              }`}
-                            >
-                              {isActive ? <Eye size={15} aria-hidden="true" /> : <EyeOff size={15} aria-hidden="true" />}
-                            </button>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  {selectedSceneConfig ? (() => {
-                    const scene = selectedSceneConfig;
-                    const isActive = scenesSelected.includes(scene.id);
-                    const displayLabel = resolveSceneLabel(scene.id, scene.label);
-                    const displayIconKey = resolveSceneIconKey(scene.id, scene.defaultIcon);
-                    const actionConfig = resolveSceneAction(scene.id);
-                    const actionType: SceneActionType = actionConfig.type === 'service' ? 'service' : 'script';
-                    const actionStatus = resolveSceneActionStatus(scene.id, isActive, actionConfig);
-                    const iconOptions = [
-                      { id: '', name: `Predefinita (${resolveSceneIconLabel(scene.defaultIcon)})` },
-                      ...SCENE_ICON_OPTIONS.map((iconOption) => ({
-                        id: iconOption.id,
-                        name: iconOption.label,
-                      })),
-                    ];
-                    return (
-                      <div className="dashboard-content-surface space-y-3 rounded-[1.5rem] p-3">
-                        <div className="flex items-center justify-between gap-3">
-                          <div className="flex min-w-0 items-center gap-3">
-                            <span
-                              className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br ${scene.color} text-[#fff] shadow-md`}
-                            >
-                              {getSceneIconNode(displayIconKey, 19)}
-                            </span>
-                            <div className="min-w-0">
-                              <p className="truncate text-sm font-semibold text-[color:var(--ui-text-primary)]">{displayLabel}</p>
-                              <p className="truncate text-[11px] text-[color:var(--ui-text-tertiary)]">{scene.id}</p>
-                            </div>
-                          </div>
-                          <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-medium ${actionStatus.className}`}>
-                            <span className={`h-1.5 w-1.5 rounded-full ${actionStatus.dotClassName}`} />
-                            <span>{actionStatus.label}</span>
-                          </span>
-                        </div>
-
-                        <label className="block">
-                          <p className={BUILDER_LABEL_CLASS}>{bt('Nome scena')}</p>
-                          <input
-                            value={sceneLabels[scene.id] ?? ''}
-                            onChange={(event) => {
-                              const nextValue = event.target.value;
-                              onUpdateSection(selectedSection.id, (section) =>
-                                upsertSceneLabel(section, scene.id, nextValue),
-                              );
-                            }}
-                            placeholder={scene.label}
-                            className={BUILDER_INPUT_CLASS}
-                          />
-                        </label>
-
-                        <label className="block">
-                          <p className={BUILDER_LABEL_CLASS}>{bt('Icona')}</p>
-                          <GlassDropdown
-                            options={iconOptions}
-                            selected={findDropdownOption(iconOptions, sceneIcons[scene.id] ?? '')}
-                            onChange={(option) => {
-                              const nextValue = option.id as SceneIconKey | '';
-                              onUpdateSection(selectedSection.id, (section) =>
-                                upsertSceneIcon(section, scene.id, nextValue),
-                              );
-                            }}
-                          />
-                        </label>
-
-                        <label className="block">
-                          <p className={BUILDER_LABEL_CLASS}>{bt('Tipo azione')}</p>
-                          <GlassDropdown
-                            options={localizedSceneActionTypeOptions}
-                            selected={findDropdownOption(localizedSceneActionTypeOptions, actionType)}
-                            onChange={(option) => {
-                              const nextType = option.id as SceneActionType;
-                              onUpdateSection(selectedSection.id, (section) =>
-                                upsertSceneAction(section, scene.id, (current) => ({
-                                  ...current,
-                                  type: nextType,
-                                })),
-                              );
-                            }}
-                          />
-                        </label>
-
-                        {actionType === 'script' ? (
-                          <label className="block">
-                            <p className={BUILDER_LABEL_CLASS}>Script entity_id</p>
-                            <GlassCombobox
-                              value={actionConfig.scriptEntityId ?? ''}
-                              options={sceneScriptSuggestions}
-                              onChange={(nextValue) => {
-                                onUpdateSection(selectedSection.id, (section) =>
-                                  upsertSceneAction(section, scene.id, (current) => ({
-                                    ...current,
-                                    type: 'script',
-                                    scriptEntityId: nextValue,
-                                  })),
-                                );
-                              }}
-                              placeholder={`script.${scene.id.replace(/-/g, '_')}`}
-                            />
-                          </label>
-                        ) : (
-                          <div className="space-y-2">
-                            <label className="block">
-                              <p className={BUILDER_LABEL_CLASS}>{bt('Servizio')}</p>
-                              <GlassCombobox
-                                value={actionConfig.service ?? ''}
-                                options={SCENE_ACTION_SERVICE_SUGGESTIONS}
-                                onChange={(nextValue) => {
-                                  onUpdateSection(selectedSection.id, (section) =>
-                                    upsertSceneAction(section, scene.id, (current) => ({
-                                      ...current,
-                                      type: 'service',
-                                      service: nextValue,
-                                    })),
-                                  );
-                                }}
-                                placeholder="light.turn_on"
-                              />
-                            </label>
-                            <label className="block">
-                              <p className={BUILDER_LABEL_CLASS}>{bt('Entity ID')}</p>
-                              <GlassCombobox
-                                value={actionConfig.entityId ?? ''}
-                                options={haEntityIds}
-                                onChange={(nextValue) => {
-                                  onUpdateSection(selectedSection.id, (section) =>
-                                    upsertSceneAction(section, scene.id, (current) => ({
-                                      ...current,
-                                      type: 'service',
-                                      entityId: nextValue,
-                                    })),
-                                  );
-                                }}
-                                placeholder="light.salone"
-                              />
-                            </label>
-                            <label className="block">
-                              <p className={BUILDER_LABEL_CLASS}>{bt('Payload JSON')}</p>
-                              <textarea
-                                rows={2}
-                                value={actionConfig.payloadJson ?? ''}
-                                onChange={(event) => {
-                                  const nextValue = event.target.value;
-                                  onUpdateSection(selectedSection.id, (section) =>
-                                    upsertSceneAction(section, scene.id, (current) => ({
-                                      ...current,
-                                      type: 'service',
-                                      payloadJson: nextValue,
-                                    })),
-                                  );
-                                }}
-                                placeholder='{"brightness_pct": 35}'
-                                className={BUILDER_TEXTAREA_CLASS}
-                              />
-                            </label>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })() : null}
-
-                </div>
-              )}
-              <button
-                type="button"
-                onClick={() => onRemoveSection(selectedSection.id)}
-                className="mt-4 inline-flex items-center justify-center gap-2 rounded-xl border border-rose-300/45 bg-rose-500/16 px-4 py-2.5 text-sm font-semibold text-rose-100 hover:bg-rose-500/26"
-              >
-                <X size={16} />
-                {t('builder.removeScenes')}
-              </button>
-            </>
-          ) : selectedSection.kind === 'stack-vertical' ||
+          {/* Only the suspended stacks still use this block, until they come back as Groups. */}
+          {selectedSection.kind === 'stack-vertical' ||
             selectedSection.kind === 'stack-horizontal' ||
             selectedSection.kind === 'stack-grid' ? (
             <>
@@ -3008,7 +1886,7 @@ export function RightSidebarManager({
           <PanelEditor
             onDone={onCloseContextSidebar}
             widget={selectedWidget}
-            compact={isCompactViewport}
+            compact={shape !== 'column'}
             breakpoint={activeGridBreakpoint}
             cardPreview={
               <div className="dashboard-content-surface-soft flex min-h-[7rem] items-center justify-center rounded-2xl p-2">
@@ -3047,6 +1925,7 @@ export function RightSidebarManager({
                           : undefined
                       }
                       gridBreakpoint={activeGridBreakpoint}
+                      gridMetricsVersion={gridMetricsVersion}
                     />
                   </div>
                 </div>
@@ -3057,6 +1936,7 @@ export function RightSidebarManager({
               active: displayVariantOptions.find((option) => option.isActive)?.id ?? null,
               current: { w: layoutPickerWidth, h: selectedWidget.kind === 'light' ? selectedLightOffHeight : layoutPickerHeight },
               pick: (option) => (selectedWidget.kind === 'light' ? applyLightVariantSelection(option.w, option.h) : applyWidgetTypeLayoutSelection(option.w, option.h)),
+              cell: sizeDrawingCell,
             }}
             lightGrowth={selectedWidget.kind === 'light' ? { on: selectedLightAutoExpand, available: canSelectedLightAutoExpand, set: handleLightAutoExpandChange } : undefined}
             overrides={{
@@ -3075,7 +1955,41 @@ export function RightSidebarManager({
           />
         </React.Suspense>
       )}
+      </>)}
       </aside>
+  );
+  // A tablet: the same panel in a window in the middle, which the panel's own Fine closes.
+  if (shape === 'window') {
+    return (
+      <GlassSheet
+        layout="window"
+        bare
+        isOpen={Boolean(addPanel) || (hasEditSelection && !compactEditSheetHeld)}
+        onClose={closeEditSurface}
+        title={addPanel?.title ?? (selectedWidget?.title?.trim() || selectedSection?.title?.trim() || t('builder.title'))}
+      >
+        {editAside}
+      </GlassSheet>
+    );
+  }
+  return (
+    <>
+      <AnimatePresence>
+        {compactEditPanelVisible ? (
+          <motion.button
+            key="edit-sidebar-overlay"
+            type="button"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            onClick={closeEditSurface}
+            className="fixed inset-0 z-[218] bg-[color:var(--ui-scrim)] transition-opacity"
+            aria-label={t('builder.closeConfiguration')}
+          />
+        ) : null}
+      </AnimatePresence>
+      {editAside}
     </>
   );
 }

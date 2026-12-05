@@ -29,6 +29,33 @@ import type { MockEntityState } from '../../types/ha';
 
 // The cards of a room, drawn on a Home with the v2 metrics; legacy Homes never load them.
 const GridV2DeviceCard = React.lazy(() => import('./GridV2DeviceCard'));
+
+/*
+ * The box of a new card. It says its real size to whoever asks (the selected card, for the preview in its
+ * panel), as the old cards do. The box is always there, so selecting a card does not mount it again.
+ */
+function GridV2MeasuredBox({ widgetId, onDisplayMetricsChange, children }: {
+  widgetId: string;
+  onDisplayMetricsChange?: (metrics: WidgetDisplayMetrics) => void;
+  children: React.ReactNode;
+}) {
+  const box = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    const element = box.current;
+    if (!element || !onDisplayMetricsChange) return;
+    const report = () => {
+      const width = Math.round(element.offsetWidth);
+      const height = Math.round(element.offsetHeight);
+      if (width > 0 && height > 0) onDisplayMetricsChange({ widgetId, width, height, variant: 'standard' });
+    };
+    report();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(report);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [onDisplayMetricsChange, widgetId]);
+  return <div ref={box} className="h-full w-full min-h-0 min-w-0">{children}</div>;
+}
 const GridV2ScenesCard = React.lazy(() => import('./GridV2ScenesCard'));
 const LegacyClimateCard = React.lazy(() =>
   import('./ClimateCard').then(({ ClimateCard }) => ({ default: ClimateCard })),
@@ -195,14 +222,16 @@ function WidgetCardRendererComponent(props: WidgetCardRendererProps) {
       }),
     });
     return (
-      <React.Suspense fallback={<GlassSkeleton shape="card" className="h-full w-full" />}>
-        <GridV2DeviceCard
-          {...props}
-          format={format}
-          controlsEnabled={controlsEnabled}
-          fallback={<WidgetCardRendererComponent {...props} gridMetricsVersion="legacy" />}
-        />
-      </React.Suspense>
+      <GridV2MeasuredBox widgetId={widget.id} onDisplayMetricsChange={onDisplayMetricsChange}>
+        <React.Suspense fallback={<GlassSkeleton shape="card" className="h-full w-full" />}>
+          <GridV2DeviceCard
+            {...props}
+            format={format}
+            controlsEnabled={controlsEnabled}
+            fallback={<WidgetCardRendererComponent {...props} gridMetricsVersion="legacy" />}
+          />
+        </React.Suspense>
+      </GridV2MeasuredBox>
     );
   }
   const displayVariant = resolveWidgetDisplayVariant({

@@ -125,6 +125,11 @@
   outline-offset: 2px;
 }
 
+/* The icon in the colour of the app: the pencil of the Dashboard (dashboard-modifica.html). */
+.page-round-button.is-tinted {
+  color: var(--ui-accent);
+}
+
 /* A tool that stays on (the pin of a function kept in the bar): in the colour of the function. */
 .page-round-button[aria-pressed='true'] {
   border-color: transparent;
@@ -202,4 +207,77 @@
   border-color: transparent;
   background: var(--dv-pill-on, var(--ui-text-primary));
   color: var(--dv-pill-on-ink, var(--ui-bg-canvas));
+}
+
+/* A round button with nothing to do now (Undo with nothing to undo). */
+.page-round-button:disabled {
+  cursor: default;
+  opacity: 0.35;
+}
+
+.page-round-button:disabled:active {
+  transform: none;
+}
+
+/* ---------- A chip with a short menu of choices (PageHeaderMenu). ---------- */
+.page-header-menu {
+  position: relative;
+}
+
+.page-header-menu-list {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 60;
+  display: flex;
+  min-width: 230px;
+  flex-direction: column;
+  padding: 6px;
+  border-radius: 16px;
+  box-shadow: 0 18px 40px -12px rgb(0 0 0 / 0.35);
+}
+
+.page-header-menu-item {
+  display: flex;
+  height: 44px;
+  width: 100%;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ui-text-primary);
+  font-family: var(--ui-font-system);
+  font-size: 15px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.page-header-menu-item:hover,
+.page-header-menu-item:focus-visible {
+  background: var(--ui-fill-tertiary);
+  outline: none;
+}
+
+.page-header-menu-icon {
+  display: flex;
+}
+
+.page-header-menu-icon svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 2.2;
+}
+
+.page-header-menu-text {
+  flex: 1;
+}
+
+.page-header-menu-check {
+  width: 18px;
+  height: 18px;
+  color: var(--ui-accent);
+  stroke-width: 2.6;
 }

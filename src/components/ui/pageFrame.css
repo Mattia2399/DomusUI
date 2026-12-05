@@ -31,6 +31,13 @@
   padding: 16px;
 }
 
+/* A window in the middle (a tablet): the page keeps its width under a dimmed veil. */
+.page-sheet-overlay[data-layout='window'] {
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
 /* On desktop a nested detail uses the subpage or device panel already on screen. */
 .has-context-detail {
   position: relative;
@@ -124,6 +131,32 @@
   border-bottom: 1px solid var(--ui-sheet-border);
   border-radius: var(--panel-sheet-radius);
   padding-bottom: 0;
+}
+
+.page-sheet-overlay[data-layout='window'] .page-sheet {
+  width: min(560px, 100%);
+  height: min(82dvh, 860px);
+  border-bottom: 1px solid var(--ui-sheet-border);
+  border-radius: var(--panel-sheet-radius);
+  padding-bottom: 0;
+  box-shadow: 0 30px 70px -20px rgb(0 0 0 / 0.45);
+}
+
+/* A window has no handle: it closes with its own control, Esc or the veil. */
+.page-sheet-overlay[data-layout='window'] .page-sheet::before {
+  display: none;
+}
+
+/* A bare sheet: its content brings its own head; the title stays only for assistive technology. */
+.page-sheet-overlay[data-bare='true'] .page-sheet > header {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  padding: 0;
+  white-space: nowrap;
 }
 
 /* The handle, as in the prototype: on the sheet that rises and on the column too. */
