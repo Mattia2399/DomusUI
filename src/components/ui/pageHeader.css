@@ -219,6 +219,63 @@
   transform: none;
 }
 
+/* ---------- Two tools in one capsule (PageHeaderPair): Undo and Redo. ---------- */
+.page-header-pair {
+  display: inline-flex;
+  height: 44px;
+  flex: none;
+  align-items: center;
+  border-radius: 22px;
+  overflow: hidden;
+}
+
+.page-header-pair-button {
+  display: flex;
+  height: 44px;
+  width: 46px;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: var(--ui-text-primary);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 160ms ease;
+}
+
+.page-header-pair-button:active {
+  transform: scale(0.94);
+}
+
+.page-header-pair-button svg {
+  width: 20px;
+  height: 20px;
+  stroke-width: 2.4;
+}
+
+.page-header-pair-button:focus-visible {
+  outline: 2px solid var(--control-focus);
+  outline-offset: -4px;
+  border-radius: 20px;
+}
+
+.page-header-pair-button:disabled {
+  cursor: default;
+  opacity: 0.35;
+}
+
+.page-header-pair-button:disabled:active {
+  transform: none;
+}
+
+.page-header-pair-line {
+  width: 1px;
+  height: 22px;
+  flex: none;
+  background: var(--ui-separator);
+}
+
 /* ---------- A chip with a short menu of choices (PageHeaderMenu). ---------- */
 .page-header-menu {
   position: relative;

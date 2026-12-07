@@ -14,12 +14,46 @@
   color: var(--dv-t3);
 }
 
+/*
+ * The glass of the commands of the app (DESIGN.md §4, 07/12/2026): chips, menus, notices. The same
+ * material as liquid-glass-control, from the app tokens; the bars and the side panel take their strength.
+ */
 .dv-glass {
-  background: var(--dv-glass);
-  border: 1px solid var(--dv-glass-border);
-  box-shadow: inset 0 1px 0 var(--dv-glass-highlight), 0 26px 60px -32px var(--dv-glass-shadow);
-  -webkit-backdrop-filter: blur(30px) saturate(180%);
-  backdrop-filter: blur(30px) saturate(180%);
+  --dv-glass-opacity: var(--ui-glass-control-opacity, 0.56);
+  --dv-glass-blur: 16px;
+  background:
+    linear-gradient(
+      180deg,
+      rgb(var(--ui-glass-highlight-rgb, 255 255 255) / 0.18) 0%,
+      rgb(var(--ui-glass-highlight-rgb, 255 255 255) / 0.055) 30%,
+      transparent 58%,
+      rgb(var(--ui-glass-lowlight-rgb, 0 0 0) / 0.075) 100%
+    ),
+    rgb(var(--ui-glass-base-rgb, 255 255 255) / var(--dv-glass-opacity));
+  border: 1px solid var(--ui-glass-border, var(--dv-glass-border));
+  box-shadow:
+    0 0 0 0.5px var(--ui-glass-line, rgb(0 0 0 / 0.07)),
+    0 6px 16px -8px var(--ui-glass-shadow, rgb(0 0 0 / 0.18)),
+    inset 0 1px 0 rgb(var(--ui-glass-highlight-rgb, 255 255 255) / var(--ui-glass-rim, 0.3));
+  -webkit-backdrop-filter: blur(var(--dv-glass-blur)) saturate(1.8);
+  backdrop-filter: blur(var(--dv-glass-blur)) saturate(1.8);
+}
+
+.dv-glass.rooms-bar {
+  --dv-glass-opacity: var(--ui-glass-navigation-opacity, 0.66);
+  --dv-glass-blur: 20px;
+}
+
+.dv-glass.dv-panel-side {
+  --dv-glass-opacity: var(--ui-glass-panel-opacity, 0.84);
+  --dv-glass-blur: 30px;
+}
+
+/* A card or a list of the page: full, no glass; white in Light, #1c1c1e in Dark (DESIGN.md §4). */
+.dv-card-solid {
+  border: 1px solid transparent;
+  background: var(--dv-card);
+  box-shadow: var(--dv-card-shadow);
 }
 
 /* The card. */
@@ -33,14 +67,20 @@
   border-radius: 24px;
   border: 1px solid var(--dv-tile-off-border);
   background: var(--dv-tile-off);
+  box-shadow: var(--dv-card-shadow);
   color: var(--dv-text);
-  -webkit-backdrop-filter: blur(24px) saturate(170%);
-  backdrop-filter: blur(24px) saturate(170%);
+  /* Content, not a command: a full surface, no glass (DESIGN.md §4). */
   transition: background 280ms ease, box-shadow 280ms ease, transform 160ms ease, color 280ms ease;
 }
 
 .dv-tile:active {
   transform: scale(0.97);
+}
+
+/* A device that can be switched and is off (a light, a plug, the climate): light grey, flat. */
+.dv-tile.is-off {
+  background: var(--dv-tile-idle, var(--dv-tile-off));
+  box-shadow: none;
 }
 
 .dv-tile.is-lit {
@@ -67,9 +107,10 @@
 }
 
 .dv-tile.is-on .dv-icon-button {
-  background: var(--dv-tone);
+  /* The colour of its kind, as a drop: a bright edge on top (comandi-card.html, A2). */
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.32), rgb(255 255 255 / 0) 62%), var(--dv-tone);
   color: var(--dv-tone-ink);
-  box-shadow: 0 6px 16px -4px var(--dv-tone-glow);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.5), 0 6px 16px -4px var(--dv-tone-glow);
 }
 
 .dv-tile[data-tone='power'],
@@ -196,8 +237,9 @@
 }
 
 .dv-tile.is-lit .dv-icon-button {
-  background: var(--dv-lit-icon);
+  background: var(--dv-lit-ctl);
   color: var(--dv-lit-icon-ink);
+  box-shadow: var(--dv-lit-ctl-shadow);
 }
 
 .dv-name {
@@ -644,10 +686,45 @@
   color: rgb(255 255 255 / 0.8);
 }
 
+/*
+ * The commands inside a card look like glass, without blurring what is under them
+ * (docs/design/vetro/comandi-card.html, A2, 07/12/2026; DESIGN.md §4): a light fill, a bright edge on
+ * top, a short shadow. Over the colour of a card that is on, and as a drop on a tile that is off.
+ */
 .dv-climate.is-lit-climate .dv-icon-button,
-.dv-climate.is-lit-climate .dv-step {
-  background: rgb(255 255 255 / 0.2);
+.dv-climate.is-lit-climate .dv-step,
+.dv-climate.is-lit-climate .dv-pill:not(.is-on) {
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.36), rgb(255 255 255 / 0.18));
   color: #ffffff;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.55),
+    inset 0 0 0 0.5px rgb(255 255 255 / 0.24),
+    0 6px 14px -8px rgb(0 0 0 / 0.4);
+}
+
+.dv-tile.is-off .dv-icon-button {
+  background: var(--dv-ctl-off);
+  color: var(--dv-text);
+  box-shadow: var(--dv-ctl-off-shadow);
+}
+
+/*
+ * The other commands of every card (pills, round buttons, the grid of buttons, − and +): the same look.
+ * The round icon of a sensor, a lock or a person is a sign, not a command, and stays flat.
+ */
+.dv-tile.dv-tile :where(.dv-step, .dv-pill:not(.is-on):not(.is-primary), .dv-size-round:not(.is-primary), .dv-size-grid button:not([aria-checked='true']):not(.is-on)) {
+  background: var(--dv-ctl);
+  box-shadow: var(--dv-ctl-shadow);
+}
+
+.dv-tile.is-off.dv-tile :where(.dv-step, .dv-pill:not(.is-on):not(.is-primary), .dv-size-round:not(.is-primary), .dv-size-grid button:not([aria-checked='true']):not(.is-on)) {
+  background: var(--dv-ctl-off);
+  box-shadow: var(--dv-ctl-off-shadow);
+}
+
+/* The choice that is on stays full, with the same short shadow. */
+.dv-tile.dv-tile :where(.dv-pill.is-on, .dv-pill.is-primary, .dv-size-round.is-primary) {
+  box-shadow: 0 6px 14px -8px rgb(0 0 0 / 0.4);
 }
 
 .dv-climate-top,
@@ -749,15 +826,133 @@
   min-height: 0;
   padding: 0;
   border-radius: 24px;
+  container-type: inline-size;
+}
+
+/*
+ * Standard and Expanded, docs/design/clima/card-clima-misure.html (07/12/2026):
+ * 15 px on every side, rows that never wrap.
+ */
+.dv-climate-format .dv-size-body {
+  padding: 15px;
+}
+
+.dv-climate-format .dv-size-head {
+  height: 44px;
+  flex: none;
 }
 
 .dv-climate-format .dv-climate-mid {
+  align-items: center;
+  gap: 10px;
   padding-left: 0;
+}
+
+.dv-climate-value {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.dv-climate-caption {
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.dv-climate-big {
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Standard: the number takes what − and + leave and grows with the card, sized for "22,5°". */
+.dv-climate-format.is-standard .dv-climate-mid {
+  align-items: flex-end;
+}
+
+.dv-climate-format.is-standard .dv-climate-caption {
+  font-size: 15px;
+  line-height: 20px;
+}
+
+.dv-climate-format.is-standard .dv-climate-big {
+  font-size: clamp(36px, calc((100cqw - 82px) / 2.4), 56px);
+  line-height: 1;
+}
+
+.dv-climate-format.is-standard .is-range .dv-climate-big {
+  font-size: clamp(24px, calc((100cqw - 82px) / 3.5), 40px);
+}
+
+.dv-climate-steps.is-stacked {
+  flex-direction: column-reverse;
+}
+
+/* Expanded: "Riscalda a 23°" on one line, − and + at the end of the same row. */
+.dv-climate-format.is-expanded .dv-climate-mid {
+  height: 44px;
+  flex: none;
+}
+
+.dv-climate-format.is-expanded .dv-climate-value {
+  flex-direction: row;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.dv-climate-format.is-expanded .dv-climate-big {
+  font-size: 40px;
+  line-height: 44px;
+}
+
+.dv-climate-format.is-expanded .is-range .dv-climate-big {
+  font-size: 32px;
 }
 
 .dv-step-m {
   height: 40px;
   width: 40px;
+}
+
+/*
+ * Expanded without a program and without the room (version F, 07/12/2026): no row at the
+ * foot; "Riscalda a" above a number of 48–64 px, − and + of 48 px at the bottom.
+ */
+.dv-climate-format.is-expanded:not(:has(.dv-clrow)) .dv-climate-mid {
+  height: auto;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.dv-climate-format.is-expanded:not(:has(.dv-clrow)) .dv-climate-value {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+}
+
+.dv-climate-format.is-expanded:not(:has(.dv-clrow)) .dv-climate-caption {
+  font-size: 15px;
+  line-height: 20px;
+}
+
+.dv-climate-format.is-expanded:not(:has(.dv-clrow)) .dv-climate-big {
+  font-size: clamp(48px, calc(100cqw / 9), 64px);
+  line-height: 1;
+}
+
+.dv-climate-format.is-expanded:not(:has(.dv-clrow)) .is-range .dv-climate-big {
+  font-size: clamp(36px, calc(100cqw / 12), 48px);
+}
+
+.dv-climate-format.is-expanded:not(:has(.dv-clrow)) .dv-climate-steps {
+  gap: 8px;
+}
+
+.dv-climate-format.is-expanded:not(:has(.dv-clrow)) .dv-step-m {
+  height: 48px;
+  width: 48px;
 }
 
 .dv-climate-room {
@@ -770,12 +965,14 @@
 .dv-climate-room b {
   font-size: 20px;
   font-weight: 700;
+  line-height: 24px;
   font-variant-numeric: tabular-nums;
 }
 
 .dv-climate-room span {
   font-size: 11px;
   font-weight: 600;
+  line-height: 14px;
   color: var(--dv-t2);
   white-space: nowrap;
 }
@@ -784,20 +981,142 @@
   color: rgb(255 255 255 / 0.75);
 }
 
-.dv-climate-modes .dv-pill {
-  height: 32px;
-  padding: 0 12px;
+/* The foot of the Expanded card: the day of the program, or the room over the last 6 hours. */
+.dv-clrow {
+  display: flex;
+  min-width: 0;
+  flex: none;
+  flex-direction: column;
+  gap: 5px;
+  pointer-events: none;
 }
 
-.dv-climate.is-lit-climate .dv-pill {
-  background: rgb(255 255 255 / 0.16);
+.dv-clrow.is-loading {
+  height: 29px;
+}
+
+.dv-clrow-txt {
+  display: flex;
+  min-width: 0;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+  color: var(--dv-t2);
+  white-space: nowrap;
+}
+
+.dv-clrow-txt > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dv-climate.is-lit-climate .dv-clrow-txt {
+  color: rgb(255 255 255 / 0.8);
+}
+
+@container (max-width: 419px) {
+  .dv-clrow-far {
+    display: none;
+  }
+}
+
+.dv-clday {
+  position: relative;
+  height: 8px;
+  border-radius: 4px;
+  background: rgb(118 118 128 / 0.2);
+}
+
+.dv-clday i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 4px;
+  background: rgb(118 118 128 / 0.45);
+}
+
+.dv-clday b {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--dv-text);
+}
+
+.dv-climate.is-lit-climate .dv-clday {
+  background: rgb(255 255 255 / 0.2);
+}
+
+.dv-climate.is-lit-climate .dv-clday i {
+  background: rgb(255 255 255 / 0.75);
+}
+
+.dv-climate.is-lit-climate .dv-clday b {
+  background: #ffffff;
+  box-shadow: 0 0 0 2px rgb(0 0 0 / 0.15);
+}
+
+.dv-cltrend {
+  position: relative;
+  height: 16px;
+  color: var(--dv-t2);
+}
+
+.dv-climate.is-lit-climate .dv-cltrend {
   color: #ffffff;
 }
 
-.dv-climate.is-lit-climate .dv-pill.is-on {
-  background: #ffffff;
-  color: #111111;
+.dv-cltrend svg {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  width: 100%;
+  overflow: visible;
 }
+
+.dv-cltrend polygon {
+  fill: currentColor;
+  fill-opacity: 0.16;
+}
+
+.dv-cltrend polyline,
+.dv-cltrend line {
+  fill: none;
+  stroke: currentColor;
+  vector-effect: non-scaling-stroke;
+}
+
+.dv-cltrend polyline {
+  stroke-opacity: 0.8;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.dv-cltrend line {
+  stroke-opacity: 0.45;
+  stroke-width: 1;
+  stroke-dasharray: 3 4;
+}
+
+.dv-cltrend > span {
+  position: absolute;
+  right: -3px;
+  height: 7px;
+  width: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  transform: translateY(-50%);
+}
+
+.dv-cltrend.is-waiting polyline {
+  stroke-opacity: 0.3;
+  animation: dv-spark-wait 1.4s ease-in-out infinite;
+}
+
 
 /* Security: green when all is well, amber to check, blue while it sees motion. */
 
@@ -1383,7 +1702,7 @@
   width: 64px;
   background: #ffffff;
   color: #0b0b0f;
-  box-shadow: 0 14px 30px -12px rgb(0 0 0 / 0.6);
+  box-shadow: 0 8px 18px -10px rgb(0 0 0 / 0.5);
   transition: transform 140ms ease;
 }
 
@@ -1396,16 +1715,19 @@
   transform: scale(0.94);
 }
 
+/* Off and Open the player: the light glass of the commands on a colour, without blur (A2). */
 .dv-np-mini {
   height: 36px;
   width: 36px;
-  background: rgb(255 255 255 / 0.16);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.36), rgb(255 255 255 / 0.18));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.55),
+    inset 0 0 0 0.5px rgb(255 255 255 / 0.24),
+    0 6px 14px -8px rgb(0 0 0 / 0.4);
 }
 
 .dv-np-mini:hover {
-  background: rgb(255 255 255 / 0.26);
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.46), rgb(255 255 255 / 0.26));
 }
 
 .dv-np button:disabled {

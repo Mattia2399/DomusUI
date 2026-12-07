@@ -12,13 +12,24 @@
   --dv-glass-border: rgb(255 255 255 / 0.11);
   --dv-glass-highlight: rgb(255 255 255 / 0.12);
   --dv-glass-shadow: rgb(0 0 0 / 0.8);
-  --dv-tile-off: rgb(255 255 255 / 0.075);
-  --dv-tile-off-border: rgb(255 255 255 / 0.09);
+  /* A tile: full, as the cards (DESIGN.md §4, 07/12/2026); the fields of a panel keep a fill. */
+  --dv-tile-off: #1c1c1e;
+  --dv-tile-off-border: rgb(255 255 255 / 0.06);
+  --dv-tile-idle: var(--dv-tile-off);
+  /* The command of a tile that is off: a drop that looks like glass (comandi-card.html, A2). */
+  --dv-ctl-off: linear-gradient(180deg, rgb(255 255 255 / 0.17), rgb(255 255 255 / 0.09));
+  --dv-ctl-off-shadow: inset 0 1px 0 rgb(255 255 255 / 0.2), 0 0 0 0.5px rgb(0 0 0 / 0.5), 0 6px 14px -8px rgb(0 0 0 / 0.6);
+  /* A command on a tile with no state of its own (the buttons of the alarm, of a cover). */
+  --dv-ctl: var(--dv-ctl-off);
+  --dv-ctl-shadow: var(--dv-ctl-off-shadow);
+  --dv-field: rgb(255 255 255 / 0.075);
   --dv-tile-on: rgb(245 245 247 / 0.96);
   --dv-tile-on-ink: #0b0b0f;
   --dv-tile-on-ink-2: rgb(60 60 67 / 0.8);
   --dv-pill-on: #f5f5f7;
   --dv-pill-on-ink: #000000;
+  --dv-card: var(--ui-bg-elevated, #1c1c1e);
+  --dv-card-shadow: none;
   --dv-icon-off: rgb(255 255 255 / 0.12);
   --dv-separator: rgb(255 255 255 / 0.08);
   --dv-track: rgb(255 255 255 / 0.12);
@@ -51,13 +62,27 @@
   --dv-glass-border: rgb(255 255 255 / 0.85);
   --dv-glass-highlight: rgb(255 255 255 / 0.95);
   --dv-glass-shadow: rgb(30 41 59 / 0.3);
-  --dv-tile-off: rgb(255 255 255 / 0.46);
-  --dv-tile-off-border: rgb(255 255 255 / 0.75);
+  /*
+   * A tile is white and full. Only a device that can be switched and is off turns light grey
+   * (--dv-tile-idle); a sensor, a lock or a scene stays white (DESIGN.md §4, choice B of 07/12/2026).
+   */
+  --dv-tile-off: #ffffff;
+  --dv-tile-off-border: transparent;
+  --dv-tile-idle: #e9e9ee;
+  /* The command of a tile that is off: a drop that looks like glass (comandi-card.html, A2). */
+  --dv-ctl-off: linear-gradient(180deg, #ffffff, rgb(255 255 255 / 0.72));
+  --dv-ctl-off-shadow: inset 0 1px 0 #ffffff, 0 0 0 0.5px rgb(0 0 0 / 0.07), 0 6px 14px -8px rgb(0 0 0 / 0.25);
+  /* A command on a white tile: a light grey drop with a bright edge on top. */
+  --dv-ctl: linear-gradient(180deg, rgb(255 255 255 / 0.7), rgb(255 255 255 / 0) 70%), rgb(118 118 128 / 0.14);
+  --dv-ctl-shadow: inset 0 1px 0 rgb(255 255 255 / 0.9), 0 0 0 0.5px rgb(0 0 0 / 0.05), 0 4px 10px -6px rgb(0 0 0 / 0.2);
+  --dv-field: #e9e9ee;
   --dv-tile-on: #ffffff;
   --dv-tile-on-ink: #0b0b0f;
   --dv-tile-on-ink-2: rgb(60 60 67 / 0.76);
   --dv-pill-on: #0b0b0f;
   --dv-pill-on-ink: #ffffff;
+  --dv-card: var(--ui-bg-elevated, #ffffff);
+  --dv-card-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 6px 16px -10px rgb(0 0 0 / 0.12);
   --dv-icon-off: rgb(118 118 128 / 0.16);
   --dv-separator: rgb(60 60 67 / 0.1);
   --dv-track: rgb(118 118 128 / 0.18);
@@ -87,6 +112,9 @@
   --dv-lit-ink: #1c1405;
   --dv-lit-ink-2: rgb(43 29 0 / 0.72);
   --dv-lit-icon: rgb(255 255 255 / 0.55);
+  /* The commands on a lit light (always light): a white drop, a bright edge, a short warm shadow (A2). */
+  --dv-lit-ctl: linear-gradient(180deg, rgb(255 255 255 / 0.72), rgb(255 255 255 / 0.42));
+  --dv-lit-ctl-shadow: inset 0 1px 0 rgb(255 255 255 / 0.9), 0 0 0 0.5px rgb(43 29 0 / 0.08), 0 6px 14px -8px rgb(43 29 0 / 0.35);
   --dv-lit-icon-ink: #2b1d00;
   --dv-focus: #0a84ff;
   --dv-select: #0a84ff;

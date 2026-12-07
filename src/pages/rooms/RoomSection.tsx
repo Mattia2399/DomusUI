@@ -69,7 +69,7 @@ export function RoomSection<T extends SectionItem>({
       {preview.allHidden ? (
         <button
           type="button"
-          className="dv-glass dv-t2 flex min-h-[52px] items-center justify-between rounded-[18px] px-4 text-left text-sm font-semibold"
+          className="dv-card-solid dv-t2 flex min-h-[52px] items-center justify-between rounded-[18px] px-4 text-left text-sm font-semibold"
           onClick={onOpenPage}
         >
           {preview.hiddenCount === 1 ? dt('hiddenOne') : dt('hiddenMany', { count: preview.hiddenCount })}

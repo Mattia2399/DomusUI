@@ -103,6 +103,38 @@ export function PageHeaderButton({ label, icon, onClick, pressed, expanded, badg
   );
 }
 
+export type PageHeaderPairAction = { label: string; icon: ReactNode; onClick: () => void; disabled?: boolean };
+
+export type PageHeaderPairProps = {
+  /** Spoken name of the group, as "Cronologia". */
+  label: string;
+  first: PageHeaderPairAction;
+  second: PageHeaderPairAction;
+  className?: string;
+};
+
+/**
+ * Two tools that go together in one glass capsule of 44 px, a thin line between them: Undo and Redo
+ * (docs/design/vetro/vetro-comandi.html, 07/12/2026).
+ */
+export function PageHeaderPair({ label, first, second, className }: PageHeaderPairProps) {
+  return (
+    <div role="group" aria-label={label} className={clsx('page-header-pair liquid-glass-control', className)}>
+      <PairButton action={first} />
+      <span aria-hidden="true" className="page-header-pair-line" />
+      <PairButton action={second} />
+    </div>
+  );
+}
+
+function PairButton({ action }: { action: PageHeaderPairAction }) {
+  return (
+    <button type="button" className="page-header-pair-button" aria-label={action.label} disabled={action.disabled} onClick={action.onClick}>
+      <span aria-hidden="true" className="flex">{action.icon}</span>
+    </button>
+  );
+}
+
 export type PageHeaderChipProps = {
   /** The words of the chip. */
   children: ReactNode;

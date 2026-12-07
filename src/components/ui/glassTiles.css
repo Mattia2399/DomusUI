@@ -147,17 +147,13 @@
   align-items: center;
   column-gap: 14px;
   grid-template-columns: 44px minmax(0, 1fr) auto;
-  border: 1px solid var(--dv-glass-border);
+  border: 1px solid transparent;
   border-radius: 22px;
   padding: 14px;
-  background: var(--dv-glass);
-  box-shadow:
-    inset 0 1px 0 var(--dv-glass-highlight),
-    0 26px 60px -32px var(--dv-glass-shadow);
+  background: var(--dv-card);
+  box-shadow: var(--dv-card-shadow);
   color: var(--ui-text-primary);
   text-align: left;
-  -webkit-backdrop-filter: blur(30px) saturate(180%);
-  backdrop-filter: blur(30px) saturate(180%);
 }
 
 .glass-tiles.is-choice .glass-tile.is-on {

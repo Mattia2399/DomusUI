@@ -1,5 +1,52 @@
 # Changelog
 
+## 1.6.1-beta.4 - 2026-12-07
+
+### Dashboard editing
+
+- Below 1024 px a touch chooses a card instead of opening its options. The
+  chosen card is held and dragged; a second touch, or Options, opens the
+  panel, where its size is set. The blue dot is gone; the corner to resize a
+  card stays on a computer only.
+- The chosen card has a bar with its name and icons only: Duplicate,
+  Options, the bin (red at the first touch, then it asks) and Redo while
+  there is a step to redo. On a phone the bar takes the place of the pill.
+- Duplicate puts the copy at the bottom, already chosen, in every size set by
+  hand, without moving the other cards.
+- Undo and Redo sit together in one capsule in the Edit header.
+
+### Look
+
+- Glass is kept for controls and navigation only, in three strengths:
+  control, bar and panel. The side bar is a glass bar with a soft drop on
+  the active item.
+- Cards and lists are solid surfaces: white in light mode, #1c1c1e in dark
+  mode, with a short shadow. Devices that turn on and off are light grey
+  while off; sensors, locks, scenes and "Others…" stay white.
+- The controls inside cards (round icons, − and +, pills, button grids) look
+  like glass without blur: light fill, bright top edge, short shadow; the
+  active choice is solid white. On coloured cards, such as climate and lights
+  that are on, the glass is light on the colour. The media player buttons
+  follow the same look.
+- On the Dashboard the cards fade under the controls fixed at the top while
+  they scroll. The Demo badge uses the controls' glass, with orange text and
+  dot.
+- Fields in panels have their own background, so they stay visible in dark
+  mode.
+
+### Climate card
+
+- Standard: − and + one above the other, so "Heating to" and the
+  temperature are larger and grow with the card.
+- Expanded: the quick modes are gone (they stay in the panel). Under the
+  target, a row shows the room over the last 6 hours, with the target as a
+  dashed line. The row reads Home Assistant once every five minutes at most.
+  When the Climate function arrives, a unit it runs on a schedule will show
+  the day of that schedule in the same row.
+- Without a program and without the room temperature, the Expanded card
+  shows the target alone, larger, with larger − and +. A unit that is off
+  and has no room temperature shows the target it will go back to.
+
 ## 1.6.1-beta.3 - 2026-12-05
 
 ### Dashboard editing

@@ -102,10 +102,11 @@
   }
 
   /*
-   * Web approximation of Apple's Regular Liquid Glass material.
-   * Keep this material on the floating navigation/control layer. The alpha
-   * deliberately stays low so backdrop-filter can sample the live canvas
-   * underneath instead of painting a dark or light panel over it.
+   * Web approximation of Apple's Regular Liquid Glass material, only for the
+   * layer of commands and navigation (DESIGN.md §4, 07/12/2026): three strengths,
+   * control, navigation (the bars) and panel. Neutral, with no tint of its own:
+   * its colour comes from what is under it. Cards and lists are solid.
+   * docs/design/vetro/vetro-comandi.html
    */
   .liquid-glass-panel,
   .liquid-glass-sheet,
@@ -137,9 +138,9 @@
       brightness(var(--ui-glass-brightness, 1.03));
     color: var(--ui-text-primary, #f5f5f7);
     box-shadow:
-      0 22px 60px var(--ui-glass-shadow, var(--ui-shadow)),
-      inset 0 1px 0 rgb(var(--ui-glass-highlight-rgb, 255 255 255) / 0.3),
-      inset 0 -1px 0 rgb(var(--ui-glass-highlight-rgb, 255 255 255) / 0.055);
+      0 0 0 0.5px var(--ui-glass-line, rgb(0 0 0 / 0.07)),
+      0 6px 16px -8px var(--ui-glass-shadow, var(--ui-shadow)),
+      inset 0 1px 0 rgb(var(--ui-glass-highlight-rgb, 255 255 255) / var(--ui-glass-rim, 0.3));
   }
 
   .liquid-glass-panel::after,
@@ -154,56 +155,40 @@
     z-index: -1;
     pointer-events: none;
     border-radius: inherit;
-    background:
-      radial-gradient(
-        115% 78% at 50% -18%,
-        rgb(var(--ui-glass-highlight-rgb, 255 255 255) / 0.22),
-        transparent 54%
-      ),
-      radial-gradient(
-        72% 56% at 10% 108%,
-        rgb(var(--ui-wallpaper-accent-rgb, var(--ui-accent-rgb, 10 132 255)) / 0.08),
-        transparent 72%
-      );
+    background: radial-gradient(
+      115% 78% at 50% -18%,
+      rgb(var(--ui-glass-highlight-rgb, 255 255 255) / 0.22),
+      transparent 54%
+    );
   }
 
-  /* Pannelli grandi, modali e sidebar usano il materiale Regular. */
+  /* The panel: sheets, windows and the column. The most covering of the three. */
   .liquid-glass-panel {
-    --ui-glass-blur: 34px;
-    --ui-glass-opacity: var(--ui-glass-panel-opacity, 0.48);
-    /* Softer, floatier depth: a faint contact shadow + a large, low-spread
-       ambient so panels feel like they hover rather than drop a hard shadow. */
+    --ui-glass-blur: 30px;
+    --ui-glass-saturation: 1.8;
+    --ui-glass-opacity: var(--ui-glass-panel-opacity, 0.84);
     box-shadow:
-      0 2px 8px -3px var(--ui-shadow-soft, rgb(0 0 0 / 0.28)),
-      0 34px 74px -28px var(--ui-glass-shadow, var(--ui-shadow)),
-      inset 0 1px 0 rgb(var(--ui-glass-highlight-rgb, 255 255 255) / 0.32),
-      inset 0 -1px 0 rgb(var(--ui-glass-highlight-rgb, 255 255 255) / 0.06);
+      0 0 0 0.5px var(--ui-glass-line, rgb(0 0 0 / 0.07)),
+      0 18px 40px -22px var(--ui-glass-shadow, var(--ui-shadow)),
+      inset 0 1px 0 rgb(var(--ui-glass-highlight-rgb, 255 255 255) / var(--ui-glass-rim, 0.3));
     @apply rounded-[2rem];
   }
 
-  /* Barra e controlli flottanti: materiale piu trasparente e reattivo. */
+  /* The bar: the navigation bar, the side bar and the bars of the editing. */
   .liquid-glass-navigation {
-    --ui-glass-blur: 26px;
-    --ui-glass-opacity: var(--ui-glass-navigation-opacity, 0.32);
-    --ui-glass-saturation: 1.9;
+    --ui-glass-blur: 20px;
+    --ui-glass-opacity: var(--ui-glass-navigation-opacity, 0.66);
+    --ui-glass-saturation: 1.8;
     overflow: hidden;
     border-radius: 1.45rem;
-    box-shadow:
-      0 16px 44px var(--ui-glass-shadow, var(--ui-shadow)),
-      0 1px 0 rgb(var(--ui-glass-highlight-rgb, 255 255 255) / 0.18),
-      inset 0 1px 0 rgb(var(--ui-glass-highlight-rgb, 255 255 255) / 0.38),
-      inset 0 -1px 0 rgb(var(--ui-glass-highlight-rgb, 255 255 255) / 0.08);
   }
 
+  /* The control: round buttons, chips and the banner at the top. */
   .liquid-glass-control {
-    --ui-glass-blur: 18px;
-    --ui-glass-opacity: var(--ui-glass-control-opacity, 0.24);
+    --ui-glass-blur: 16px;
+    --ui-glass-opacity: var(--ui-glass-control-opacity, 0.56);
     --ui-glass-saturation: 1.8;
     border-radius: 999px;
-    box-shadow:
-      0 9px 26px var(--ui-shadow-soft),
-      inset 0 1px 0 rgb(var(--ui-glass-highlight-rgb, 255 255 255) / 0.34),
-      inset 0 -1px 0 rgb(var(--ui-glass-highlight-rgb, 255 255 255) / 0.07);
   }
 
   .liquid-glass-selection {
@@ -218,19 +203,17 @@
 
   /*
    * The mobile chrome (the tab bar and the floating buttons at the top): a
-   * pill of Liquid Glass with a specular sheen and a rim that catches the
-   * light, over the Regular navigation material.
+   * pill of the same glass, with a specular sheen and a rim that catches the
+   * light. No tint: the glass takes its colour from what is under it.
    */
   .liquid-glass-tabbar,
   .liquid-glass-chrome {
-    --ui-glass-blur: 18px;
-    --ui-glass-saturation: 2;
     border-radius: 999px;
     box-shadow:
-      0 18px 44px var(--ui-glass-shadow, var(--ui-shadow)),
-      inset 0 1.5px 1px rgb(var(--ui-glass-highlight-rgb, 255 255 255) / 0.5),
-      inset 0 -1px 1px rgb(var(--ui-glass-highlight-rgb, 255 255 255) / 0.16),
-      inset 0 -12px 26px rgb(var(--ui-accent-rgb, 10 132 255) / 0.1);
+      0 0 0 0.5px var(--ui-glass-line, rgb(0 0 0 / 0.07)),
+      0 6px 16px -8px var(--ui-glass-shadow, var(--ui-shadow)),
+      inset 0 1.5px 1px rgb(var(--ui-glass-highlight-rgb, 255 255 255) / var(--ui-glass-rim, 0.3)),
+      inset 0 -1px 1px rgb(var(--ui-glass-highlight-rgb, 255 255 255) / 0.08);
   }
 
   .liquid-glass-tabbar::before,
@@ -241,37 +224,27 @@
     z-index: -1;
     pointer-events: none;
     border-radius: inherit;
-    background:
-      radial-gradient(34% 60% at 16% 0%, rgb(var(--ui-glass-highlight-rgb, 255 255 255) / 0.32), transparent 70%),
-      radial-gradient(46% 70% at 86% 100%, rgb(var(--ui-accent-rgb, 10 132 255) / 0.14), transparent 70%);
+    background: radial-gradient(34% 60% at 16% 0%, rgb(var(--ui-glass-highlight-rgb, 255 255 255) / 0.2), transparent 70%);
   }
 
   /* A floating button keeps its badge, which sits past its edge. */
   .liquid-glass-chrome {
     overflow: visible;
-    box-shadow:
-      0 10px 26px var(--ui-glass-shadow, var(--ui-shadow)),
-      inset 0 1.5px 1px rgb(var(--ui-glass-highlight-rgb, 255 255 255) / 0.5),
-      inset 0 -1px 1px rgb(var(--ui-glass-highlight-rgb, 255 255 255) / 0.16),
-      inset 0 -8px 16px rgb(var(--ui-accent-rgb, 10 132 255) / 0.1);
   }
 
   /*
-   * The drop under the active tab: a lens of glass lit from above, that
-   * slides with a small elastic overshoot. It paints its light instead of
-   * sampling the backdrop again, so there is no glass on glass.
+   * The drop under the active tab, in the bottom bar and in the side bar: a
+   * neutral lens lit from above, that slides with a small elastic overshoot.
+   * It paints its light instead of sampling the backdrop again, so there is
+   * no glass on glass.
    */
   .liquid-glass-drop {
     border-radius: 999px;
-    border: 1px solid rgb(var(--ui-glass-highlight-rgb, 255 255 255) / 0.55);
+    border: 1px solid rgb(var(--ui-glass-highlight-rgb, 255 255 255) / var(--ui-glass-rim, 0.3));
     background:
-      radial-gradient(120% 95% at 50% 0%, rgb(var(--ui-glass-highlight-rgb, 255 255 255) / 0.34), rgb(var(--ui-glass-highlight-rgb, 255 255 255) / 0.08) 55%, rgb(var(--ui-glass-highlight-rgb, 255 255 255) / 0.03)),
-      radial-gradient(80% 60% at 50% 110%, rgb(var(--ui-accent-rgb, 10 132 255) / 0.3), transparent 70%);
-    box-shadow:
-      inset 0 2px 2px rgb(var(--ui-glass-highlight-rgb, 255 255 255) / 0.7),
-      inset 0 -3px 6px rgb(var(--ui-accent-rgb, 10 132 255) / 0.3),
-      inset 0 0 14px rgb(var(--ui-glass-highlight-rgb, 255 255 255) / 0.12),
-      0 8px 18px var(--ui-shadow-soft, rgb(0 0 0 / 0.28));
+      radial-gradient(120% 95% at 50% 0%, rgb(var(--ui-glass-highlight-rgb, 255 255 255) / 0.16), transparent 60%),
+      var(--ui-glass-drop-fill, rgb(118 118 128 / 0.16));
+    box-shadow: inset 0 1px 0 rgb(var(--ui-glass-highlight-rgb, 255 255 255) / var(--ui-glass-rim, 0.3));
     transition:
       transform 520ms cubic-bezier(0.34, 1.56, 0.64, 1),
       opacity 200ms ease;
@@ -285,7 +258,7 @@
     width: 44%;
     height: 30%;
     border-radius: 999px;
-    background: linear-gradient(180deg, rgb(var(--ui-glass-highlight-rgb, 255 255 255) / 0.7), transparent);
+    background: linear-gradient(180deg, rgb(var(--ui-glass-highlight-rgb, 255 255 255) / 0.35), transparent);
     filter: blur(1px);
   }
 
@@ -399,13 +372,13 @@
   }
 
   .liquid-glass-sheet {
-    --ui-glass-blur: 36px;
-    --ui-glass-opacity: var(--ui-glass-panel-opacity, 0.48);
+    --ui-glass-blur: 30px;
+    --ui-glass-opacity: var(--ui-glass-panel-opacity, 0.84);
     border-color: var(--ui-border);
     background: var(--ui-surface-glass-strong);
     color: var(--ui-text-primary);
-    -webkit-backdrop-filter: blur(36px) saturate(1.72);
-    backdrop-filter: blur(36px) saturate(1.72);
+    -webkit-backdrop-filter: blur(30px) saturate(1.8);
+    backdrop-filter: blur(30px) saturate(1.8);
     box-shadow:
       0 -24px 80px var(--ui-shadow),
       inset 0 1px 0 rgb(var(--ui-glass-highlight-rgb, 255 255 255) / 0.3);
@@ -510,8 +483,8 @@
     box-shadow:
       inset 0 1px 0 var(--ui-sheet-highlight, rgb(255 255 255 / 0.12)),
       0 40px 90px -30px rgb(0 0 0 / 0.7);
-    -webkit-backdrop-filter: blur(40px) saturate(180%);
-    backdrop-filter: blur(40px) saturate(180%);
+    -webkit-backdrop-filter: blur(30px) saturate(180%);
+    backdrop-filter: blur(30px) saturate(180%);
   }
 
   .glass-sheet-close {
@@ -1084,15 +1057,18 @@ body {
   --ui-surface-glass: rgb(28 28 30 / 0.72);
   --ui-surface-glass-soft: rgb(44 44 46 / 0.42);
   --ui-surface-glass-strong: rgb(28 28 30 / 0.9);
-  --ui-glass-base-rgb: 20 20 22;
+  --ui-glass-base-rgb: 30 30 34;
   --ui-glass-highlight-rgb: 255 255 255;
   --ui-glass-lowlight-rgb: 0 0 0;
-  --ui-glass-panel-opacity: 0.46;
-  --ui-glass-navigation-opacity: 0.3;
-  --ui-glass-control-opacity: 0.22;
+  --ui-glass-panel-opacity: 0.84;
+  --ui-glass-navigation-opacity: 0.62;
+  --ui-glass-control-opacity: 0.52;
   --ui-glass-brightness: 1.04;
-  --ui-glass-border: rgb(255 255 255 / 0.13);
-  --ui-glass-shadow: rgb(0 0 0 / 0.5);
+  --ui-glass-border: rgb(255 255 255 / 0.14);
+  --ui-glass-shadow: rgb(0 0 0 / 0.55);
+  --ui-glass-line: rgb(0 0 0 / 0.5);
+  --ui-glass-rim: 0.16;
+  --ui-glass-drop-fill: rgb(255 255 255 / 0.13);
   --ui-text-primary: #f5f5f7;
   --ui-text-secondary: rgb(235 235 245 / 0.72);
   --ui-text-tertiary: rgb(235 235 245 / 0.56);
@@ -1150,12 +1126,15 @@ body {
   --ui-glass-base-rgb: 255 255 255;
   --ui-glass-highlight-rgb: 255 255 255;
   --ui-glass-lowlight-rgb: 60 60 67;
-  --ui-glass-panel-opacity: 0.5;
-  --ui-glass-navigation-opacity: 0.36;
-  --ui-glass-control-opacity: 0.28;
+  --ui-glass-panel-opacity: 0.84;
+  --ui-glass-navigation-opacity: 0.66;
+  --ui-glass-control-opacity: 0.56;
   --ui-glass-brightness: 1.02;
-  --ui-glass-border: rgb(255 255 255 / 0.6);
-  --ui-glass-shadow: rgb(28 28 30 / 0.2);
+  --ui-glass-border: rgb(255 255 255 / 0.8);
+  --ui-glass-shadow: rgb(0 0 0 / 0.18);
+  --ui-glass-line: rgb(0 0 0 / 0.07);
+  --ui-glass-rim: 0.7;
+  --ui-glass-drop-fill: rgb(118 118 128 / 0.16);
   --ui-text-primary: #1c1c1e;
   --ui-text-secondary: #4c4c50;
   --ui-text-tertiary: #6e6e73;
@@ -1230,7 +1209,7 @@ body {
     --ui-selection-border-alpha: 0.92;
     --ui-selection-inner-alpha: 0.26;
     --ui-selection-outer-alpha: 0.48;
-    --ui-glass-panel-opacity: 0.82;
+    --ui-glass-panel-opacity: 0.92;
     --ui-glass-navigation-opacity: 0.76;
     --ui-glass-control-opacity: 0.7;
     --ui-glass-border: rgb(255 255 255 / 0.52);
@@ -1246,7 +1225,7 @@ body {
     --ui-selection-border-alpha: 0.7;
     --ui-selection-inner-alpha: 0.78;
     --ui-selection-outer-alpha: 0.22;
-    --ui-glass-panel-opacity: 0.86;
+    --ui-glass-panel-opacity: 0.94;
     --ui-glass-navigation-opacity: 0.8;
     --ui-glass-control-opacity: 0.74;
     --ui-glass-border: rgb(60 60 67 / 0.54);
@@ -1255,7 +1234,7 @@ body {
 
 @media (prefers-reduced-transparency: reduce) {
   .liquid-glass-drop {
-    background: rgb(var(--ui-accent-rgb, 10 132 255) / 0.18);
+    background: var(--ui-glass-drop-fill, rgb(118 118 128 / 0.16));
     box-shadow: none;
   }
 
@@ -1927,68 +1906,6 @@ button:not(:disabled):active,
   box-shadow: inset 0 0 0 2px #0a84ff, 0 18px 40px rgb(0 0 0 / 0.32);
 }
 
-/* 44 px to touch, 32 px to see. */
-.grid-editor-chip {
-  display: flex;
-  height: 44px;
-  width: 44px;
-  align-items: center;
-  justify-content: center;
-  border: 0;
-  padding: 0;
-  background: transparent;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.grid-editor-chip > span {
-  display: flex;
-  height: 32px;
-  width: 32px;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  background: #0a84ff;
-  color: #ffffff;
-  box-shadow: 0 0 0 2px rgb(255 255 255 / 0.9), 0 6px 14px rgb(0 0 0 / 0.28);
-  transition: transform 140ms ease;
-}
-
-.grid-editor-chip:active > span {
-  transform: scale(0.9);
-}
-
-.grid-editor-chip:focus-visible {
-  outline: none;
-}
-
-.grid-editor-chip:focus-visible > span {
-  box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #0a84ff;
-}
-
-/*
- * The blue dot to move the selected card (dashboard-modifica.html, ".handle"): 30 px at its top right
- * corner, half outside it, so that it never covers the title. The touch target stays 44 px.
- */
-.grid-editor-chip.grid-editor-dot {
-  transform: translate(15px, -15px);
-  touch-action: none;
-}
-
-.grid-editor-dot > span {
-  height: 30px;
-  width: 30px;
-  background: var(--ui-accent);
-  color: var(--ui-accent-contrast);
-  box-shadow: 0 4px 10px -4px rgb(0 0 0 / 0.4);
-}
-
-.grid-editor-dot svg {
-  height: 15px;
-  width: 15px;
-  stroke-width: 2.4;
-}
-
 /* "Aggiungi una card" under the cards while editing (dashboard-modifica.html, ".addtile"). */
 .dashboard-add-tile {
   display: flex;
@@ -2067,7 +1984,6 @@ button:not(:disabled):active,
 
 @media (prefers-reduced-motion: reduce) {
   .grid-editor-item,
-  .grid-editor-chip > span,
   .grid-editor-resize svg {
     transition: none;
   }
@@ -2313,4 +2229,31 @@ button:not(:disabled):active,
 /* The Demo badge steps aside while a dialog, sheet or section page is open over the page. */
 body:has([aria-modal="true"]) .demo-connect-badge {
   display: none;
+}
+
+/*
+ * The soft edge under the commands that stay at the top (DESIGN.md §4, REGOLE-app.md §2, 07/12/2026):
+ * once the cards scroll, their top fades out in the last 20 px under the header, as on iOS.
+ * At rest nothing fades: the fade grows with the first 24 px of scroll.
+ */
+@property --dashboard-edge-fade {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes dashboard-edge-fade {
+  to {
+    --dashboard-edge-fade: 20px;
+  }
+}
+
+@supports (animation-timeline: scroll()) {
+  .dashboard-canvas-scroll {
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 var(--dashboard-edge-fade));
+    mask-image: linear-gradient(to bottom, transparent 0, #000 var(--dashboard-edge-fade));
+    animation: dashboard-edge-fade linear both;
+    animation-timeline: scroll(self);
+    animation-range: 0 24px;
+  }
 }

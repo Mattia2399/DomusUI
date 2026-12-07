@@ -2,7 +2,7 @@ import { ChevronDown, Monitor, Plus, Redo2, Smartphone, Tablet, Undo2 } from 'lu
 import type { DashboardArrangement } from '../dashboard/dashboardArrangement';
 import { useI18n } from '../../i18n/I18nProvider';
 import { GlassLoader } from './GlassLoader';
-import { PageHeader, PageHeaderButton, PageHeaderChip, PageHeaderMenu } from './PageHeader';
+import { PageHeader, PageHeaderButton, PageHeaderChip, PageHeaderMenu, PageHeaderPair } from './PageHeader';
 import './glassEditBar.css';
 
 /*
@@ -10,7 +10,7 @@ import './glassEditBar.css';
  * every PageHeader, with "Modifica" as the title and "Tocca una card per cambiarla" under it.
  * Tools at the right, as many as the screen allows (REGOLE-app.md §2, at most two on a phone):
  * - phone: "+" and Fine (Undo and Redo are in the pill at the bottom);
- * - tablet: Undo, Redo, "+" and Fine;
+ * - tablet: Undo and Redo in one capsule, "+" and Fine;
  * - desktop: also the preview menu "Questo schermo / Tablet / Telefono".
  * Under the title, before the hint, the chip "Libera" or "Compatta" opens how the cards are arranged.
  */
@@ -24,6 +24,8 @@ export type GlassEditBarProps = {
   preview?: { value: GlassEditBarPreview; onChange: (value: GlassEditBarPreview) => void };
   /** The chip of how the cards are arranged ("Libera" / "Compatta"), under the title. */
   arrangement?: { value: DashboardArrangement; onOpen: () => void; open?: boolean };
+  /** What to do now, when the page knows better than the size (a card is chosen). */
+  hint?: string;
   /** Fine is saving. */
   busy?: boolean;
   onAdd: () => void;
@@ -31,12 +33,12 @@ export type GlassEditBarProps = {
   className?: string;
 };
 
-export function GlassEditBar({ size, history, preview, arrangement, busy = false, onAdd, onDone, className }: GlassEditBarProps) {
+export function GlassEditBar({ size, history, preview, arrangement, hint, busy = false, onAdd, onDone, className }: GlassEditBarProps) {
   const { t } = useI18n();
   const previewing = size === 'desktop' && preview && preview.value !== 'auto';
   const detail = previewing
     ? t(preview.value === 'mobile' ? 'dashboard.edit.previewNote.mobile' : 'dashboard.edit.previewNote.tablet')
-    : t(arrangement && size === 'phone' ? 'dashboard.edit.hint.short' : 'dashboard.edit.hint');
+    : hint ?? t(!arrangement || size === 'desktop' ? 'dashboard.edit.hint' : size === 'phone' ? 'dashboard.edit.hint.short' : 'dashboard.edit.hint.choose');
   const arrangementName = arrangement
     ? t(arrangement.value === 'compact' ? 'builder.arrangement.compact' : 'builder.arrangement.free')
     : '';
@@ -64,10 +66,11 @@ export function GlassEditBar({ size, history, preview, arrangement, busy = false
       tools={
         <>
           {size === 'phone' ? null : (
-            <>
-              <PageHeaderButton label={t('common.undo')} icon={<Undo2 />} disabled={!history.canUndo} onClick={history.onUndo} />
-              <PageHeaderButton label={t('common.redo')} icon={<Redo2 />} disabled={!history.canRedo} onClick={history.onRedo} />
-            </>
+            <PageHeaderPair
+              label={t('dashboard.history')}
+              first={{ label: t('common.undo'), icon: <Undo2 />, disabled: !history.canUndo, onClick: history.onUndo }}
+              second={{ label: t('common.redo'), icon: <Redo2 />, disabled: !history.canRedo, onClick: history.onRedo }}
+            />
           )}
           {size === 'desktop' && preview ? (
             <PageHeaderMenu<GlassEditBarPreview>

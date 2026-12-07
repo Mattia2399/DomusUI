@@ -323,8 +323,6 @@ button.rooms-chip {
   color: var(--dv-text);
   text-align: left;
   cursor: pointer;
-  -webkit-backdrop-filter: blur(24px) saturate(170%);
-  backdrop-filter: blur(24px) saturate(170%);
 }
 
 .rooms-more-count {
@@ -578,7 +576,7 @@ button.rooms-chip {
   height: 46px;
   border: 1px solid var(--dv-tile-off-border);
   border-radius: 23px;
-  background: var(--dv-tile-off);
+  background: var(--dv-field, var(--dv-tile-off));
   padding: 0 14px 0 16px;
   color: var(--dv-text);
   font-size: 15px;
@@ -685,7 +683,7 @@ button.rooms-chip {
   box-sizing: border-box;
   border: 1px solid var(--dv-tile-off-border);
   border-radius: 23px;
-  background: var(--dv-tile-off);
+  background: var(--dv-field, var(--dv-tile-off));
   padding: 0 16px;
   color: inherit;
   font: inherit;

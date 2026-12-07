@@ -146,6 +146,8 @@ export function DeviceCardShell({
         'dv-tile',
         lit && 'is-lit',
         !lit && tone && 'is-on',
+        // A device that can be switched and is off: the grey tile (DESIGN.md §4, 07/12/2026).
+        !isOn && !lit && !tone && available && 'is-off',
         editing && 'is-editing',
         editing && selected && 'is-selected',
         hiddenItem && 'is-hidden-item',
