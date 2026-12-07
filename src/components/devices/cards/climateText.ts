@@ -71,7 +71,11 @@ export function climateStatus(model: ClimateModel, dt: DevicesTranslator, locale
 /** The big number of the card and the words above it. */
 export function climateBig(model: ClimateModel, dt: DevicesTranslator, locale: string, roomHumidity?: number | null, roomTemperature?: number | null) {
   const now = model.current ?? roomTemperature ?? null;
-  if (model.mode === 'off') return { caption: dt('captionRoom'), big: now === null ? '—' : degrees(now, locale) };
+  if (model.mode === 'off') {
+    // Without the room, an idle unit shows the target it will go back to.
+    if (now === null && model.target !== null) return { caption: dt('captionTarget'), big: degrees(model.target, locale) };
+    return { caption: dt('captionRoom'), big: now === null ? '—' : degrees(now, locale) };
+  }
   if (model.mode === 'heat_cool') {
     return {
       caption: dt('captionRange'),

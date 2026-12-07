@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Responsive, type ResponsiveLayouts } from 'react-grid-layout/legacy';
 import {
-  GripVertical,
   MoreHorizontal,
   Plus,
 } from 'lucide-react';
@@ -261,7 +260,11 @@ function GridEngineEditorInteractionLayer({
   gesture: GridEngineEditorGestureController;
   useTouchDragHandle: boolean;
   onSelect: () => void;
-  /** Below 1024 px a tap opens the settings too (sheet or window); the blue dot lifts the card. */
+  /**
+   * Below 1024 px (06/12) a tap only chooses the card and a tap on the chosen card opens its settings
+   * (sheet or window). At every width the chosen card itself is held and dragged, with no blue dot;
+   * the corner to resize it stays only on a desktop.
+   */
   onOpenSettings?: () => void;
   onKeyDown: (event: React.KeyboardEvent<HTMLButtonElement>) => void;
 }>) {
@@ -281,7 +284,7 @@ function GridEngineEditorInteractionLayer({
         aria-label={`Sposta ${label}`}
         aria-describedby="dashboard-grid-keyboard-help"
         className={`grid-editor-item absolute inset-0 z-30 bg-transparent text-left outline-none ${active ? 'cursor-grabbing' : 'cursor-grab'}`}
-        style={{ touchAction: 'pan-y' }}
+        style={{ touchAction: selected ? 'none' : 'pan-y' }}
         onPointerDown={(event) => {
           event.stopPropagation();
           // On compact touch layouts the card remains a native vertical-pan
@@ -289,7 +292,8 @@ function GridEngineEditorInteractionLayer({
           // touch-action:none from the very first pointerdown; attempting to
           // change this surface after the long press would be too late for the
           // browser's touch-action negotiation.
-          if (useTouchDragHandle && event.pointerType === 'touch') return;
+          // Once chosen, the card itself is the handle: it gives up the page scroll for the drag.
+          if (useTouchDragHandle && event.pointerType === 'touch' && !selected) return;
           gesture.onDragPointerDown(id, event);
         }}
         onContextMenu={(event) => event.preventDefault()}
@@ -297,42 +301,21 @@ function GridEngineEditorInteractionLayer({
         onClick={(event) => {
           event.stopPropagation();
           if (!gesture.consumeSuppressedClick(id)) {
-            onSelect();
-            onOpenSettings?.();
+            if (selected && onOpenSettings) onOpenSettings();
+            else onSelect();
           }
         }}
         onKeyDown={(event) => {
           if (event.key === 'Enter' || event.key === ' ') {
             event.preventDefault();
-            onSelect();
-            onOpenSettings?.();
+            if (selected && onOpenSettings) onOpenSettings();
+            else onSelect();
             return;
           }
           onKeyDown(event);
         }}
       />
-      {selected ? (
-        // The blue dot at the top right, out of the title's way (dashboard-modifica.html).
-        <button
-          type="button"
-          data-grid-engine-editor-drag={id}
-          aria-label={`Trascina ${label}`}
-          title={useTouchDragHandle ? 'Tieni premuto e trascina' : 'Trascina per spostare'}
-          className="grid-editor-chip grid-editor-dot absolute right-0 top-0 z-40 touch-none"
-          style={{ touchAction: 'none' }}
-          onPointerDown={(event) => {
-            event.preventDefault();
-            event.stopPropagation();
-            gesture.onDragPointerDown(id, event);
-          }}
-          onLostPointerCapture={gesture.onLostPointerCapture}
-        >
-          <span aria-hidden="true">
-            <GripVertical className="h-4 w-4" />
-          </span>
-        </button>
-      ) : null}
-      {canResize && selected && !lifted ? (
+      {canResize && selected && !lifted && !onOpenSettings ? (
         <button
           type="button"
           data-grid-no-drag="true"
@@ -356,7 +339,7 @@ function GridEngineEditorInteractionLayer({
   );
 }
 
-const SECTION_LABEL_KEYS: Record<SectionKind, TranslationKey> = {
+export const SECTION_LABEL_KEYS: Record<SectionKind, TranslationKey> = {
   greeting: 'home.catalog.section.greeting',
   weather: 'home.catalog.section.weather',
   scenes: 'home.catalog.section.scenes',
@@ -3953,7 +3936,7 @@ export function GridCanvas({
           onSelectWidget(null);
           onSelectSection(null);
         }}
-        className={`h-full pb-[calc(env(safe-area-inset-bottom)+8.25rem)] sm:pb-10 [scroll-padding-bottom:calc(env(safe-area-inset-bottom)+8.25rem)] sm:[scroll-padding-bottom:2.5rem] glass-scrollbar ${
+        className={`dashboard-canvas-scroll h-full pb-[calc(env(safe-area-inset-bottom)+8.25rem)] sm:pb-10 [scroll-padding-bottom:calc(env(safe-area-inset-bottom)+8.25rem)] sm:[scroll-padding-bottom:2.5rem] glass-scrollbar ${
           isCompactEditCardMenuMode && isCanvasTouchLocked ? 'overflow-hidden [touch-action:none]' : 'overflow-y-scroll'
         }`}
       >

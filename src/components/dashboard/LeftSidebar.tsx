@@ -46,8 +46,13 @@ type LeftSidebarProps = {
 
 const COMPACT_SIDEBAR_MAX_WIDTH_PX = 1535;
 const COMPACT_SIDEBAR_MAX_HEIGHT_PX = 760;
-// The active destination: a neutral fill with the shape of today and the icon in the colour of the text.
-const ACTIVE_ENTRY_CLASS = 'bg-[color:var(--ui-fill-secondary)] text-[color:var(--ui-text-primary)]';
+// The active destination: the neutral drop of glass, as in the bar of the phone, and the icon in the
+// colour of the text (REGOLE-app.md §3, docs/design/vetro/vetro-comandi.html, 07/12/2026).
+const ACTIVE_ENTRY_CLASS = 'relative isolate text-[color:var(--ui-text-primary)]';
+
+function ActiveDrop() {
+  return <span aria-hidden="true" data-testid="sidebar-drop" className="liquid-glass-drop pointer-events-none absolute inset-0 -z-10" />;
+}
 
 export function LeftSidebar({
   isEditMode,
@@ -121,7 +126,8 @@ export function LeftSidebar({
         onClose={() => setIsNotificationsOpen(false)}
       />
 
-      <aside className={`liquid-glass-panel relative z-50 ${sidebarWidthClass} h-full min-h-0`}>
+      {/* The glass of the bars, the same as the bar of the phone (DESIGN.md §4). */}
+      <aside className={`liquid-glass-navigation relative z-50 rounded-[2rem] ${sidebarWidthClass} h-full min-h-0`}>
       <div className={`relative z-10 h-full min-h-0 flex flex-col items-center ${sidebarPaddingClass}`}>
         <button
           type="button"
@@ -161,6 +167,7 @@ export function LeftSidebar({
                 }`}
                 aria-label={t('navigation.open', { label: entry.label })}
               >
+                {active ? <ActiveDrop /> : null}
                 <Icon
                   size={iconSize}
                   strokeWidth={active ? 1.85 : 2}
@@ -234,6 +241,7 @@ export function LeftSidebar({
           aria-current={settingsActive ? 'page' : undefined}
           title={t('navigation.settings')}
         >
+          {settingsActive ? <ActiveDrop /> : null}
           <Settings size={utilityIconSize} />
         </button>
 

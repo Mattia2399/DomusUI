@@ -29,6 +29,7 @@ import {
 import { DashboardSidebarPlaceholder, DashboardSidebarSkeleton } from './DashboardSidebarPlaceholder';
 import {
   GridCanvas,
+  SECTION_LABEL_KEYS,
   type GridCanvasEditorGeometrySnapshot,
 } from './GridCanvas';
 import { HomeAssistantRecoveryBanner } from './HomeAssistantRecoveryBanner';
@@ -160,7 +161,7 @@ import {
 import { hasFavoriteGridProjection, resolveFavoriteGridTargetSectionId } from './favoriteGridPlacement';
 import { FlaskConical, Menu, PencilLine } from 'lucide-react';
 import { PageHeaderButton } from '../ui/PageHeader';
-import { GlassEditDock } from '../ui/GlassEditDock';
+import { GlassEditDock, type GlassEditDockSelection } from '../ui/GlassEditDock';
 import { GlassEditBar } from '../ui/GlassEditBar';
 import { setDashboardArrangement, useDashboardArrangement } from './dashboardArrangement';
 import {
@@ -10704,6 +10705,56 @@ export function MainBoard() {
     setSelectedWidgetId(null);
   };
 
+  // "Duplica" in the bar of the chosen card (06/12): a copy with the same settings arrives at the bottom,
+  // chosen, as a card added from "Aggiungi".
+  const duplicateSelectedWidget = () => {
+    if (!selectedWidget || selectedWidget.parentSectionId) return;
+    beginDashboardEditorMutation();
+    const source = selectedWidget;
+    const id = `${source.kind}.custom_${nextWidgetIdRef.current++}`;
+    setWidgets((prev) => {
+      // Under everything, not in the first hole: the copy is found at the bottom (dashboard-modifica.html).
+      const bottom = [...sections.map((section) => section.layout), ...prev.filter((widget) => !widget.parentSectionId).map((widget) => widget.layout)]
+        .reduce((lowest, layout) => Math.max(lowest, layout.y + layout.h), 0);
+      return [...prev, { ...source, id, layout: { ...source.layout, i: id, x: 0, y: bottom } }];
+    });
+    // Each width already arranged by hand gets the copy under its own last card, with the source's size;
+    // otherwise the derivation would slot it in among the others (as addStarterLightResponsiveLayout does).
+    setResponsiveLayouts((current) => {
+      if (!current.root) return current;
+      const root = { ...current.root };
+      (Object.keys(root) as DashboardGridBreakpoint[]).forEach((breakpoint) => {
+        const existing = root[breakpoint];
+        const sourceItem = existing?.find((layoutItem) => layoutItem.i === source.id);
+        if (!existing || !sourceItem) return;
+        const bottom = existing.reduce((lowest, layoutItem) => Math.max(lowest, layoutItem.y + layoutItem.h), 0);
+        root[breakpoint] = [...existing, { ...sourceItem, i: id, x: 0, y: bottom }];
+      });
+      return { ...current, root };
+    });
+    const sourceOverrides = widgetLayoutOverrides[source.id];
+    if (sourceOverrides) setWidgetLayoutOverrides((current) => ({ ...current, [id]: sourceOverrides }));
+    setSelectedWidgetId(id);
+    setSelectedSectionId(null);
+    finishAdding(id);
+  };
+
+  // Below 1024 px a touch only chooses a card (06/12): its bar takes the place of the pill, with
+  // Duplica, Opzioni for the panel and the bin (dashboard-modifica.html, ".selbar").
+  const editSelectionBar: GlassEditDockSelection | undefined = isEditMode && !isDesktopViewport && compactEditSheet === 'held' && !isCatalogOpen && !isArrangementOpen
+    ? selectedWidget
+      ? {
+        id: selectedWidget.id,
+        name: selectedWidget.title?.trim() || selectedWidget.id,
+        onOptions: openEditSheet,
+        onDuplicate: selectedWidget.parentSectionId ? undefined : duplicateSelectedWidget,
+        onRemove: removeSelectedWidget,
+      }
+      : selectedSection
+        ? { id: selectedSection.id, name: selectedSection.title?.trim() || t(SECTION_LABEL_KEYS[selectedSection.kind]), onOptions: openEditSheet }
+        : undefined
+    : undefined;
+
   const requestToggleEditMode = () => {
     if (!canToggleEditMode || isDashboardSaveBusy) {
       return;
@@ -11603,8 +11654,9 @@ export function MainBoard() {
         <button
           type="button"
           onClick={() => navigateWithinDashboard('/setup')}
-          className="demo-connect-badge fixed bottom-[calc(env(safe-area-inset-bottom)+6.5rem)] right-3 top-auto z-[210] rounded-full border border-[color:color-mix(in_srgb,var(--ui-warning)_35%,transparent)] bg-[color:color-mix(in_srgb,var(--ui-warning)_15%,var(--ui-bg-elevated))] px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-[color:var(--ui-warning)] shadow-lg backdrop-blur-2xl transition hover:brightness-105 sm:bottom-auto sm:top-3"
+          className="demo-connect-badge liquid-glass-control fixed bottom-[calc(env(safe-area-inset-bottom)+6.5rem)] right-3 top-auto z-[210] inline-flex items-center gap-[7px] rounded-full px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-[color:var(--ui-warning)] transition hover:brightness-105 sm:bottom-auto sm:top-3"
         >
+          <span aria-hidden="true" className="h-[7px] w-[7px] flex-none rounded-full bg-[color:var(--ui-warning)]" />
           {t('dashboard.demo.connect')}
         </button>
       ) : null}
@@ -11958,6 +12010,7 @@ export function MainBoard() {
                     setIsArrangementOpen(true);
                   },
                 } : undefined}
+                hint={editSelectionBar ? t(isCompactViewport ? 'dashboard.edit.hint.selected.short' : 'dashboard.edit.hint.selected') : undefined}
                 onAdd={() => setIsCatalogOpen(true)}
                 onDone={requestToggleEditMode}
               />
@@ -11976,6 +12029,7 @@ export function MainBoard() {
             )}
             {isDemoSeedPending ? null : (
             <DeviceExtrasProvider value={deviceExtras.extras}>
+            <PanelServicesProvider value={panelServices}>
             <HouseStatesProvider value={sensorHouseStates}>
             <GridCanvas
               // The new arrangement and the new sizes are in Settings › Dashboard (dashboard-modifica, commit 6);
@@ -12251,10 +12305,11 @@ export function MainBoard() {
               onWidgetDisplayMetricsChange={handleWidgetDisplayMetricsChange}
             />
             </HouseStatesProvider>
+            </PanelServicesProvider>
             </DeviceExtrasProvider>
             )}
-            {/* On a phone Undo and Redo live in the pill: it stays while a step can still be redone. */}
-            {canPersistDashboardLayout && (hasUnsavedDashboardEdits || haDashboardLayoutPersistence.pendingRemoteUpdate || (isCompactViewport && canRedoDashboardEdit)) ? (
+            {/* On a phone Undo and Redo live in the pill: it stays while a step can still be redone. A chosen card takes its place. */}
+            {editSelectionBar || (canPersistDashboardLayout && (hasUnsavedDashboardEdits || haDashboardLayoutPersistence.pendingRemoteUpdate || (isCompactViewport && canRedoDashboardEdit))) ? (
               <GlassEditDock
                 count={dashboardUndoCount}
                 hasChanges={hasUnsavedDashboardEdits}
@@ -12265,6 +12320,7 @@ export function MainBoard() {
                   onPress: () => setIsDashboardConflictOpen(true),
                 } : undefined}
                 onDiscard={restartDashboardEditSession}
+                selection={editSelectionBar}
               />
             ) : null}
             {deviceExtras.confirmOff ? (

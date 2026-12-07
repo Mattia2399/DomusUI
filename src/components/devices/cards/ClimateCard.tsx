@@ -1,7 +1,7 @@
 import { Check, ChevronRight, Contrast, Droplet, Fan, Flame, Minus, Plus, Power, Snowflake, type LucideIcon } from 'lucide-react';
 import { clsx } from 'clsx';
-import type { ReactNode } from 'react';
-import { useDevicesTranslations, type DevicesTranslationKey } from '../../../i18n/devicesTranslations';
+import { lazy, Suspense, type ReactNode } from 'react';
+import { useDevicesTranslations } from '../../../i18n/devicesTranslations';
 import { useI18n } from '../../../i18n/I18nProvider';
 import { climateCanStep, climateIsOn, climateSwingToggle, type ClimateAction, type ClimateMode, type ClimateModel } from '../model/climate';
 import { usePanelPreload } from '../panels/panelPreload';
@@ -19,8 +19,12 @@ import '../theme/devices.css';
  * On the Home grid a card takes the three sizes of the board
  * (docs/design-reference/CoreCards.dc.html): Mini U×2, the state of a room;
  * Standard U×4, the target with − and +; Expanded W×4, the target, the room
- * temperature and the quick modes.
+ * temperature and, at the foot, the day of the program or the room over the last
+ * 6 hours (docs/design/clima/card-clima-misure.html).
  */
+
+/* The foot of the Expanded card reads Home Assistant: it loads only where an Expanded card is drawn. */
+const ClimateCardRow = lazy(() => import('./ClimateCardRow'));
 
 export const CLIMATE_ICONS: Record<ClimateMode, LucideIcon> = {
   off: Power,
@@ -41,13 +45,6 @@ export const CLIMATE_TONE: Record<ClimateMode, string> = {
   auto: 'auto',
   dry: 'dry',
   fan_only: 'fan',
-};
-
-const QUICK_MODES: Partial<Record<ClimateMode, DevicesTranslationKey>> = {
-  off: 'modeShortOff',
-  heat: 'modeShortHeat',
-  cool: 'modeShortCool',
-  heat_cool: 'modeShortHeatCool',
 };
 
 export type ClimateCardProps = {
@@ -121,7 +118,7 @@ export function ClimateCard({
     return (
       <div
         {...preload}
-        className={clsx('dv-tile dv-climate', `dv-cl-${CLIMATE_TONE[model.mode]}`, on && 'is-lit-climate', !model.available && 'is-unavailable')}
+        className={clsx('dv-tile dv-climate', `dv-cl-${CLIMATE_TONE[model.mode]}`, on ? 'is-lit-climate' : model.available && 'is-off', !model.available && 'is-unavailable')}
         data-testid="climate-card"
       >
         <button
@@ -188,11 +185,18 @@ export function ClimateCard({
   const expanded = deviceCardSize(shape) === 'expanded';
   const select = () => onSelect?.();
 
+  /*
+   * docs/design/clima/card-clima-misure.html (07/12/2026). Standard: − and + one above the
+   * other (+ on top), so the number takes the rest of the card and grows with it. Expanded:
+   * three rows of fixed height; no quick modes (they stay in the panel); at the foot the day
+   * of the program or the room over the last 6 hours. With neither (07/12) the foot is left
+   * out and the number with − and + grows to fill the card (version F, devices.css).
+   */
   const steps = canStep ? (
-    <span className="relative z-[1] flex flex-none gap-1.5">
+    <span className={clsx('dv-climate-steps relative z-[1] flex flex-none gap-1.5', !expanded && 'is-stacked')}>
       <button
         type="button"
-        className={clsx('dv-step', !expanded && 'dv-step-m')}
+        className="dv-step dv-step-m"
         aria-label={dt(range ? 'lowerRange' : 'lowerTemperature', { t: big })}
         onClick={() => onAction({ type: 'step', delta: -1 })}
       >
@@ -200,7 +204,7 @@ export function ClimateCard({
       </button>
       <button
         type="button"
-        className={clsx('dv-step', !expanded && 'dv-step-m')}
+        className="dv-step dv-step-m"
         aria-label={dt(range ? 'raiseRange' : 'raiseTemperature', { t: big })}
         onClick={() => onAction({ type: 'step', delta: 1 })}
       >
@@ -209,16 +213,25 @@ export function ClimateCard({
     </span>
   ) : null;
 
-  const quickModes = (Object.keys(QUICK_MODES) as ClimateMode[]).filter((mode) => model.modes.includes(mode));
   const now = model.current ?? roomTemperature ?? null;
+  const showRoom = expanded && on && now !== null;
+  const value = (
+    <span className={clsx('dv-climate-value', range && 'is-range')}>
+      <span className="dv-climate-sub dv-climate-caption">{caption}</span>
+      <span aria-live="polite" className="dv-climate-big">
+        {big}
+      </span>
+    </span>
+  );
 
   return (
     <div
       {...preload}
       className={clsx(
         'dv-tile dv-climate dv-climate-format',
+        expanded ? 'is-expanded' : 'is-standard',
         `dv-cl-${CLIMATE_TONE[model.mode]}`,
-        on && 'is-lit-climate',
+        on ? 'is-lit-climate' : model.available && 'is-off',
         editing && 'is-editing',
         editing && selected && 'is-selected',
         !model.available && 'is-unavailable',
@@ -249,43 +262,26 @@ export function ClimateCard({
             <Icon size={21} strokeWidth={2} aria-hidden="true" />
           </button>
           <span className="dv-size-text">
-            <span className={clsx('dv-name', expanded && 'dv-name-1')}>{model.name}</span>
+            <span className="dv-name dv-name-1">{model.name}</span>
             <span className="dv-climate-sub truncate text-[13px] font-medium">
-              {!model.available ? dt('unavailable') : expanded ? status : on ? climateActivityWord(model, dt) : status}
+              {!model.available ? dt('unavailable') : on ? climateActivityWord(model, dt) : status}
             </span>
           </span>
-          {expanded && now !== null ? (
+          {showRoom ? (
             <span className="dv-climate-room">
               <b>{degrees(now, locale)}</b>
-              <span>{typeof roomHumidity === 'number' ? `${dt('captionRoom')} · ${dt('humidityPct', { pct: Math.round(roomHumidity) })}` : dt('captionRoom')}</span>
+              <span>{typeof roomHumidity === 'number' ? dt('roomShort', { pct: Math.round(roomHumidity) }) : dt('captionRoom')}</span>
             </span>
           ) : null}
         </div>
         <span className="dv-climate-mid">
-          <span className="flex min-w-0 flex-col">
-            <span className="dv-climate-sub whitespace-nowrap text-[13px] font-semibold">{caption}</span>
-            <span aria-live="polite" className={clsx('whitespace-nowrap font-semibold leading-[1.02] tracking-[-0.04em] tabular-nums', expanded ? 'text-[40px]' : 'text-[36px]')}>
-              {big}
-            </span>
-          </span>
+          {value}
           {steps}
         </span>
-        {expanded && quickModes.length > 1 ? (
-          <div className="dv-pills dv-climate-modes" role="radiogroup" aria-label={dt('climateModes')}>
-            {quickModes.map((mode) => (
-              <button
-                key={mode}
-                type="button"
-                role="radio"
-                aria-checked={model.mode === mode}
-                className={clsx('dv-pill', model.mode === mode && 'is-on')}
-                onClick={() => onAction({ type: 'mode', mode })}
-              >
-                {dt(QUICK_MODES[mode]!)}
-              </button>
-            ))}
-            {foot ? <span className="dv-climate-sub ml-auto truncate text-xs font-semibold">{foot}</span> : null}
-          </div>
+        {expanded ? (
+          <Suspense fallback={<div className="dv-clrow is-loading" aria-hidden="true" />}>
+            <ClimateCardRow model={model} />
+          </Suspense>
         ) : null}
       </div>
       {editing ? (

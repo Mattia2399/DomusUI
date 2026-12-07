@@ -204,7 +204,7 @@ export function RoomsManagePage({
                     <span className="text-[17px] font-bold">{group.name}</span>
                     <span className="dv-t3 text-[13px] font-semibold">{countRooms(group.rooms.length)}</span>
                   </div>
-                  <div className="dv-glass rooms-manage-list">
+                  <div className="dv-card-solid rooms-manage-list">
                     {group.rooms.length === 0 ? <div className="rooms-manage-row dv-t2 text-sm font-medium">{rt('noRoomsOnFloor')}</div> : null}
                     {group.rooms.map((room, index) => {
                       const Icon = ROOM_ICONS[room.icon];
@@ -249,7 +249,7 @@ export function RoomsManagePage({
 
         {tab === 'floors' ? (
           <>
-            <div className="dv-glass rooms-manage-list max-w-[640px]">
+            <div className="dv-card-solid rooms-manage-list max-w-[640px]">
               {floors.length === 0 ? <div className="rooms-manage-row dv-t2 text-sm font-medium">{rt('noFloors')}</div> : null}
               {floors.map((floor, index) => {
                 const count = rooms.filter((room) => room.floorId === floor.id).length;
@@ -307,7 +307,7 @@ export function RoomsManagePage({
                   ) : null}
                 </div>
               ) : null}
-              <div className="dv-glass rooms-manage-list">
+              <div className="dv-card-solid rooms-manage-list">
                 {sections.order.map((key, index) => {
                   const Icon = SECTION_ICON[key];
                   const name = dt(SECTION_LABEL[key]);

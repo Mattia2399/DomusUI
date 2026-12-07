@@ -266,7 +266,7 @@ function SectionComing({ id, title }: { id: string; title: string }) {
       <h2 id={`${id}-title`} className="rooms-section-heading flex min-h-11 items-center px-1">
         {title}
       </h2>
-      <p className="dv-glass dv-t2 m-0 rounded-[20px] px-4 py-3.5 text-sm font-medium">{dt('sectionComing')}</p>
+      <p className="dv-card-solid dv-t2 m-0 rounded-[20px] px-4 py-3.5 text-sm font-medium">{dt('sectionComing')}</p>
     </section>
   );
 }

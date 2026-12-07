@@ -6,15 +6,28 @@
  */
 @import '../devices/theme/tokens.css';
 
-/* The material of the prototypes and of Rooms (.dv-glass): one place for the new pages. */
+/*
+ * The surface of the cards and lists of a page: full, no glass (DESIGN.md §4, 07/12/2026), white in
+ * Light and #1c1c1e in Dark. The glass is only for commands, bars and panels.
+ */
 .page-glass {
-  border: 1px solid var(--dv-glass-border);
-  background: var(--dv-glass);
+  border: 1px solid transparent;
+  background: var(--dv-card);
+  box-shadow: var(--dv-card-shadow);
+}
+
+/* The subpage, a column at the right on a wide page, is a panel: the glass of the panels. */
+.page-subpage.page-glass {
+  border-color: var(--ui-glass-border);
+  background:
+    linear-gradient(180deg, rgb(var(--ui-glass-highlight-rgb, 255 255 255) / 0.18), transparent 58%),
+    rgb(var(--ui-glass-base-rgb, 255 255 255) / var(--ui-glass-panel-opacity, 0.84));
   box-shadow:
-    inset 0 1px 0 var(--dv-glass-highlight),
-    0 26px 60px -32px var(--dv-glass-shadow);
-  -webkit-backdrop-filter: blur(30px) saturate(180%);
-  backdrop-filter: blur(30px) saturate(180%);
+    0 0 0 0.5px var(--ui-glass-line, rgb(0 0 0 / 0.07)),
+    0 18px 40px -22px var(--ui-glass-shadow, rgb(0 0 0 / 0.18)),
+    inset 0 1px 0 rgb(var(--ui-glass-highlight-rgb, 255 255 255) / var(--ui-glass-rim, 0.3));
+  -webkit-backdrop-filter: blur(30px) saturate(1.8);
+  backdrop-filter: blur(30px) saturate(1.8);
 }
 
 /* The header (PageHeader, its round buttons and chips) is in pageHeader.css, loaded by PageHeader itself. */
