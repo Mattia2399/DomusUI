@@ -1,0 +1,89 @@
+/* The greeting with the weather beside it (docs/design/sezioni/saluto-scene-meteo.html, A, 9/12). */
+
+.greeting-weather {
+  display: flex;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  align-items: center;
+  gap: 12px;
+  overflow: hidden;
+  container: greeting-weather / inline-size;
+}
+
+.greeting-weather-hello {
+  height: 100%;
+  min-width: 0;
+  flex: 1;
+}
+
+.greeting-weather-now {
+  display: flex;
+  max-width: 45%;
+  min-height: 44px;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  border-radius: 16px;
+  padding: 4px 0 2px 8px;
+  text-align: right;
+  color: var(--ui-text-primary);
+}
+
+.greeting-weather-now:focus-visible {
+  outline: 2px solid var(--ui-focus-ring);
+  outline-offset: 2px;
+}
+
+.greeting-weather-temp {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.greeting-weather-icon {
+  flex: none;
+  color: var(--ui-text-secondary);
+}
+
+.greeting-weather-icon[data-tone='sun'] {
+  color: var(--fn-energy);
+}
+
+.greeting-weather-icon[data-tone='rain'] {
+  color: var(--fn-rain);
+}
+
+.greeting-weather-line {
+  display: flex;
+  max-width: 100%;
+  align-items: center;
+  gap: 4px;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--ui-text-secondary);
+}
+
+/* The sky in words only where the section is wide (the desktop). */
+.greeting-weather-sky {
+  display: none;
+}
+
+@container greeting-weather (min-width: 640px) {
+  .greeting-weather-temp {
+    font-size: 34px;
+  }
+
+  .greeting-weather-sky {
+    display: inline;
+  }
+}

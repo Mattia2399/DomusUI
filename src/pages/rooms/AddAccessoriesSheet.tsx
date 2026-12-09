@@ -1,7 +1,7 @@
 import React from 'react';
 import GlassSheet from '../../components/ui/GlassSheet';
 import { GlassChoiceRows } from '../../components/ui/GlassListRow';
-import GlassSearchFilterBar from '../../components/ui/GlassSearchFilterBar';
+import GlassSearchField from '../../components/ui/GlassSearchField';
 import { useDevicesTranslations } from '../../i18n/devicesTranslations';
 import { useI18n } from '../../i18n/I18nProvider';
 
@@ -26,7 +26,7 @@ export function AddAccessoriesSheet({
   onAdd: (ids: string[]) => Promise<boolean>;
 }) {
   const dt = useDevicesTranslations();
-  const { locale } = useI18n();
+  const { locale, t } = useI18n();
   const [query, setQuery] = React.useState('');
   const [chosen, setChosen] = React.useState<Record<string, boolean>>({});
 
@@ -53,7 +53,7 @@ export function AddAccessoriesSheet({
       }}
     >
       <div className="flex flex-col gap-3">
-        <GlassSearchFilterBar query={query} onQueryChange={setQuery} filters={[]} placeholder={dt('searchDevices')} />
+        <GlassSearchField value={query} onChange={setQuery} label={dt('searchDevices')} clearLabel={t('common.clearSearch')} />
         {shown.length === 0 ? (
           <p className="dv-t2 m-0 text-sm">{emptyLabel}</p>
         ) : (

@@ -1,5 +1,5 @@
 import React from 'react';
-import GlassToggle from '../../ui/GlassToggle';
+import GlassSwitch from '../../ui/GlassSwitch';
 import type { MicroWidget } from '../../../types/dashboardModels';
 import type { MockEntityState } from '../../../types/ha';
 
@@ -96,7 +96,7 @@ export function MicroToggle({ widget, state, onToggle }: MicroToggleProps) {
           <p className="mt-0.5 truncate text-[11px] leading-tight text-[color:var(--ui-text-tertiary)]">{status}</p>
         </div>
 
-        <GlassToggle
+        <GlassSwitch
           checked={visualActive}
           onChange={() => handleToggle()}
           busy={isPending}

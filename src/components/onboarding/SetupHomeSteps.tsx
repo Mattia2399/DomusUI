@@ -58,13 +58,14 @@ const loadStarterDashboardPersistence = () =>
     import('../../services/dashboardStorage'),
   ]);
 
-const CATEGORY_LOOK: Record<SetupCategoryId, { icon: LucideIcon; color: string }> = {
-  lights: { icon: Lightbulb, color: '#FFD60A' },
-  thermostats: { icon: Thermometer, color: '#FF7A1A' },
-  covers: { icon: Blinds, color: '#FF9F0A' },
-  media: { icon: Tv, color: '#BF5AF2' },
-  plugs: { icon: Plug, color: '#30D158' },
-  security: { icon: ShieldCheck, color: '#64D2FF' },
+/** The icon of each kind of device; its colour is the token --sw-cat-<id> of setupWizard.css. */
+const CATEGORY_ICON: Record<SetupCategoryId, LucideIcon> = {
+  lights: Lightbulb,
+  thermostats: Thermometer,
+  covers: Blinds,
+  media: Tv,
+  plugs: Plug,
+  security: ShieldCheck,
 };
 
 type ScanFailure = 'interrupted' | 'expired' | 'invalidShared' | 'sharedUnavailable';
@@ -439,9 +440,9 @@ export function SetupHomeSteps({
           ) : null}
           <div className="sw-cats">
             {listSetupCategories(summary).map(({ id, count }) => {
-              const { icon: Icon, color } = CATEGORY_LOOK[id];
+              const Icon = CATEGORY_ICON[id];
               return (
-                <div key={id} className="sw-cat" style={{ '--sw-cat': color } as CSSProperties}>
+                <div key={id} className="sw-cat" style={{ '--sw-cat': `var(--sw-cat-${id})` } as CSSProperties}>
                   <i aria-hidden="true"><Icon size={19} strokeWidth={2.2} /></i>
                   <span>{plural(`category.${id}`, count)}</span>
                 </div>

@@ -21,6 +21,7 @@ import {
   assertInventory,
   GridEngine2CutoverError,
   packInReadingOrder,
+  gridV2SectionSpan,
   STACK_KINDS,
   widgetV2Override,
 } from './homeGridEngine2Cutover';
@@ -171,17 +172,8 @@ function sectionV2Span(
   legacy: GridItem,
 ) {
   const matrix = GRID_V2_WIDTH_CLASS_COLS[breakpoint];
-  if (section.kind === 'greeting') {
-    const compactWeather = (breakpoint === 'sm' || breakpoint === 'xs') && (section.showWeather ?? false);
-    return { w: cols, h: compactWeather ? 4 : 3 };
-  }
-  if (section.kind === 'weather') {
-    return {
-      w: Math.min(cols, matrix.W),
-      h: section.weatherForecastType === 'hourly' ? 4 : 3,
-    };
-  }
-  if (section.kind === 'scenes') return { w: Math.min(cols, matrix.X), h: 2 };
+  const special = gridV2SectionSpan(section, breakpoint);
+  if (special) return special;
   const unit = matrix.U;
   const rawWidth = Math.min(cols, Math.max(unit, Math.round(legacy.w)));
   const lower = Math.max(unit, Math.floor(rawWidth / unit) * unit);

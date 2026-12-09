@@ -1,4 +1,4 @@
-import type React from 'react';
+import React from 'react';
 import { clsx } from 'clsx';
 import {
   Activity,
@@ -21,6 +21,7 @@ import {
   Leaf,
   ListOrdered,
   Moon,
+  Navigation2,
   Plug,
   Router,
   ShieldCheck,
@@ -71,7 +72,8 @@ import {
   yesSpans,
 } from '../model/sensorFigures';
 import { CardFrame, CardHead } from './CardFrame';
-import { deviceCardSize, type DeviceCardFormat } from './DeviceCardShell';
+import { TailStatus } from './TailStatus';
+import { deviceCardRows, deviceCardSize, type DeviceCardFormat } from './DeviceCardShell';
 import {
   houseBatteries,
   houseConnections,
@@ -91,6 +93,12 @@ import '../theme/sensorFamilies.css';
  * resolveSensorAlert. The family comes from resolveSensorFamily; what a card
  * cannot know (the history of a yes/no, the other sensors of the house)
  * leaves its place to what it does know.
+ *
+ * U×3 and W×3, the 128 px a sensor gets in the Home, follow
+ * docs/design/sensori/card-sensori-misure.html (08/12/2026): the name with its
+ * sign, the value, the drawing as one line and the word; the wide one keeps the
+ * value on the left and the day or the list on the right. In an alarm the whole
+ * card takes the colour, as the Mini.
  */
 
 export type FamilySensorModel = {
@@ -164,11 +172,28 @@ type Face = {
   /** Bold capitals in the Mini, for an alarm. */
   miniShout?: boolean;
   status: string;
+  /** The status may take two lines in the U×4. */
+  statusWraps?: boolean;
   body: React.ReactNode;
   title: string;
   expandedStatus: string;
   aside?: React.ReactNode;
   expandedBody: React.ReactNode;
+  /** The card at 128 px (U×3 and W×3). */
+  short: Short;
+};
+
+type Short = {
+  /** The value, as a Big. */
+  value: React.ReactNode;
+  /** The drawing of the family as one line, 10 px high. */
+  line?: React.ReactNode;
+  /** The two or three marks under the line, where the card is wide. */
+  ends?: string[];
+  /** The right of the W×3: the day or the list. Without it the Expanded body; null for none. */
+  right?: React.ReactNode | null;
+  /** The word; without it the status of the Standard. */
+  label?: string;
 };
 
 const GREEN = '#30D158';
@@ -206,17 +231,17 @@ const POLLUTANT: Record<string, string> = {
   radon: 'Radon',
 };
 
-const SAFETY_WORDS: Record<string, [DevicesTranslationKey, DevicesTranslationKey, DevicesTranslationKey]> = {
-  smoke: ['ssSmokeOn', 'ssSmokeOff', 'ssSmokeShout'],
-  gas: ['ssGasOn', 'ssGasOff', 'ssGasShout'],
-  carbon_monoxide: ['ssCoOn', 'ssCalmOff', 'ssCoShout'],
-  moisture: ['ssWaterOn', 'ssWaterOff', 'ssWaterShout'],
-  heat: ['ssHeatOn', 'ssCalmOff', 'ssHeatShout'],
-  cold: ['ssColdOn', 'ssCalmOff', 'ssColdShout'],
-  safety: ['ssSafetyOn', 'ssSafetyOff', 'ssSafetyShout'],
-  tamper: ['ssTamperOn', 'ssTamperOff', 'ssTamperShout'],
-  problem: ['ssProblemOn', 'ssProblemOff', 'ssProblemShout'],
-  sound: ['ssSoundOn', 'ssQuiet', 'ssSoundShout'],
+const SAFETY_WORDS: Record<string, [DevicesTranslationKey, DevicesTranslationKey]> = {
+  smoke: ['ssSmokeOn', 'ssSmokeOff'],
+  gas: ['ssGasOn', 'ssGasOff'],
+  carbon_monoxide: ['ssCoOn', 'ssCalmOff'],
+  moisture: ['ssWaterOn', 'ssWaterOff'],
+  heat: ['ssHeatOn', 'ssCalmOff'],
+  cold: ['ssColdOn', 'ssCalmOff'],
+  safety: ['ssSafetyOn', 'ssSafetyOff'],
+  tamper: ['ssTamperOn', 'ssTamperOff'],
+  problem: ['ssProblemOn', 'ssProblemOff'],
+  sound: ['ssSoundOn', 'ssQuiet'],
 };
 
 /** On word, off word, and whether on is the good state. */
@@ -275,6 +300,22 @@ function Icon({ icon: Glyph, tint }: { icon: LucideIcon; tint: Tint }) {
   );
 }
 
+/** The status of a Mini: the value first; the word after it only where it fits. */
+function MiniStatus({ text }: { text: string }) {
+  const cut = text.indexOf(' · ');
+  if (cut < 0) return <b>{text}</b>;
+  return (
+    <>
+      <b>{text.slice(0, cut)}</b>
+      <span className="dv-ss-w">{text.slice(cut)}</span>
+    </>
+  );
+}
+
+/**
+ * The status of a U×4 or W×4: its last part, after " · " (the advice, the kind of
+ * battery), steps aside when the line would be cut, so the words before it are read whole.
+ */
 function Big({ value, unit, color, aside, word = false }: { value: string; unit?: string; color?: string; aside?: React.ReactNode; word?: boolean }) {
   return (
     <span className={clsx('dv-ss-big', word && 'is-word')}>
@@ -418,6 +459,26 @@ function Timeline({ spans, color = ORANGE }: { spans: Array<{ left: number; widt
   );
 }
 
+/** A scale with its knob: the comfort, the ideal band, the four bands of the air. */
+function Track({ at, kind, zone, color }: { at: number; kind?: 'comfort' | 'air'; zone?: [number, number]; color?: string }) {
+  return (
+    <span className={clsx('dv-ss-track', kind && `is-${kind}`)} aria-hidden="true">
+      {zone ? <span className="dv-ss-zone" style={{ left: `${zone[0]}%`, width: `${zone[1] - zone[0]}%` }} /> : null}
+      <i style={{ left: `${(Math.max(0, Math.min(1, at)) * 100).toFixed(0)}%`, background: color }} />
+    </span>
+  );
+}
+
+/** Bars of the hours with their axis. */
+function DayBars({ values, color, colors, axis }: { values: number[]; color: string; colors?: Array<string | null>; axis: string[] }) {
+  return (
+    <span className="dv-ss-day">
+      <Bars values={values} height={56} color={color} colors={colors} />
+      <Axis labels={axis} />
+    </span>
+  );
+}
+
 type Context = {
   model: FamilySensorModel;
   alert: SensorAlert | null;
@@ -481,6 +542,7 @@ function measureFace(c: Context, icon: LucideIcon): Face {
         ? dt('ssAboveFor', { value: `${T.measure.loud} dB`, time: duration(c.now - (alert.since ?? c.now), dt) })
         : stats.replace(/ · [^·]+$/, ''),
     expandedBody: <Chart points={c.history} color={color} axis={DAY_AXIS(dt)} />,
+    short: { value: <Big value={r.value} unit={r.unit} color={alert ? ORANGE : undefined} />, line: <Spark points={c.history} color={color} /> },
   };
 }
 
@@ -545,6 +607,11 @@ function temperatureFace(c: Context): Face {
       </span>
     ) : undefined,
     expandedBody: <Chart points={c.history} color={color} band={[toUnit(18), toUnit(24)]} axis={DAY_AXIS(dt)} />,
+    short: {
+      value: <Big value={r.value} unit={r.unit} aside={arrow} />,
+      line: <Track at={knob} kind="comfort" />,
+      ends: [`${number(toUnit(lo), locale)}°`, dt('ssIdeal'), `${number(toUnit(hi), locale)}°`],
+    },
   };
 }
 
@@ -583,6 +650,11 @@ function humidityFace(c: Context): Face {
     title: `${model.name} · ${r.text}`,
     expandedStatus: humid ? dt('ssHumidTip') : alert?.reason === 'dry' ? dt('ssDryTip') : dt(sixHours),
     expandedBody: <Chart points={c.history} color={humid ? BLUE : '#5AC8FA'} band={[a, b]} axis={DAY_AXIS(dt)} />,
+    short: {
+      value: <Big value={r.value} unit="%" color={humid ? '#64D2FF' : undefined} />,
+      line: <Track at={v / 100} zone={[a, b]} color={humid ? BLUE : '#5AC8FA'} />,
+      ends: ['0%', dt('ssIdealBand', { band: `${a}–${b}%` }), '100%'],
+    },
   };
 }
 
@@ -615,7 +687,7 @@ function airFace(c: Context): Face {
     status: label,
     body: (
       <span className="dv-ss-gw">
-        <AirGauge fraction={fraction} width={70} />
+        <AirGauge fraction={fraction} width={56} />
         <span>
           <Big value={r.value} unit={r.unit} />
           <em className="dv-ss-q" style={{ color: BAND[band] }}>{quality}</em>
@@ -632,6 +704,12 @@ function airFace(c: Context): Face {
         <Rows rows={rows} />
       </span>
     ),
+    short: {
+      value: <Big value={r.value} unit={r.unit} />,
+      line: <Track at={fraction} kind="air" />,
+      label: quality,
+      right: rows.length > 1 ? <Rows rows={rows} /> : <Chart points={c.history} color={BAND[band]} axis={DAY_AXIS(dt)} />,
+    },
   };
 }
 
@@ -644,7 +722,7 @@ function energyFace(c: Context): Face {
   const share = Math.min(1, kw / meter);
   const kwhPoints = c.history.map((point) => ({ t: point.t, v: toKw(point.v, model.unit) }));
   const kwh = energySince(kwhPoints, startOfDay(c.now), c.now);
-  const today = kwh !== null ? `${number(kwh, locale, 1)} kWh` : null;
+  const today = kwh !== null ? `${number(kwh, locale, kwh < 10 ? 1 : 0)} kWh` : null;
   const near = alert?.reason === 'nearLimit';
   const consumers = housePowers(c.house, model.entityId).filter(({ kw: value }) => value < kw).slice(0, 2);
   const rest = kw - consumers.reduce((sum, item) => sum + item.kw, 0);
@@ -659,7 +737,8 @@ function energyFace(c: Context): Face {
     tint: null,
     fill: near ? FILLS.red : null,
     mini: near ? `${kwText} kW · ${dt('ssNearLimit')}` : today ? `${kwText} kW · ${lower(dt('ssTodayCap', { value: today }), locale)}` : `${kwText} kW`,
-    status: near ? names.length > 0 ? dt('ssAppliancesOn', { names: names.join(dt('ssAnd')) }) : dt('ssNearLimitCap') : today ? dt('ssTodayCap', { value: today }) : '',
+    // Who is on comes after the limit, where the card is wide enough.
+    status: near ? [dt('ssNearLimitCap'), names.length > 0 ? dt('ssAppliancesOn', { names: names.join(dt('ssAnd')) }) : ''].filter(Boolean).join(' · ') : today ? dt('ssTodayCap', { value: today }) : '',
     body: (
       <>
         <Big value={kwText} unit="kW" color={near ? RED : undefined} />
@@ -690,6 +769,20 @@ function energyFace(c: Context): Face {
         <Axis labels={DAY_AXIS(dt)} />
       </span>
     ),
+    short: {
+      value: <Big value={kwText} unit="kW" color={near ? RED : undefined} />,
+      line: meterBar,
+      ends: ['0', dt('ssMeter', { value: `${number(meter, locale, 1)} kW` })],
+      label: near ? dt('ssNearLimitCap') : undefined,
+      right: near && consumers.length > 0 ? (
+        <Rows
+          rows={[
+            ...consumers.map(({ row, kw: value }, index) => ({ key: row.entityId, color: index === 0 ? RED : ORANGE, label: row.name, value: `${number(value, locale, 1)} kW` })),
+            ...(rest > 0.05 ? [{ key: 'rest', color: GREY, label: dt('ssOthers'), value: `${number(rest, locale, 1)} kW` }] : []),
+          ]}
+        />
+      ) : <DayBars values={hourlyMeans(kwhPoints, c.now)} color={near ? 'rgba(255, 69, 58, 0.8)' : 'rgba(255, 214, 10, 0.8)'} axis={DAY_AXIS(dt)} />,
+    },
   };
 }
 
@@ -718,6 +811,8 @@ function waterFace(c: Context): Face {
     fill: leak ? FILLS.amber : null,
     mini: leak ? dt('ssFlowingFor', { time: since }) : flow ? r.text : today ? dt('ssToday', { value: today }) : r.text,
     status: leak ? dt('ssLeakCap') : dt(flowing ? 'ssFlowNow' : 'ssFlowNone'),
+    // The body of a leak is short: its headline may take two lines.
+    statusWraps: leak,
     body: leak ? (
       <>
         <Big value={number(rate, locale, 1)} unit={rateUnit} color={ORANGE} />
@@ -744,6 +839,14 @@ function waterFace(c: Context): Face {
         <Axis labels={DAY_AXIS(dt)} />
       </span>
     ),
+    short: {
+      value: leak ? <Big value={number(rate, locale, 1)} unit={rateUnit} color={ORANGE} />
+        : flow ? <Big value={r.value} unit={r.unit} />
+          : <Big value={today ? today.replace(` ${dayUnit}`, '') : r.value} unit={today ? dayUnit : r.unit} />,
+      line: leak ? null : flow ? <Spark points={c.history} color={BLUE} /> : <Bars values={bars} height={10} color="rgba(10, 132, 255, 0.75)" />,
+      label: leak ? dt('ssContinuousFor', { time: since }) : undefined,
+      right: <DayBars values={bars} color={leak ? 'rgba(255, 159, 10, 0.8)' : 'rgba(10, 132, 255, 0.75)'} axis={DAY_AXIS(dt)} />,
+    },
   };
 }
 
@@ -760,6 +863,8 @@ function batteryFace(c: Context): Face {
   const low = list.filter((row) => (row.value ?? 100) <= T.battery.low);
   list.sort((a, b) => (low.length > 0 ? (a.value ?? 0) - (b.value ?? 0) : (b.value ?? 0) - (a.value ?? 0)));
   const lowest = Math.min(...list.map((row) => row.value ?? 100));
+  // The W×3 names this battery on top: on the right, the others of the house.
+  const others = list.filter((row) => row.entityId !== model.entityId);
   return {
     icon: alert ? BatteryLow : BatteryMedium,
     tint: alert ? 'amber' : 'green',
@@ -777,7 +882,7 @@ function batteryFace(c: Context): Face {
     expandedStatus: low.length > 0 ? dt('ssBattToChange', { count: low.length }) : dt('ssBattAllAbove', { pct: Math.floor(lowest / 10) * 10 }),
     expandedBody: (
       <Rows
-        rows={list.slice(0, 4).map((row) => ({
+        rows={list.slice(0, 3).map((row) => ({
           key: row.entityId,
           color: BATTERY_BAND[batteryBand(row.value ?? 0)],
           label: row.name,
@@ -785,6 +890,17 @@ function batteryFace(c: Context): Face {
         }))}
       />
     ),
+    short: {
+      value: <Big value={number(model.value, locale, 0)} unit="%" color={band === 0 ? RED : undefined} />,
+      line: (
+        <span className="dv-ss-batt is-line" aria-hidden="true">
+          <i style={{ width: `${Math.max(2, Math.min(100, model.value))}%`, background: BATTERY_BAND[band] }} />
+        </span>
+      ),
+      right: others.length > 0 ? (
+        <Rows rows={others.slice(0, 3).map((row) => ({ key: row.entityId, color: BATTERY_BAND[batteryBand(row.value ?? 0)], label: row.name, value: `${number(row.value ?? 0, locale, 0)}%` }))} />
+      ) : null,
+    },
   };
 }
 
@@ -816,6 +932,16 @@ function lightFace(c: Context): Face {
       ? alert.since ? dt('ssDarkFor', { time: duration(c.now - alert.since, dt) }) : dt('ssDarkBelow', { value: `${T.light.dark} lx` })
       : stats ? dt('ssMaxToday', { value: `${number(stats.max, locale, 0)} ${model.unit}` }) : word,
     expandedBody: <Chart points={c.history} color={dark ? GREY : YELLOW} axis={DAY_AXIS(dt)} />,
+    short: {
+      value: <Big value={r.value} unit={r.unit} />,
+      line: (
+        <span className="dv-ss-lvls" aria-hidden="true">
+          {[0, 1, 2, 3, 4].map((index) => (
+            <i key={index} className={clsx(index < steps && 'is-on')} />
+          ))}
+        </span>
+      ),
+    },
   };
 }
 
@@ -846,17 +972,29 @@ function weatherFace(c: Context): Face {
   return {
     icon: Wind,
     tint: strong ? 'amber' : null,
-    mini: strong ? `${r.text} · ${dt('ssWindGustsLower')}` : dir && !bearingOnly ? `${r.text} ${dt('ssFrom', { dir })}` : bearingOnly && dir ? upper(dt('ssFrom', { dir }), locale) : `${r.text} · ${lower(word, locale)}`,
+    mini: strong ? `${r.text} · ${dt('ssWindGustsLower')}` : dir && !bearingOnly ? `${r.text} · ${dt('ssFrom', { dir })}` : bearingOnly && dir ? upper(dt('ssFrom', { dir }), locale) : `${r.text} · ${lower(word, locale)}`,
     status: strong ? `${dt('ssWindGusts')} · ${dt('ssWindTip')}` : dir ? dt('ssFromCap', { dir }) : word,
     body: <span className="dv-ss-center"><Compass size={86} bearing={direction} value={compassValue} unit={compassUnit} north={dt('ssCompassN')} /></span>,
     title: model.name,
     expandedStatus: strong ? dt('ssWindGusts') : [word, dir ? dt('ssFrom', { dir }) : ''].filter(Boolean).join(' '),
     expandedBody: (
       <span className="dv-ss-airx">
-        <Compass size={104} bearing={direction} value={compassValue} unit={compassUnit} north={dt('ssCompassN')} />
+        <Compass size={80} bearing={direction} value={compassValue} unit={compassUnit} north={dt('ssCompassN')} />
         {rows.length > 0 ? <Rows rows={rows} /> : <Spark points={c.history} color="#64D2FF" />}
       </span>
     ),
+    short: {
+      value: (
+        <Big
+          value={compassValue}
+          unit={bearingOnly ? undefined : model.unit}
+          color={strong ? ORANGE : undefined}
+          aside={direction !== null ? <Navigation2 size={15} strokeWidth={2.4} style={{ transform: `rotate(${direction + 180}deg)` }} aria-hidden="true" /> : undefined}
+        />
+      ),
+      label: strong ? dt('ssWindGusts') : dir ? dt('ssFromCap', { dir }) : word,
+      right: rows.length > 0 ? <Rows rows={rows} /> : <span className="dv-ss-center"><Compass size={72} bearing={direction} value={compassValue} unit={compassUnit} north={dt('ssCompassN')} /></span>,
+    },
   };
 }
 
@@ -886,6 +1024,17 @@ function signalFace(c: Context): Face {
     title: `${model.name} · ${r.text}`,
     expandedStatus: weak ? `${word} · ${dt('ssSigTip')}` : statsLine(c, 0) || word,
     expandedBody: <Chart points={c.history} color={color} axis={DAY_AXIS(dt)} />,
+    short: {
+      value: <Big value={r.value} unit={r.unit} color={weak ? ORANGE : undefined} />,
+      line: (
+        <span className="dv-ss-steps" aria-hidden="true">
+          {[0, 1, 2, 3].map((index) => (
+            <i key={index} style={{ background: index < bars ? color : undefined }} />
+          ))}
+        </span>
+      ),
+      label: word,
+    },
   };
 }
 
@@ -899,7 +1048,13 @@ function timeFace(c: Context): Face {
   const { model, dt, locale, alert } = c;
   if (model.deviceClass === 'duration' || model.deviceClass === 'uptime' || (model.value !== null && model.deviceClass !== 'timestamp' && model.deviceClass !== 'date')) {
     const text = model.value === null ? '—' : duration(durationMs(model.value, model.unit), dt);
-    return { ...measureFace(c, Clock), mini: text, body: <><Big value={text} word /><Spark points={c.history} color={GREY} /></>, title: `${model.name} · ${text}` };
+    return {
+      ...measureFace(c, Clock),
+      mini: text,
+      body: <><Big value={text} word /><Spark points={c.history} color={GREY} /></>,
+      title: `${model.name} · ${text}`,
+      short: { value: <Big value={text} word />, line: <Spark points={c.history} color={GREY} /> },
+    };
   }
   const at = Date.parse(model.state);
   if (!Number.isFinite(at)) return stateFace(c);
@@ -924,14 +1079,18 @@ function timeFace(c: Context): Face {
           <Axis labels={[start !== null ? clock(start, locale) : '', dt('ssNow'), clock(at, locale)]} />
         </span>
       ),
+      short: {
+        value: minutes < 60 ? <Big value={`${minutes}`} unit="min" /> : <Big value={`${Math.floor(minutes / 60)}:${`${minutes % 60}`.padStart(2, '0')}`} unit="h" />,
+        line: <Timeline spans={[{ left: 0, width: Math.max(0.02, fraction) }]} color={BLUE} />,
+      },
     };
   }
   if (finished) {
     return {
       icon: CircleCheck,
       tint: 'green',
-      mini: dt('ssFinishedAt', { clock: clock(at, locale) }),
-      status: dt('ssFinishedAgo', { time: duration(c.now - at, dt) }),
+      mini: dt('ssFinishedShort', { clock: clock(at, locale) }),
+      status: upper(dt('ssAgo', { time: duration(c.now - at, dt) }), locale),
       body: <Ring fraction={1} color={GREEN} value={dt('ssEnd')} caption={clock(at, locale)} />,
       title: model.name,
       expandedStatus: total ? dt('ssFinishedDuration', { clock: clock(at, locale), time: duration(total, dt) }) : dt('ssFinishedAt', { clock: clock(at, locale) }),
@@ -941,6 +1100,7 @@ function timeFace(c: Context): Face {
           <Axis labels={[start !== null ? clock(start, locale) : '', '', clock(at, locale)]} />
         </span>
       ),
+      short: { value: <Big value={dt('ssEnd')} word color={GREEN} />, line: <Timeline spans={[{ left: 0, width: 1 }]} color={GREEN} /> },
     };
   }
   const day = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' }).format(at);
@@ -954,6 +1114,7 @@ function timeFace(c: Context): Face {
     title: model.name,
     expandedStatus: `${day} · ${clock(at, locale)}`,
     expandedBody: <Big value={upper(ago, locale)} word />,
+    short: { value: <Big value={clock(at, locale)} unit={day} />, right: null },
   };
 }
 
@@ -1000,6 +1161,24 @@ function stateFace(c: Context): Face {
         {stepBars}
       </span>
     ),
+    short: {
+      value: <Big value={word} word color={done ? GREEN : undefined} />,
+      line: stepBars,
+      // The phase before, this one and the next.
+      right: steps.length > 0 && index >= 0 ? (
+        <Rows
+          rows={steps.slice(Math.max(0, Math.min(index - 1, steps.length - 3)), Math.max(0, Math.min(index - 1, steps.length - 3)) + 3).map((option) => {
+            const step = steps.indexOf(option);
+            return {
+              key: option,
+              color: done || step < index ? GREEN : step === index ? BLUE : GREY,
+              label: prettify(option, locale),
+              value: !done && step === index ? dt('ssNowCap') : '',
+            };
+          })}
+        />
+      ) : null,
+    },
   };
 }
 
@@ -1047,6 +1226,11 @@ function priceFace(c: Context): Face {
         <Axis labels={forecast ? HOURS_AXIS : DAY_AXIS(dt)} />
       </span>
     ),
+    short: {
+      value: <Big value={r.value} unit={r.unit} color={dear ? ORANGE : undefined} />,
+      line: prices.length > 0 ? <Bars values={prices} height={10} color="rgba(142, 142, 147, 0.55)" colors={colors} /> : null,
+      right: <DayBars values={prices} color="rgba(142, 142, 147, 0.55)" colors={colors} axis={forecast ? HOURS_AXIS : DAY_AXIS(dt)} />,
+    },
   };
 }
 
@@ -1065,12 +1249,14 @@ function openingFace(c: Context): Face {
   const bar = <Timeline spans={spans.map((span) => ({ left: (span.start - midnight) / day, width: (span.end - span.start) / day }))} />;
   const total = spans.reduce((sum, span) => sum + (span.end - span.start), 0);
   const line = since ? `${word} ${dt('ssSince', { time: since })}` : word;
+  // The Mini: the word first, how long after it.
+  const mini = since ? `${word} · ${since}` : word;
   return {
     icon,
     tint: open ? 'amber' : null,
     fill: open ? FILLS.open : null,
-    mini: line,
-    status: line,
+    mini,
+    status: since ? upper(dt('ssSince', { time: since }), locale) : word,
     body: (
       <>
         <Big value={word} word color={open ? ORANGE : undefined} />
@@ -1097,6 +1283,17 @@ function openingFace(c: Context): Face {
         />
       </span>
     ),
+    short: {
+      value: <Big value={word} word color={open ? ORANGE : undefined} />,
+      line: bar,
+      label: since ? upper(dt('ssSince', { time: since }), locale) : word,
+      right: (
+        <span className="dv-ss-day">
+          {bar}
+          <Axis labels={DAY_AXIS(dt)} />
+        </span>
+      ),
+    },
   };
 }
 
@@ -1114,8 +1311,8 @@ function motionFace(c: Context): Face {
   return {
     icon: model.deviceClass === 'presence' || model.deviceClass === 'occupancy' ? Activity : Footprints,
     tint: on ? 'blue' : null,
-    mini: on ? isMotion ? dt('ssMotionNow') : word : isMotion && last !== null ? dt('ssNobodyFor', { time: duration(c.now - last, dt) }) : word,
-    status: on ? dt('ssNowCap') : lastOn !== null ? dt('ssLastAt', { clock: clock(lastOn, locale) }) : '',
+    mini: !on && isMotion && last !== null ? `${word} · ${duration(c.now - last, dt)}` : word,
+    status: on ? dt('ssNowCap') : lastOn !== null ? upper(dt('ssAgo', { time: duration(c.now - lastOn, dt) }), locale) : '',
     body: (
       <>
         <Big value={word} word color={on ? BLUE : undefined} />
@@ -1138,12 +1335,23 @@ function motionFace(c: Context): Face {
         <Axis labels={HOURS_AXIS} />
       </span>
     ) : <Big value={word} word color={on ? BLUE : undefined} />,
+    short: {
+      value: <Big value={word} word color={on ? BLUE : undefined} />,
+      line: on ? (
+        <span className="dv-ss-pulse" aria-hidden="true">
+          <i />
+          <i />
+          <i />
+        </span>
+      ) : counts ? <Bars values={counts} height={10} color="rgba(10, 132, 255, 0.55)" /> : null,
+      right: counts ? <DayBars values={counts} color="rgba(10, 132, 255, 0.6)" colors={colors} axis={HOURS_AXIS} /> : null,
+    },
   };
 }
 
 function safetyFace(c: Context): Face {
   const { model, dt, locale, alert } = c;
-  const [onKey, offKey, shoutKey] = SAFETY_WORDS[model.deviceClass] ?? SAFETY_WORDS.safety;
+  const [onKey, offKey] = SAFETY_WORDS[model.deviceClass] ?? SAFETY_WORDS.safety;
   const alarm = alert !== null;
   const critical = alert?.level === 'critical';
   const icon = model.deviceClass === 'smoke' || model.deviceClass === 'heat' ? Flame : model.deviceClass === 'moisture' ? Droplets : alarm ? Siren : ShieldCheck;
@@ -1159,7 +1367,8 @@ function safetyFace(c: Context): Face {
     icon,
     tint: alarm ? null : 'green',
     fill: alarm ? { ...(critical ? FILLS.red : FILLS.amber), loud: critical, all: true } : null,
-    mini: alarm ? dt(shoutKey) : dt('ssAllGood'),
+    // The alarm in capitals, in one word: "FUMO!".
+    mini: alarm ? dt(onKey).toLocaleUpperCase(locale) : dt('ssAllGood'),
     miniShout: alarm,
     status: alarm ? since : dt('ssAllGood'),
     body: (
@@ -1176,9 +1385,21 @@ function safetyFace(c: Context): Face {
     expandedStatus: alarm ? since : ringing.length > 0 ? dt('ssInAlarm', { count: ringing.length }) : dt('ssAllFine'),
     expandedBody: alarm ? <Big value={dt(onKey)} word color="#FFFFFF" /> : (
       <Rows
-        rows={list.slice(0, 4).map((row) => ({ key: row.entityId, color: row.state === 'on' ? RED : GREEN, label: row.name, value: wordOf(row) }))}
+        rows={list.slice(0, 3).map((row) => ({ key: row.entityId, color: row.state === 'on' ? RED : GREEN, label: row.name, value: wordOf(row) }))}
       />
     ),
+    short: {
+      value: <Big value={dt(alarm ? onKey : offKey)} word color={alarm ? undefined : GREEN} />,
+      line: !alarm && model.battery !== null ? (
+        <span className="dv-ss-batt is-line" aria-hidden="true">
+          <i style={{ width: `${Math.max(4, Math.min(100, model.battery))}%`, background: BATTERY_BAND[batteryBand(model.battery)] }} />
+        </span>
+      ) : null,
+      right: alarm || list.length < 2 ? null : (
+        // The green dot says it is quiet: the word only for one that rings.
+        <Rows rows={list.slice(0, 3).map((row) => ({ key: row.entityId, color: row.state === 'on' ? RED : GREEN, label: row.name, value: row.state === 'on' ? wordOf(row) : '' }))} />
+      ),
+    },
   };
 }
 
@@ -1211,7 +1432,7 @@ function deviceFace(c: Context): Face {
     expandedStatus: connectivity ? dt('ssOnlineCount', { on: online, off: list.length - online }) : since ? upper(dt('ssSince', { time: since }), locale) : '',
     expandedBody: connectivity ? (
       <Rows
-        rows={list.slice(0, 4).map((row) => {
+        rows={list.slice(0, 3).map((row) => {
           const rowSince = row.changedAt !== null ? duration(c.now - row.changedAt, dt) : null;
           return {
             key: row.entityId,
@@ -1222,6 +1443,23 @@ function deviceFace(c: Context): Face {
         })}
       />
     ) : <Big value={word} word color={alert ? ORANGE : undefined} />,
+    short: {
+      value: <Big value={word} word color={offline ? 'var(--dv-t3)' : good && connectivity ? GREEN : alert ? ORANGE : undefined} />,
+      right: connectivity && list.length > 1 ? (
+        <Rows
+          rows={list.slice(0, 3).map((row) => {
+            const rowSince = row.changedAt !== null ? duration(c.now - row.changedAt, dt) : null;
+            return {
+              key: row.entityId,
+              color: row.state === 'on' ? GREEN : GREY,
+              label: row.name,
+              // The green dot says it is online: the words only for one that is not.
+              value: row.state === 'on' ? '' : rowSince ? dt('ssOfflineFor', { time: rowSince }) : dt('ssOffline'),
+            };
+          })}
+        />
+      ) : null,
+    },
   };
 }
 
@@ -1303,7 +1541,9 @@ export function SensorFamilyCard({
     : null;
   const face = model.available ? FACES[model.family]({ model, alert, history, changes, house, meterKw, now, dt, locale }) : null;
   const icon = face?.icon ?? Gauge;
-  const fill = face?.fill && (face.fill.all || size === 'mini') ? face.fill : null;
+  // 128 px high: U×3 and W×3.
+  const short = face !== null && size !== 'mini' && deviceCardRows(format) === 3;
+  const fill = face?.fill && (face.fill.all || size === 'mini' || short) ? face.fill : null;
   const status = face ? (size === 'mini' ? face.mini : size === 'standard' ? face.status : face.expandedStatus) : dt('unavailable');
 
   const frame = (children: React.ReactNode, row = false) => (
@@ -1318,39 +1558,87 @@ export function SensorFamilyCard({
       selectLabel={dt('select', { name: model.name })}
       onOpen={onOpen}
       onSelect={onSelect}
-      className={clsx('dv-sensor-family', fill && 'dv-ss-alert', fill?.loud && 'is-loud')}
+      className={clsx('dv-sensor-family', short && 'is-short', fill && 'dv-ss-alert', fill?.loud && 'is-loud')}
       style={fill ? ({ '--dv-ss-alert': fill.background, '--dv-ss-ink': fill.ink, '--dv-ss-ink-2': fill.ink2 } as React.CSSProperties) : undefined}
       testId="sensor-family-card"
     >
-      <div className={row ? 'dv-tile-inner items-center gap-3 px-3.5' : 'dv-size-body'} data-family={model.family} data-alert={alert?.reason}>
+      <div className={row ? 'dv-tile-inner dv-ss-mini items-center px-3.5' : 'dv-size-body'} data-family={model.family} data-alert={alert?.reason}>
         {children}
       </div>
     </CardFrame>
   );
 
-  const head = (name: string, line: string, extra?: { oneLine?: boolean; aside?: React.ReactNode }) => (
+  const head = (name: string, line: React.ReactNode, extra?: { oneLine?: boolean; aside?: React.ReactNode }) => (
     <CardHead
       icon={<Icon icon={icon} tint={face?.tint ?? null} />}
       name={name}
       status={line}
       oneLine={extra?.oneLine}
       aside={extra?.aside}
-      statusClassName={size === 'mini' && face?.miniShout ? 'dv-ss-shout' : undefined}
+      statusClassName={clsx(size === 'mini' && face?.miniShout && 'dv-ss-shout', size === 'standard' && face?.statusWraps && 'is-wrap')}
     />
   );
 
+  if (size === 'mini' && face && !face.miniShout) return frame(head(model.name, <MiniStatus text={face.mini} />), true);
   if (size === 'mini' || !face) return frame(head(model.name, status), size === 'mini');
+  if (short) {
+    const Glyph = icon;
+    const label = face.short.label ?? face.status;
+    // A notice (a cycle that is over) is news, not a warning: it keeps the grey of the word.
+    const tone = fill || !alert || alert.level === 'notice' ? null : alert.level === 'critical' ? 'is-red' : 'is-orange';
+    const right = face.short.right === undefined ? face.expandedBody : face.short.right;
+    const top = (
+      <span className="dv-ss-top">
+        <span className="dv-ss-sign" data-tint={face.tint ?? undefined} aria-hidden="true">
+          <Glyph size={16} strokeWidth={2.2} />
+        </span>
+        <span className="dv-ss-name">{model.name}</span>
+        {label ? <span className={clsx('dv-ss-word', 'is-tag', tone)}>{label}</span> : null}
+      </span>
+    );
+    if (size === 'standard') {
+      return frame(
+        <div className="dv-ss-std">
+          {top}
+          {face.short.value}
+          <span className="dv-ss-line">
+            {face.short.line}
+            {face.short.ends ? (
+              <span className="dv-ss-ends">
+                {face.short.ends.map((end, index) => (
+                  <span key={index}>{end}</span>
+                ))}
+              </span>
+            ) : null}
+          </span>
+          <span className={clsx('dv-ss-word', 'is-foot', tone)}>{label}</span>
+        </div>,
+      );
+    }
+    return frame(
+      <div className="dv-ss-exp">
+        {top}
+        <span className={clsx('dv-ss-bottom', !right && 'is-alone')}>
+          <span className="dv-ss-left">
+            {face.short.value}
+            <span className="dv-ss-note">{face.expandedStatus}</span>
+          </span>
+          {right ? <span className="dv-ss-right">{right}</span> : null}
+        </span>
+      </div>,
+    );
+  }
   if (size === 'standard') {
     return frame(
       <>
-        {head(model.name, face.status)}
+        {head(model.name, <TailStatus text={face.status} />)}
         {face.body}
       </>,
     );
   }
   return frame(
     <>
-      {head(face.title, face.expandedStatus, { oneLine: true, aside: face.aside })}
+      {head(face.title, <TailStatus text={face.expandedStatus} />, { oneLine: true, aside: face.aside })}
       {face.expandedBody}
     </>,
   );

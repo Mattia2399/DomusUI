@@ -4,6 +4,7 @@ import { usePanelPreload } from '../panels/panelPreload';
 import type { PanelKind } from '../panels/registry';
 import { Check, ChevronRight } from 'lucide-react';
 import '../theme/devices.css';
+import { statusLine } from './TailStatus';
 
 /*
  * The frame every device card shares. The card fills the box it is given and
@@ -134,7 +135,7 @@ export function DeviceCardShell({
       </button>
       <span className={clsx('flex min-w-0 flex-col gap-px', layout !== 'split' && 'flex-1')}>
         {nameNode ?? <span className={clsx('dv-name', oneLineName && 'dv-name-1')}>{name}</span>}
-        <span className={clsx('dv-status', statusTone === 'standby' && 'is-standby')}>{status}</span>
+        <span className={clsx('dv-status', statusTone === 'standby' && 'is-standby')}>{statusLine(status)}</span>
       </span>
     </>
   );

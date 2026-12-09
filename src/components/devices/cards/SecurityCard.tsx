@@ -7,6 +7,7 @@ import { CardFrame, CardHead } from './CardFrame';
 import { deviceCardSize, type DeviceCardFormat } from './DeviceCardShell';
 import { LockRing, lockRingInk, lockRingText, useLockRing } from './LockRing';
 import { securityStatus } from './securityText';
+import { statusLine } from './TailStatus';
 import '../theme/devices.css';
 
 /*
@@ -182,7 +183,7 @@ export function SecurityCard({ model, pictureUrl, cameraLabel, editing = false, 
         )}
         <span className="flex min-w-0 flex-1 flex-col gap-px">
           <span className="dv-name">{model.name}</span>
-          <span className={clsx('dv-status dv-security-status', isLock && lockRingInk(model, ring))}>{status}</span>
+          <span className={clsx('dv-status dv-security-status', isLock && lockRingInk(model, ring))}>{statusLine(status)}</span>
         </span>
       </div>
       {format && model.kind === 'camera' && !editing ? (

@@ -21,7 +21,7 @@ import type { MockEntityStateMap } from '../../types/ha';
 import { useHomeAttentionItems } from '../homeAttention/useHomeAttentionItems';
 import type { DashboardHouseContext } from '../../services/dashboardHouseContext';
 import { haStatusLabel } from '../settings/haStatusLabel';
-import GlassModal from '../ui/GlassModal';
+import { GlassConfirmDialog } from '../ui/GlassConfirmDialog';
 import {
   getDashboardNavigationIcon,
   isDashboardNavigationEntryActive,
@@ -694,32 +694,18 @@ export function MobileSidebarDrawer({
         onClose={() => setIsQuickChooserOpen(false)}
       />
 
-      <GlassModal
+      <GlassConfirmDialog
         isOpen={isOpen && isLogoutConfirmOpen}
         onClose={() => setIsLogoutConfirmOpen(false)}
+        onConfirm={handleLogoutConfirm}
         title={t('navigation.logout.title')}
         description={t('navigation.logout.description')}
-        variant="dialog"
-        size="sm"
+        icon={<LogOut size={22} strokeWidth={2.2} />}
+        iconTone="danger"
+        confirmTone="danger"
+        cancelLabel={t('navigation.logout.cancel')}
+        confirmLabel={t('navigation.logout.confirm')}
         zIndex={330}
-        footer={(
-          <div className="flex justify-end gap-2">
-            <button
-              type="button"
-              className="liquid-glass-control inline-flex min-h-10 items-center justify-center rounded-full px-4 text-sm font-semibold"
-              onClick={() => setIsLogoutConfirmOpen(false)}
-            >
-              {t('navigation.logout.cancel')}
-            </button>
-            <button
-              type="button"
-              className="inline-flex min-h-10 items-center justify-center rounded-full bg-[color:var(--ui-danger)] px-4 text-sm font-semibold text-[color:var(--ui-danger-contrast)]"
-              onClick={handleLogoutConfirm}
-            >
-              {t('navigation.logout.confirm')}
-            </button>
-          </div>
-        )}
       />
     </>
   );

@@ -44,6 +44,10 @@ export type HumidifierState = {
   max: number;
   modes: string[];
   mode: string | null;
+  /** What it is doing, as Home Assistant says it; null when it does not say. */
+  action: 'humidifying' | 'drying' | 'idle' | null;
+  /** A dehumidifier takes the water out of the air (device_class). */
+  dehumidifier: boolean;
 };
 
 export type DeviceModel = {
@@ -143,6 +147,8 @@ function humidifierStateOf(entity: MockEntityState | undefined): HumidifierState
     max: readNumber(attributes.max_humidity) ?? 70,
     modes: readStrings(attributes.available_modes),
     mode: typeof attributes.mode === 'string' && attributes.mode ? attributes.mode : null,
+    action: attributes.action === 'humidifying' || attributes.action === 'drying' || attributes.action === 'idle' ? attributes.action : null,
+    dehumidifier: attributes.device_class === 'dehumidifier',
   };
 }
 

@@ -3,7 +3,7 @@ import React from 'react';
 import { Trash2, X } from 'lucide-react';
 import { clsx } from 'clsx';
 import GlassDropdown, { type GlassDropdownOption } from '../../components/ui/GlassDropdown';
-import GlassToggle from '../../components/ui/GlassToggle';
+import GlassSwitch from '../../components/ui/GlassSwitch';
 import type { RoomTab } from '../../components/rooms/roomsDirectory';
 import type { HaArea } from '../../hooks/useHaLiveConnection';
 import { useRoomsTranslations, type RoomsTranslationKey } from '../../i18n/roomsTranslations';
@@ -226,7 +226,7 @@ export function RoomEditPanel({
               <span className="text-[15px] font-semibold">{rt('hideFromBar')}</span>
               <span className="dv-t2 text-[13px] font-medium">{rt('hideFromBarNote')}</span>
             </span>
-            <GlassToggle checked={hidden} label={rt('hideFromBar')} onChange={setHidden} />
+            <GlassSwitch checked={hidden} label={rt('hideFromBar')} onChange={setHidden} />
           </div>
         </div>
       ) : null}

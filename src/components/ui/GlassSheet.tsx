@@ -1,6 +1,6 @@
 /*
- * Which sheet to use: GlassSheet is the sheet of the new pages (level 3 and quick actions),
- * inside a PageFrame. GlassBottomSheet stays for the existing pages and is not used in new ones.
+ * The sheet of the app (level 3 and quick actions): inside a PageFrame it takes the shape of the page,
+ * elsewhere the one given by `layout`.
  */
 import React, { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { ChevronLeft } from 'lucide-react';

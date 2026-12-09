@@ -214,6 +214,17 @@ export function useHomeAttentionSuppressions(runtimeMode: DashboardRuntimeMode) 
     [updateSuppressions],
   );
 
+  /** Undoes a snooze or a hide just made ("Annulla"). */
+  const restoreItem = useCallback(
+    (itemId: string) => {
+      updateSuppressions((current) => {
+        const next = current.filter((entry) => entry.itemId !== itemId);
+        return next.length === current.length ? current : next;
+      });
+    },
+    [updateSuppressions],
+  );
+
   const clearSuppressions = useCallback(() => {
     setSuppressionsState(
       saveHomeAttentionSuppressions(runtimeMode, []),
@@ -224,6 +235,7 @@ export function useHomeAttentionSuppressions(runtimeMode: DashboardRuntimeMode) 
     suppressions,
     suppressItem,
     pruneSuppressions,
+    restoreItem,
     clearSuppressions,
   };
 }

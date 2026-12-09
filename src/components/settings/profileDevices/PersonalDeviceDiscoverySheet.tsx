@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { RefreshCw, SearchX } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { RefreshCw, SearchX, Smartphone } from 'lucide-react';
 import { GlassLoader } from '../../ui/GlassLoader';
 import { useI18n } from '../../../i18n/I18nProvider';
 import type { PersonalDevicesFeedback } from '../../../hooks/usePersonalDevices';
@@ -11,16 +11,16 @@ import {
   type ProfileErrorCode,
 } from '../../../services/profileClient';
 import { DISCOVERY_STATUS_LABEL, PROFILE_ERROR_LABEL, sortDiscovery } from '../../../services/profileDevicesModel';
-import GlassBottomSheet from '../../ui/GlassBottomSheet';
+import { GlassConfirmDialog } from '../../ui/GlassConfirmDialog';
+import { GlassList } from '../../ui/GlassList';
+import { GlassListRow } from '../../ui/GlassListRow';
+import { GlassSheet } from '../../ui/GlassSheet';
 import { GlassSkeleton } from '../../ui/GlassSkeleton';
 import NotYourDeviceHelp from './NotYourDeviceHelp';
 import {
   DEVICE_KIND_ICON,
   DISCOVERY_STATUS_VISUAL,
   TONE_CLASS,
-  accentButtonClass,
-  footerButtonBase,
-  neutralButtonClass,
 } from './deviceVisuals';
 
 type DiscoveryState =
@@ -92,129 +92,117 @@ export function PersonalDeviceDiscoverySheet({
   const confirmName = confirming?.displayName ?? t('profile.devices.unnamed');
 
   return (
-    <GlassBottomSheet
+    <GlassSheet
+      layout="auto"
       isOpen={isOpen}
       onClose={claiming ? () => undefined : onClose}
-      title={confirming ? t('profile.devices.discovery.confirmTitle', { name: confirmName }) : t('profile.devices.discovery.title')}
-      description={confirming ? undefined : t('profile.devices.discovery.description')}
-      footer={
-        confirming ? (
-          <div className="flex justify-end gap-2">
-            <button
-              type="button"
-              className={`${footerButtonBase} ${neutralButtonClass} flex-1 sm:flex-none`}
-              onClick={() => setConfirming(null)}
-              disabled={claiming}
-            >
-              {t('profile.devices.cancel')}
-            </button>
-            <button
-              type="button"
-              className={`${footerButtonBase} ${accentButtonClass} flex-1 sm:flex-none`}
-              onClick={() => void confirm()}
-              disabled={claiming || disabled}
-              aria-busy={claiming || undefined}
-            >
-              {t('profile.devices.discovery.confirm')}
-            </button>
-          </div>
-        ) : (
-          <div className="flex justify-between gap-2">
-            <button
-              type="button"
-              className={`${footerButtonBase} ${neutralButtonClass}`}
-              onClick={() => void refresh()}
-              disabled={busy}
-            >
-              {state.status === 'loading' ? <GlassLoader size="sm" /> : <RefreshCw size={15} aria-hidden="true" />}
-              {t('profile.devices.discovery.refresh')}
-            </button>
-            <button type="button" className={`${footerButtonBase} ${neutralButtonClass}`} onClick={onClose}>
-              {t('profile.devices.close')}
-            </button>
-          </div>
-        )
-      }
+      title={t('profile.devices.discovery.title')}
+      detail={t('profile.devices.discovery.description')}
     >
       {feedback?.tone === 'error' || feedback?.tone === 'info' ? (
-        <p role="status" className="mb-3 text-xs font-medium leading-5 text-[color:var(--ui-warning)]">
+        <p role="status" className="profile-sheet-note is-warning mb-3">
           {t(feedback.key)}
         </p>
       ) : null}
 
-      {confirming ? null : (
-        <div aria-busy={state.status === 'loading' || undefined}>
-          {state.status === 'error' ? (
-            <p role="alert" className="mb-3 text-xs font-medium leading-5 text-[color:var(--ui-danger)]">
-              {t(PROFILE_ERROR_LABEL[state.code])}
-            </p>
-          ) : null}
+      <div aria-busy={state.status === 'loading' || undefined}>
+        {state.status === 'error' ? (
+          <p role="alert" className="profile-sheet-note is-danger mb-3">
+            {t(PROFILE_ERROR_LABEL[state.code])}
+          </p>
+        ) : null}
 
-          {state.status === 'loading' && devices.length === 0 ? (
-            <GlassSkeleton shape="rows" count={2} label={t('profile.devices.discovery.loading')} />
-          ) : devices.length === 0 ? (
-            state.status === 'ready' ? (
-              <div className="px-2 py-6 text-center">
-                <SearchX size={24} className="mx-auto text-[color:var(--ui-text-tertiary)]" aria-hidden="true" />
-                <p className="mt-3 text-sm font-semibold">{t('profile.devices.discovery.empty')}</p>
-                <p className="mt-1 text-xs leading-5 text-[color:var(--ui-text-secondary)]">
-                  {t('profile.devices.discovery.emptyHelp')}
-                </p>
-              </div>
-            ) : null
-          ) : (
-            <ul className="divide-y divide-[color:var(--ui-separator)]" aria-label={t('profile.devices.discovery.title')}>
-              {devices.map((candidate, index) => {
-                const KindIcon = DEVICE_KIND_ICON[candidate.kind];
-                const visual = DISCOVERY_STATUS_VISUAL[candidate.status];
-                const StatusIcon = visual.icon;
-                const name = candidate.displayName ?? t('profile.devices.unnamed');
-                return (
-                  <li
-                    key={candidate.haDeviceId ?? `registration-${index}`}
-                    data-testid="discovery-device"
-                    data-discovery-status={candidate.status}
-                    className="flex items-center gap-3 py-3"
-                  >
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[0.95rem] border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] text-[color:var(--ui-text-secondary)]">
-                      <KindIcon size={18} aria-hidden="true" />
+        {state.status === 'loading' && devices.length === 0 ? (
+          <GlassSkeleton shape="rows" count={2} label={t('profile.devices.discovery.loading')} />
+        ) : devices.length === 0 ? (
+          state.status === 'ready' ? (
+            <GlassList ariaLabel={t('profile.devices.discovery.title')}>
+              <GlassListRow
+                title={t('profile.devices.discovery.empty')}
+                note={t('profile.devices.discovery.emptyHelp')}
+                icon={<SearchX size={17} />}
+                iconShape="square"
+                tone="tool"
+                muted
+              />
+            </GlassList>
+          ) : null
+        ) : (
+          <GlassList ariaLabel={t('profile.devices.discovery.title')}>
+            {devices.map((candidate, index) => {
+              const KindIcon = DEVICE_KIND_ICON[candidate.kind];
+              const visual = DISCOVERY_STATUS_VISUAL[candidate.status];
+              const StatusIcon = visual.icon;
+              const name = candidate.displayName ?? t('profile.devices.unnamed');
+              return (
+                <div
+                  key={candidate.haDeviceId ?? `registration-${index}`}
+                  data-testid="discovery-device"
+                  data-discovery-status={candidate.status}
+                  role="group"
+                  aria-label={name}
+                  className="glass-list-row profile-device-row"
+                >
+                  <span className="glass-list-row-icon is-square" data-tone="tool" style={{ '--row-tone': 'var(--fn-tool)' } as CSSProperties} aria-hidden="true">
+                    <KindIcon size={17} />
+                  </span>
+                  <span className="glass-list-row-text">
+                    <b>{name}</b>
+                    <span className={`profile-device-line ${TONE_CLASS[visual.tone]}`}>
+                      <StatusIcon size={13} aria-hidden="true" />
+                      <span>{t(DISCOVERY_STATUS_LABEL[candidate.status])}</span>
                     </span>
-                    <div className="min-w-0 flex-1 text-left">
-                      <p className="break-words text-sm font-semibold text-[color:var(--ui-text-primary)]">{name}</p>
-                      <p className={`mt-0.5 flex items-start gap-1.5 text-xs font-medium leading-5 ${TONE_CLASS[visual.tone]}`}>
-                        <StatusIcon size={13} className="mt-[3px] shrink-0" aria-hidden="true" />
-                        <span>{t(DISCOVERY_STATUS_LABEL[candidate.status])}</span>
-                      </p>
-                      {candidate.status === 'ownership_conflict' ? (
-                        <p className="mt-0.5 text-xs leading-5 text-[color:var(--ui-text-secondary)]">
-                          {t('profile.devices.discovery.conflictHint')}
-                        </p>
-                      ) : null}
-                    </div>
-                    {candidate.claimable ? (
-                      <button
-                        type="button"
-                        className={`${footerButtonBase} ${accentButtonClass} shrink-0`}
-                        onClick={() => setConfirming(candidate)}
-                        disabled={busy || disabled}
-                        aria-label={t('profile.devices.discovery.associateAria', { name })}
-                      >
-                        {t('profile.devices.discovery.associate')}
-                      </button>
+                    {candidate.status === 'ownership_conflict' ? (
+                      <span>{t('profile.devices.discovery.conflictHint')}</span>
                     ) : null}
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-          {devices.length > 0 ? (
-            <div className="mt-2 border-t border-[color:var(--ui-separator)] pt-2">
-              <NotYourDeviceHelp />
-            </div>
-          ) : null}
-        </div>
-      )}
-    </GlassBottomSheet>
+                  </span>
+                  {candidate.claimable ? (
+                    <button
+                      type="button"
+                      className="glass-list-row-action"
+                      onClick={() => setConfirming(candidate)}
+                      disabled={busy || disabled}
+                      aria-label={t('profile.devices.discovery.associateAria', { name })}
+                    >
+                      {t('profile.devices.discovery.associate')}
+                    </button>
+                  ) : null}
+                </div>
+              );
+            })}
+          </GlassList>
+        )}
+        <GlassList
+          ariaLabel={t('profile.devices.discovery.refresh')}
+          footer={devices.length > 0 ? <NotYourDeviceHelp /> : undefined}
+          className="mt-6"
+        >
+          <GlassListRow
+            title={t('profile.devices.discovery.refresh')}
+            icon={state.status === 'loading' ? <GlassLoader size="sm" /> : <RefreshCw size={17} />}
+            iconShape="square"
+            tone="accent"
+            command
+            disabled={busy}
+            onPress={() => void refresh()}
+          />
+        </GlassList>
+      </div>
+      <GlassConfirmDialog
+        isOpen={Boolean(confirming)}
+        onClose={() => (claiming ? undefined : setConfirming(null))}
+        onConfirm={() => void confirm()}
+        title={t('profile.devices.discovery.confirmTitle', { name: confirmName })}
+        description={t('profile.devices.discovery.description')}
+        confirmLabel={t('profile.devices.discovery.confirm')}
+        cancelLabel={t('profile.devices.cancel')}
+        icon={<Smartphone size={22} />}
+        iconTone="accent"
+        confirmTone="accent"
+        busy={claiming}
+        zIndex={330}
+      />
+    </GlassSheet>
   );
 }
 

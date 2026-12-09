@@ -270,7 +270,12 @@ import type {
   validateGridEngine2DashboardForSave,
 } from './gridEngine2/gridEngineSaveValidation';
 import {
+  appendGridV2SectionToRoot,
   createGridV2NewWidgetOverrides,
+  gridV2WeatherSizeOf,
+  gridV2WeatherSizeSpan,
+  resizeGridV2RootItem,
+  type GridV2WeatherSize,
   isGridEngine2Home,
 } from './gridEngine2/homeGridEngine2Cutover';
 import type { GridMetricsVersion } from './gridEngine2/gridMetrics';
@@ -7291,6 +7296,23 @@ export function MainBoard() {
     }));
   };
 
+  /** The Meteo card picks one of its three sizes on the screen in use (saluto-scene-meteo.html). */
+  const weatherSectionSize = (sectionId: string) => {
+    const section = sections.find((entry) => entry.id === sectionId);
+    const layout = responsiveLayouts.root?.[canvasGridBreakpoint];
+    const item = layout?.find((entry) => entry.i === sectionId);
+    if (section?.kind !== 'weather' || gridMetricsVersion !== 'v2' || !isGridEngine2HomeActive || !layout || !item) return undefined;
+    return {
+      active: gridV2WeatherSizeOf(item, canvasGridBreakpoint),
+      pick: (size: GridV2WeatherSize) => {
+        updateRootResponsiveLayout(
+          canvasGridBreakpoint,
+          resizeGridV2RootItem(layout, sectionId, gridV2WeatherSizeSpan(size, canvasGridBreakpoint), canvasGridBreakpoint),
+        );
+      },
+    };
+  };
+
   const updateStackResponsiveLayout = (
     sectionId: string,
     breakpoint: DashboardGridBreakpoint,
@@ -10530,8 +10552,6 @@ export function MainBoard() {
           ...(kind === 'scenes'
             ? {
               scenes: ['music', 'going-out', 'night', 'movie'],
-              scenesShowBackground: true,
-              scenesShowBorder: true,
               title: 'Scenari',
             }
           : {}),
@@ -10578,6 +10598,9 @@ export function MainBoard() {
           : {}),
       },
     ]);
+    if (isGridEngine2HomeActive && gridMetricsVersion === 'v2') {
+      setResponsiveLayouts((current) => ({ ...current, root: appendGridV2SectionToRoot(current.root, { id, kind }) }));
+    }
     setSelectedSectionId(id);
     setSelectedWidgetId(null);
     return id;
@@ -12516,6 +12539,7 @@ export function MainBoard() {
               onUpdateWidgetTypeLayoutOverride={updateWidgetTypeLayoutOverride}
               onUpdateWidgetLayoutOverride={updateWidgetLayoutOverride}
               onUpdateSection={updateSection}
+              weatherSize={selectedSectionId ? weatherSectionSize(selectedSectionId) : undefined}
               onRemoveSelectedWidget={removeSelectedWidget}
               onRemoveSection={removeSection}
               />

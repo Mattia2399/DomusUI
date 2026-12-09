@@ -52,6 +52,7 @@ function scoreOption(option: string, query: string, searchableLabel = '') {
   return Number.NEGATIVE_INFINITY;
 }
 
+/** A choice that can also be written: the field and the menu of GlassDropdown (SEL-01). */
 export function GlassCombobox({
   value,
   options,
@@ -124,9 +125,9 @@ export function GlassCombobox({
                 onChange(event.target.value);
               }}
               placeholder={resolvedPlaceholder}
-              className="liquid-glass-control btn-premium flex w-full rounded-2xl px-3.5 py-2.5 pr-10 text-left text-sm font-medium text-[color:var(--ui-text-primary)] outline-none transition duration-200 placeholder:text-[color:var(--ui-text-tertiary)] focus:border-[color:var(--ui-focus-ring)] focus:ring-2 focus:ring-[color:var(--ui-focus-ring)] disabled:cursor-not-allowed disabled:opacity-50"
+              className="liquid-glass-control flex h-12 w-full rounded-2xl px-4 pr-11 text-left text-[15px] font-semibold text-[color:var(--ui-text-primary)] outline-none placeholder:font-medium placeholder:text-[color:var(--ui-text-tertiary)] focus-visible:ring-2 focus-visible:ring-[color:var(--ui-focus-ring)] disabled:cursor-not-allowed disabled:opacity-50"
             />
-            <ComboboxButton className="absolute inset-y-0 right-0 inline-flex w-10 items-center justify-center text-[color:var(--ui-text-tertiary)] transition-colors hover:text-[color:var(--ui-text-primary)]">
+            <ComboboxButton className="absolute inset-y-0 right-0 inline-flex w-11 items-center justify-center text-[color:var(--ui-text-tertiary)] transition-colors hover:text-[color:var(--ui-text-primary)]">
               <ChevronDown
                 aria-hidden="true"
                 className={clsx('h-4 w-4 transition-transform duration-200', open && 'rotate-180 text-[color:var(--ui-text-primary)]')}
@@ -138,7 +139,7 @@ export function GlassCombobox({
             anchor={{ to: 'bottom start', gap: 8, padding: 12 }}
             portal
             transition
-            className="liquid-glass-navigation glass-scrollbar z-50 max-h-64 w-[var(--input-width)] origin-top overflow-auto rounded-2xl p-1.5 text-sm text-[color:var(--ui-text-primary)] outline-none transition duration-150 ease-out data-[closed]:-translate-y-1 data-[closed]:scale-[0.98] data-[closed]:opacity-0"
+            className="liquid-glass-control glass-scrollbar z-50 max-h-64 w-[var(--input-width)] origin-top overflow-auto rounded-2xl p-1.5 text-[15px] font-semibold text-[color:var(--ui-text-primary)] outline-none transition duration-150 ease-out data-[closed]:-translate-y-1 data-[closed]:scale-[0.98] data-[closed]:opacity-0"
           >
             {filteredOptions.length > 0 ? (
               filteredOptions.map((option) => (
@@ -147,9 +148,8 @@ export function GlassCombobox({
                   value={option}
                   className={({ focus, selected }) =>
                     clsx(
-                      'relative cursor-pointer select-none rounded-xl px-3 py-2.5 pr-9 transition-colors duration-150',
-                      focus && 'bg-[color:var(--ui-fill-tertiary)] text-[color:var(--ui-text-primary)]',
-                      selected ? 'font-medium text-[color:var(--ui-text-primary)]' : 'text-[color:var(--ui-text-secondary)]',
+                      'relative flex min-h-11 cursor-pointer select-none flex-col justify-center rounded-[10px] px-3 py-1.5 pr-9 text-[color:var(--ui-text-primary)] transition-colors duration-150',
+                      focus && 'bg-[color:var(--ui-fill-tertiary)]',
                     )
                   }
                 >
@@ -157,7 +157,7 @@ export function GlassCombobox({
                     <>
                       <span className="block truncate">{getOptionLabel(option)}</span>
                       {getOptionDescription?.(option) ? (
-                        <span className="mt-0.5 block truncate text-[10px] font-normal text-[color:var(--ui-text-tertiary)]">
+                        <span className="mt-0.5 block truncate text-[13px] font-medium text-[color:var(--ui-text-secondary)]">
                           {getOptionDescription(option)}
                         </span>
                       ) : null}
@@ -171,7 +171,7 @@ export function GlassCombobox({
                 </ComboboxOption>
               ))
             ) : (
-              <div className="rounded-xl px-3 py-2.5 text-[color:var(--ui-text-tertiary)]">{resolvedEmptyLabel}</div>
+              <div className="flex min-h-11 items-center px-3 font-medium text-[color:var(--ui-text-secondary)]">{resolvedEmptyLabel}</div>
             )}
           </ComboboxOptions>
         </div>

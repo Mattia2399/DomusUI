@@ -17,7 +17,7 @@ import { CalendarCard } from './CalendarCard';
 import { MembersCard } from './MembersCard';
 import { GreetingCard } from './GreetingCard';
 import { GreetingWeatherCard } from './GreetingWeatherCard';
-import { WeatherCard } from './WeatherCard';
+import { WeatherSkyCard } from './WeatherSkyCard';
 import { ScenesCard, SCENES_CATALOG } from './ScenesCard';
 import { resolveWidgetDisplayVariant, type WidgetDisplayMetrics } from './widgetDisplayVariant';
 import { resolveGridV2BoxFormat, resolveGridV2EntityCapability } from './cardCapabilityRegistry';
@@ -664,11 +664,7 @@ export function SectionCardRenderer({
           showDate={section.greetingShowDate ?? false}
           isEditMode={isEditMode}
           onWeatherClick={onWeatherClick}
-          weatherLayout={section.weatherLayout}
           weatherUnit={section.weatherUnit}
-          weatherForecastType={section.weatherForecastType}
-          weatherForecastDays={section.weatherForecastDays}
-          weatherForecastDensity={section.weatherForecastDensity}
           weatherSecondaryInfo={section.weatherSecondaryInfo}
           weatherShowCondition={section.weatherShowCondition}
           weatherShowPrecipitation={section.weatherShowPrecipitation}
@@ -691,18 +687,12 @@ export function SectionCardRenderer({
   }
 
   if (section.kind === 'weather') {
-    const compactHint = section.layout.h <= ROOT_CANVAS_ROW_UNITS || section.layout.w <= 2;
-    const denseHint = compact || section.layout.h <= ROOT_CANVAS_ROW_UNITS * 2 || section.layout.w <= 3;
     return (
-      <WeatherCard
+      <WeatherSkyCard
         weather={state.weather}
-        compactHint={compactHint}
-        denseHint={denseHint}
-        layout={section.weatherLayout}
         unit={section.weatherUnit}
         forecastType={section.weatherForecastType}
         forecastDays={section.weatherForecastDays}
-        forecastDensity={section.weatherForecastDensity}
         secondaryInfo={section.weatherSecondaryInfo}
       />
     );

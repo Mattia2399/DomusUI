@@ -94,7 +94,7 @@
   border-color: transparent;
   background: var(--dv-tile-on);
   color: var(--dv-tile-on-ink);
-  box-shadow: 0 16px 36px -18px rgb(0 0 0 / 0.55);
+  box-shadow: var(--dv-on-shadow);
 }
 
 .dv-tile.is-on .dv-status,
@@ -115,9 +115,9 @@
 
 .dv-tile[data-tone='power'],
 .dv-tone-power {
-  --dv-tone: #30d158;
-  --dv-tone-ink: #04310f;
-  --dv-tone-glow: rgb(48 209 88 / 0.7);
+  --dv-tone: var(--dv-power);
+  --dv-tone-ink: var(--dv-power-ink);
+  --dv-tone-glow: var(--dv-power-glow);
   --dv-tone-rgb: 48 209 88;
 }
 
@@ -598,14 +598,14 @@
 }
 
 .dv-cl-heat {
-  --cl-solid: #b4480f;
-  --cl-solid-dark: #82340b;
+  --cl-solid: var(--dv-heat);
+  --cl-solid-dark: var(--dv-heat-dark);
   --cl-rgb: 255 122 26;
 }
 
 .dv-cl-cool {
-  --cl-solid: #0b5cc0;
-  --cl-solid-dark: #08428a;
+  --cl-solid: var(--dv-cool);
+  --cl-solid-dark: var(--dv-cool-dark);
   --cl-rgb: 10 132 255;
 }
 
@@ -710,7 +710,8 @@
 
 /*
  * The other commands of every card (pills, round buttons, the grid of buttons, − and +): the same look.
- * The round icon of a sensor, a lock or a person is a sign, not a command, and stays flat.
+ * The round icon of a lock or a person is a sign, not a command, and stays flat; the one of a
+ * sensor is glass as the climate card (sensorFamilies.css).
  */
 .dv-tile.dv-tile :where(.dv-step, .dv-pill:not(.is-on):not(.is-primary), .dv-size-round:not(.is-primary), .dv-size-grid button:not([aria-checked='true']):not(.is-on)) {
   background: var(--dv-ctl);
@@ -917,40 +918,40 @@
 }
 
 /*
- * Expanded without a program and without the room (version F, 07/12/2026): no row at the
- * foot; "Riscalda a" above a number of 48–64 px, − and + of 48 px at the bottom.
+ * Expanded without a program and without the room (version F, 07/12/2026), when it is
+ * 174 px high: no row at the foot; "Riscalda a" above a number of 48–64 px, − and + of 48 px at the bottom.
  */
-.dv-climate-format.is-expanded:not(:has(.dv-clrow)) .dv-climate-mid {
+.dv-climate-format.is-expanded:not(.is-short, :has(.dv-clrow)) .dv-climate-mid {
   height: auto;
   align-items: flex-end;
   gap: 12px;
 }
 
-.dv-climate-format.is-expanded:not(:has(.dv-clrow)) .dv-climate-value {
+.dv-climate-format.is-expanded:not(.is-short, :has(.dv-clrow)) .dv-climate-value {
   flex-direction: column;
   align-items: flex-start;
   gap: 0;
 }
 
-.dv-climate-format.is-expanded:not(:has(.dv-clrow)) .dv-climate-caption {
+.dv-climate-format.is-expanded:not(.is-short, :has(.dv-clrow)) .dv-climate-caption {
   font-size: 15px;
   line-height: 20px;
 }
 
-.dv-climate-format.is-expanded:not(:has(.dv-clrow)) .dv-climate-big {
+.dv-climate-format.is-expanded:not(.is-short, :has(.dv-clrow)) .dv-climate-big {
   font-size: clamp(48px, calc(100cqw / 9), 64px);
   line-height: 1;
 }
 
-.dv-climate-format.is-expanded:not(:has(.dv-clrow)) .is-range .dv-climate-big {
+.dv-climate-format.is-expanded:not(.is-short, :has(.dv-clrow)) .is-range .dv-climate-big {
   font-size: clamp(36px, calc(100cqw / 12), 48px);
 }
 
-.dv-climate-format.is-expanded:not(:has(.dv-clrow)) .dv-climate-steps {
+.dv-climate-format.is-expanded:not(.is-short, :has(.dv-clrow)) .dv-climate-steps {
   gap: 8px;
 }
 
-.dv-climate-format.is-expanded:not(:has(.dv-clrow)) .dv-step-m {
+.dv-climate-format.is-expanded:not(.is-short, :has(.dv-clrow)) .dv-step-m {
   height: 48px;
   width: 48px;
 }

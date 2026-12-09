@@ -1,4 +1,4 @@
-import GlassSegmentSelect from '../../../components/ui/GlassSegmentSelect';
+import GlassSegmented from '../../../components/ui/GlassSegmented';
 import type { EnergyTariff, EnergyTariffScheme } from '../../../services/energyCoreClient';
 import { ERROR_TEXT } from './EnergyModuleEditor';
 import { UI } from './energyModel';
@@ -107,7 +107,7 @@ export function TariffFields({ form, onChange, withExport }: { form: TariffForm;
     <>
       <div className={ROW}>
         <p className="min-w-0 flex-1 text-sm font-medium text-[color:var(--ui-text-primary)]">{c('Struttura tariffaria')}</p>
-        <GlassSegmentSelect
+        <GlassSegmented
           value={form.scheme}
           onChange={(value) => onChange({ ...form, scheme: value as EnergyTariffScheme })}
           options={SCHEMES.map(({ value, label }) => ({ value, label: c(label) }))}

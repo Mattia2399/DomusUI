@@ -18,7 +18,8 @@ import { formatLightStatus, toneTitle, toneWord } from './lightText';
  * Mini U×2      icon, name, level and tone (the tile of a room)
  * U×3           the Mini of a lit light that grew: + the brightness slider
  * Standard U×4  the level in large type and the slider
- * Expanded W×4  the slider, White tones and colours
+ * Expanded W×4  the slider, White tones and colours; a colour light shows
+ *               its whites as dots beside the colours (as the panel), on one row
  */
 
 const TONE_PRESETS = [2700, 4000, 6500];
@@ -152,9 +153,36 @@ export function LightCard({ model, format, editing = false, selected = false, hi
     );
   }
 
+  // 128 px (W×3, card-128-gruppo2.html): the head and one row, the bar and the dots of the
+  // light's own mode (its whites, or its colours); the other mode stays in the panel.
+  if (format === 'W×3') {
+    const dots = lightSwatches(model, dt, (kelvin) => onAction({ type: 'kelvin', kelvin }), (hue) => onAction({ type: 'hue', hue }), { hueCount: 4 });
+    return frame(
+      <>
+        <CardHead
+          icon={icon}
+          name={model.name}
+          nameNode={nameNode}
+          status={status}
+          oneLine
+          aside={<span className="dv-pct">{model.on ? `${pct}%` : dt('switchOff')}</span>}
+        />
+        <span className="min-h-2 flex-auto" />
+        <div className="dv-size-row">
+          {dimmable ? bar(true) : toggleWide}
+          <SwatchRow swatches={dots} label={dt(colourMode ? 'color' : 'white')} nowrap disabled={!controlsLive} />
+        </div>
+      </>,
+    );
+  }
+
   const tones = model.caps === 'ct' || model.caps === 'color' ? TONE_PRESETS : [];
   const colours = model.caps === 'color'
     ? lightSwatches(model, dt, () => undefined, (hue) => onAction({ type: 'hue', hue }), { hueCount: 4, forceMode: 'color' })
+    : [];
+  // A colour light: its whites as dots, as in the panel, so whites and colours stay on one row.
+  const toneDots = colours.length > 0
+    ? lightSwatches(model, dt, (kelvin) => onAction({ type: 'kelvin', kelvin }), () => undefined, { forceMode: 'temp' })
     : [];
   return frame(
     <>
@@ -167,7 +195,13 @@ export function LightCard({ model, format, editing = false, selected = false, hi
         aside={<span className="dv-pct">{model.on ? `${pct}%` : dt('switchOff')}</span>}
       />
       {dimmable ? bar(true) : toggleWide}
-      {tones.length > 0 || colours.length > 0 ? (
+      {toneDots.length > 0 ? (
+        <div className="dv-pills !flex-nowrap">
+          <SwatchRow swatches={toneDots} label={dt('white')} nowrap disabled={!controlsLive} />
+          <span className="dv-size-sep" aria-hidden="true" />
+          <SwatchRow swatches={colours} label={dt('color')} nowrap disabled={!controlsLive} />
+        </div>
+      ) : tones.length > 0 || colours.length > 0 ? (
         <div className="dv-pills">
           {tones.map((kelvin) => (
             <button

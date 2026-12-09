@@ -202,6 +202,7 @@ export const WIDGET_CATALOG: Array<{ kind: WidgetKind; label: string }> = [
 
 export const SECTION_CATALOG: Array<{ kind: SectionKind; label: string }> = [
   { kind: 'greeting', label: 'Titolo' },
+  { kind: 'weather', label: 'Meteo' },
   { kind: 'scenes', label: 'Scenari' },
   { kind: 'stack-vertical', label: 'Vertical Stack' },
   { kind: 'stack-horizontal', label: 'Horizontal Stack' },

@@ -1,0 +1,133 @@
+/* A short line under a list of a Profile sheet: what the device cannot do, how the last try went. */
+.profile-sheet-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 12px 4px 0;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  color: var(--ui-text-secondary);
+}
+
+.profile-sheet-note > svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.profile-sheet-note.is-warning {
+  color: var(--ui-warning);
+}
+
+.profile-sheet-note.is-success {
+  color: var(--ui-success);
+}
+
+.profile-sheet-note.is-danger {
+  color: var(--ui-danger);
+}
+
+/* A personal device: its row holds a switch and "⋯", so it is not a GlassListRow button. */
+.glass-list > .glass-list-row.profile-device-row {
+  gap: 10px;
+  padding-right: 4px;
+}
+
+.profile-device-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+}
+
+.profile-device-line > svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.profile-device-more {
+  display: flex;
+  height: var(--control-hit-min);
+  width: var(--control-hit-min);
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--ui-text-secondary);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.profile-device-more:hover {
+  background: var(--ui-fill-tertiary);
+}
+
+.profile-device-more:focus-visible {
+  outline: 2px solid var(--control-focus);
+  outline-offset: -2px;
+}
+
+.profile-device-more:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+/* How the last change of "Apri Domus all’avvio" went: a glass pill at the bottom, as the other toasts. */
+.profile-toast {
+  position: fixed;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 22px);
+  left: 50%;
+  z-index: 420;
+  display: flex;
+  width: max-content;
+  max-width: min(448px, calc(100vw - 32px));
+  min-height: var(--control-hit-min);
+  align-items: center;
+  gap: 10px;
+  border-radius: 22px;
+  padding: 0 4px 0 16px;
+  color: var(--ui-text-primary);
+  font-family: var(--ui-font-system);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 18px;
+  transform: translateX(-50%);
+}
+
+.profile-toast > svg {
+  flex-shrink: 0;
+}
+
+.profile-toast.is-success > svg {
+  color: var(--ui-success);
+}
+
+.profile-toast.is-danger > svg {
+  color: var(--ui-danger);
+}
+
+.profile-toast > p {
+  min-width: 0;
+  flex: 1;
+  margin: 6px 0;
+}
+
+.profile-toast > button {
+  display: flex;
+  height: var(--control-hit-min);
+  width: var(--control-hit-min);
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--ui-text-secondary);
+  cursor: pointer;
+}
+
+.profile-toast > button:focus-visible {
+  outline: 2px solid var(--control-focus);
+  outline-offset: -2px;
+}

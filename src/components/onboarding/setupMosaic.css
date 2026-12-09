@@ -84,7 +84,7 @@
 
 .sm-tile.is-warm {
   border-color: transparent;
-  background: rgb(255 196 128);
+  background: rgb(var(--sw-lit-rgb));
   color: var(--dv-lit-ink);
 }
 
@@ -94,14 +94,14 @@
 }
 
 .sm-tile.is-power .sm-ic {
-  background: #30d158;
-  color: #04310f;
-  box-shadow: 0 6px 16px -4px rgb(48 209 88 / 0.7);
+  background: var(--dv-power);
+  color: var(--dv-power-ink);
+  box-shadow: 0 6px 16px -4px var(--dv-power-glow);
 }
 
 .sm-tile.is-secure .sm-ic {
-  background: rgb(48 209 88 / 0.16);
-  color: #30d158;
+  background: color-mix(in srgb, var(--ui-success) 16%, transparent);
+  color: var(--ui-success);
 }
 
 .sm-row {
@@ -120,21 +120,21 @@
   flex-direction: column;
   justify-content: space-between;
   padding: 14px;
-  color: #ffffff;
+  color: var(--fn-on-fill);
 }
 
 .sm-climate.is-cool {
-  background: linear-gradient(150deg, #0a5fb4, #083f7a);
+  background: linear-gradient(150deg, var(--dv-cool), var(--dv-cool-dark));
 }
 
 .sm-climate.is-heat {
-  background: linear-gradient(150deg, #b4480f, #82340b);
+  background: linear-gradient(150deg, var(--dv-heat), var(--dv-heat-dark));
 }
 
 .sm-climate .sm-ic,
 .sm-round {
-  background: rgb(255 255 255 / 0.2);
-  color: #ffffff;
+  background: color-mix(in srgb, var(--fn-on-fill) 20%, transparent);
+  color: var(--fn-on-fill);
 }
 
 .sm-round {
@@ -158,8 +158,9 @@
   flex-direction: column;
   justify-content: space-between;
   padding: 12px 14px;
+  /* Stands in for the camera's picture: data, not a colour of the theme. */
   background: radial-gradient(120% 90% at 70% 20%, #4b5d6e 0%, #26323d 45%, #10171d 100%);
-  color: #ffffff;
+  color: var(--fn-on-fill);
 }
 
 .sm-live {
@@ -170,7 +171,7 @@
   gap: 5px;
   border-radius: 11px;
   padding: 0 8px;
-  background: rgb(0 0 0 / 0.45);
+  background: var(--ui-scrim);
   font-size: 11px;
   font-weight: 800;
 }
@@ -179,7 +180,7 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #ff453a;
+  background: var(--ui-danger);
 }
 
 .sm-media {
@@ -199,8 +200,9 @@
   align-items: center;
   justify-content: center;
   border-radius: 14px;
+  /* Stands in for the cover of the album: data, not a colour of the theme. */
   background: linear-gradient(150deg, #ff375f, #5e5ce6);
-  color: #ffffff;
+  color: var(--fn-on-fill);
 }
 
 .sm-progress {
@@ -268,7 +270,7 @@
 }
 
 .sm-lock circle.is-lit {
-  stroke: #30d158;
+  stroke: var(--ui-success);
   stroke-dasharray: 160 214;
 }
 
@@ -295,7 +297,7 @@
 .sm-bars i {
   flex: 1;
   border-radius: 3px;
-  background: rgb(255 214 10 / 0.8);
+  background: color-mix(in srgb, var(--fn-energy) 80%, transparent);
 }
 
 @container sw (max-width: 760px) {

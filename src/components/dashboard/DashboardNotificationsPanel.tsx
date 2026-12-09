@@ -2,7 +2,7 @@ import React from 'react';
 import { Bell, Trash2 } from 'lucide-react';
 import { useNotifications } from '../../context/NotificationProvider';
 import DashboardSidePanel from '../ui/DashboardSidePanel';
-import GlassSegmentSelect from '../ui/GlassSegmentSelect';
+import GlassSegmented from '../ui/GlassSegmented';
 import { NotificationLiquidItem } from './NotificationLiquidItem';
 import { useI18n } from '../../i18n/I18nProvider';
 
@@ -91,7 +91,7 @@ export function DashboardNotificationsPanel({
         </>
       }
       headerAfter={
-        <GlassSegmentSelect<NotificationFilter>
+        <GlassSegmented<NotificationFilter>
           ariaLabel={t('notifications.filter.aria')}
           options={notificationFilters}
           value={filter}

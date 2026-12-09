@@ -1,10 +1,10 @@
 import type React from 'react';
-import { CircleDot } from 'lucide-react';
+import { CircleDot, House, Pause, Play } from 'lucide-react';
 import { clsx } from 'clsx';
 import { useDevicesTranslations, type DevicesTranslationKey } from '../../../i18n/devicesTranslations';
 import type { MockEntityState } from '../../../types/ha';
 import { CardFrame, CardHead, CardIcon } from './CardFrame';
-import { deviceCardSize, type DeviceCardFormat } from './DeviceCardShell';
+import { deviceCardRows, deviceCardSize, type DeviceCardFormat } from './DeviceCardShell';
 
 /*
  * The robot vacuum in the three sizes of the board (docs/design-reference/CoreCards.dc.html).
@@ -13,6 +13,7 @@ import { deviceCardSize, type DeviceCardFormat } from './DeviceCardShell';
  * Mini U×2      its state; the icon starts or pauses it
  * Standard U×4  a strip of the plan and the figures of the run
  * Expanded W×4  the plan, the figures and its three commands
+ * W×3 (128 px)  a square plan, the area in the status and three round commands
  */
 
 export type VacuumState = 'cleaning' | 'paused' | 'docked' | 'returning' | 'idle' | 'error';
@@ -151,18 +152,28 @@ export function VacuumCard({ model, format, editing = false, selected = false, o
     { key: 'pause', label: dt('vacuumPause'), on: model.state === 'paused', run: () => { if (cleaning) onStartPause(); } },
     { key: 'dock', label: dt('vacuumDock'), on: model.state === 'docked' || model.state === 'returning', run: onReturnToBase },
   ];
+  // W×3: the area in the status and three round commands.
+  const short = deviceCardRows(format) === 3;
+  const icons = { start: Play, pause: Pause, dock: House };
   return frame(
     <>
       <VacuumPlan model={model} side />
       <span className="dv-size-col">
-        <CardHead icon={icon} name={model.name} status={status} oneLine />
-        {kpis}
-        <span className="dv-pills !flex-nowrap">
-          {commands.map((command) => (
-            <button key={command.key} type="button" className={clsx('dv-pill is-grow', command.on && 'is-on')} disabled={!live} onClick={command.run}>
-              {command.label}
-            </button>
-          ))}
+        <CardHead icon={icon} name={model.name} status={short && model.area !== null ? `${status} · ${Math.round(model.area)} m²` : status} oneLine />
+        {short ? null : kpis}
+        <span className={short ? 'flex items-center gap-2' : 'dv-pills !flex-nowrap'}>
+          {commands.map((command) => {
+            const Icon = icons[command.key as keyof typeof icons];
+            return short ? (
+              <button key={command.key} type="button" className={clsx('dv-size-round', command.on && 'is-primary')} aria-label={command.label} aria-pressed={command.on} disabled={!live} onClick={command.run}>
+                <Icon size={16} strokeWidth={2.4} fill={command.key === 'dock' ? 'none' : 'currentColor'} aria-hidden="true" />
+              </button>
+            ) : (
+              <button key={command.key} type="button" className={clsx('dv-pill is-grow', command.on && 'is-on')} disabled={!live} onClick={command.run}>
+                {command.label}
+              </button>
+            );
+          })}
         </span>
       </span>
     </>,

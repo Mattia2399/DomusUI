@@ -1,16 +1,27 @@
 /*
  * First-run setup, in the style of the Rooms page: glass, tiles off and on,
- * pills, rows with a separator. Every colour is a token of the shared device
- * theme (devices/theme/tokens.css); the phone layout follows the width of the
- * page (container sw), as Rooms does.
+ * pills, rows with a separator. The colours are tokens: of the app (--ui-*,
+ * which turn with the theme), of the shared device theme
+ * (devices/theme/tokens.css) and, for the backdrop and the colours of each
+ * kind of device, the few local ones set once on .sw-root below. The phone
+ * layout follows the width of the page (container sw), as Rooms does.
  */
 
 .sw-root {
   --sw-page: #000000;
   --sw-veil: rgb(0 0 0 / 0.74);
-  --sw-orb-a: rgb(10 132 255 / 0.3);
+  --sw-orb-a: rgb(var(--ui-accent-rgb) / 0.3);
   --sw-orb-b: rgb(255 140 60 / 0.22);
   --sw-orb-opacity: 0.55;
+  /* The colour of each kind of device, as on its tile in Rooms; the same in both themes. */
+  --sw-cat-lights: #ffd60a;
+  --sw-cat-thermostats: #ff7a1a;
+  --sw-cat-covers: #ff9f0a;
+  --sw-cat-media: #bf5af2;
+  --sw-cat-plugs: var(--dv-power);
+  --sw-cat-security: #64d2ff;
+  /* A light that is on, in the previews: a warm white, as a lit light tile draws its own colour. */
+  --sw-lit-rgb: 255 196 128;
   container: sw / inline-size;
   position: relative;
   height: 100dvh;
@@ -19,14 +30,14 @@
   overscroll-behavior: contain;
   background: var(--sw-page);
   color: var(--dv-text);
-  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable', system-ui, sans-serif;
+  font-family: var(--ui-font-system);
   -webkit-font-smoothing: antialiased;
 }
 
 .sw-root.dashboard-theme-light {
   --sw-page: #e9ecf2;
   --sw-veil: rgb(233 236 242 / 0.78);
-  --sw-orb-a: rgb(10 132 255 / 0.22);
+  --sw-orb-a: rgb(var(--ui-accent-rgb) / 0.22);
   --sw-orb-b: rgb(255 159 10 / 0.2);
   --sw-orb-opacity: 0.42;
 }
@@ -304,18 +315,18 @@
 }
 
 .sw-tint-blue {
-  background: rgb(10 132 255 / 0.2);
+  background: rgb(var(--ui-accent-rgb) / 0.2);
   color: var(--dv-blue);
 }
 
 .sw-tint-amber {
-  background: rgb(255 159 10 / 0.2);
+  background: color-mix(in srgb, var(--glass-warn) 20%, transparent);
   color: var(--dv-amber);
 }
 
 .sw-tint-green {
-  background: rgb(48 209 88 / 0.18);
-  color: #30d158;
+  background: color-mix(in srgb, var(--ui-success) 18%, transparent);
+  color: var(--ui-success);
 }
 
 .sw-picks {
@@ -348,7 +359,7 @@
   border-color: transparent;
   background: var(--dv-tile-on);
   color: var(--dv-tile-on-ink) !important;
-  box-shadow: 0 16px 36px -18px rgb(0 0 0 / 0.55);
+  box-shadow: var(--dv-on-shadow);
 }
 
 .sw-pick .sw-ic {
@@ -396,8 +407,8 @@
 }
 
 .sw-note.is-warn {
-  border-color: rgb(255 159 10 / 0.28);
-  background: rgb(255 159 10 / 0.1);
+  border-color: color-mix(in srgb, var(--glass-warn) 28%, transparent);
+  background: color-mix(in srgb, var(--glass-warn) 10%, transparent);
 }
 
 .sw-note-ic {
@@ -465,15 +476,15 @@
   align-items: center;
   border-radius: 13px;
   padding: 0 10px;
-  background: rgb(10 132 255 / 0.2);
+  background: rgb(var(--ui-accent-rgb) / 0.2);
   color: var(--dv-blue);
   font-size: 12px;
   font-weight: 800;
 }
 
 .sw-badge.is-green {
-  background: rgb(48 209 88 / 0.2);
-  color: #30d158;
+  background: color-mix(in srgb, var(--ui-success) 20%, transparent);
+  color: var(--ui-success);
 }
 
 .sw-status {
@@ -494,8 +505,8 @@
 
 .sw-status.is-ok {
   border-color: transparent;
-  background: rgb(48 209 88 / 0.12);
-  color: #30d158;
+  background: color-mix(in srgb, var(--ui-success) 12%, transparent);
+  color: var(--ui-success);
 }
 
 .sw-mid {
@@ -541,15 +552,15 @@
 }
 
 .sw-field.is-ok {
-  border-color: rgb(48 209 88 / 0.6);
+  border-color: color-mix(in srgb, var(--ui-success) 60%, transparent);
 }
 
 .sw-field.is-err {
-  border-color: rgb(255 69 58 / 0.7);
+  border-color: color-mix(in srgb, var(--ui-danger) 70%, transparent);
 }
 
 .sw-field:focus-within {
-  border-color: #0a84ff;
+  border-color: var(--ui-accent);
 }
 
 .sw-field input {
@@ -580,7 +591,7 @@
 }
 
 .sw-msg.is-ok {
-  color: #30d158;
+  color: var(--ui-success);
 }
 
 .sw-msg.is-err {
@@ -677,7 +688,7 @@
   border-radius: 50%;
   background: var(--sw-cat);
   box-shadow: 0 6px 16px -4px var(--sw-cat);
-  color: rgb(0 0 0 / 0.72);
+  color: var(--dv-lit-icon-ink);
   font-style: normal;
 }
 
@@ -705,11 +716,11 @@
 }
 
 .sw-mini i.is-warm {
-  background: rgb(255 196 128 / 0.85);
+  background: rgb(var(--sw-lit-rgb) / 0.85);
 }
 
 .sw-mini i.is-heat {
-  background: linear-gradient(150deg, #b4480f, #82340b);
+  background: linear-gradient(150deg, var(--dv-heat), var(--dv-heat-dark));
 }
 
 .sw-starts {
@@ -732,8 +743,8 @@
 }
 
 .sw-start[aria-checked='true'] {
-  background: rgb(10 132 255 / 0.16);
-  box-shadow: inset 0 0 0 2px #0a84ff;
+  background: rgb(var(--ui-accent-rgb) / 0.16);
+  box-shadow: inset 0 0 0 2px var(--ui-accent);
 }
 
 .sw-start-name {
@@ -757,7 +768,7 @@
   align-items: center;
   border-radius: 10px;
   padding: 0 8px;
-  background: rgb(10 132 255 / 0.2);
+  background: rgb(var(--ui-accent-rgb) / 0.2);
   color: var(--dv-blue);
   font-size: 10px;
   font-weight: 800;
@@ -774,8 +785,8 @@
   align-items: center;
   justify-content: center;
   border-radius: 50%;
-  background: #0a84ff;
-  color: #ffffff;
+  background: var(--ui-accent);
+  color: var(--ui-accent-contrast);
 }
 
 .sw-real {
@@ -788,7 +799,7 @@
   overflow: hidden;
   border-radius: 18px;
   padding: 10px;
-  background: rgb(118 118 128 / 0.12);
+  background: var(--ui-fill-tertiary);
 }
 
 .sw-rt {
@@ -818,18 +829,18 @@
 }
 
 .sw-rt.is-warm {
-  background: rgb(255 196 128);
-  color: #1c1405;
+  background: rgb(var(--sw-lit-rgb));
+  color: var(--dv-lit-ink);
 }
 
 .sw-rt.is-heat {
-  background: linear-gradient(150deg, #b4480f, #82340b);
-  color: #ffffff;
+  background: linear-gradient(150deg, var(--dv-heat), var(--dv-heat-dark));
+  color: var(--fn-on-fill);
 }
 
 .sw-rt.is-cool {
-  background: linear-gradient(150deg, #0a5fb4, #083f7a);
-  color: #ffffff;
+  background: linear-gradient(150deg, var(--dv-cool), var(--dv-cool-dark));
+  color: var(--fn-on-fill);
 }
 
 .sw-blank {
@@ -838,7 +849,7 @@
   box-sizing: border-box;
   align-items: center;
   justify-content: center;
-  border: 2px dashed rgb(128 128 128 / 0.35);
+  border: 2px dashed var(--ui-border-strong);
   border-radius: 18px;
   color: var(--dv-t3);
 }

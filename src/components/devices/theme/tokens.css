@@ -116,6 +116,18 @@
   --dv-lit-ctl: linear-gradient(180deg, rgb(255 255 255 / 0.72), rgb(255 255 255 / 0.42));
   --dv-lit-ctl-shadow: inset 0 1px 0 rgb(255 255 255 / 0.9), 0 0 0 0.5px rgb(43 29 0 / 0.08), 0 6px 14px -8px rgb(43 29 0 / 0.35);
   --dv-lit-icon-ink: #2b1d00;
+  /* The colours of a kind of device that are the same in both themes: heating and cooling (a solid
+     card, white on it) and a plug that is on (a green drop, dark ink). devices.css and the first-run
+     setup read them from here. */
+  --dv-heat: #b4480f;
+  --dv-heat-dark: #82340b;
+  --dv-cool: #0b5cc0;
+  --dv-cool-dark: #08428a;
+  --dv-power: #30d158;
+  --dv-power-ink: #04310f;
+  --dv-power-glow: rgb(48 209 88 / 0.7);
+  /* The lift of a tile that is on, the same in both themes. */
+  --dv-on-shadow: 0 16px 36px -18px rgb(0 0 0 / 0.55);
   --dv-focus: #0a84ff;
   --dv-select: #0a84ff;
 }

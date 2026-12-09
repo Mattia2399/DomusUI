@@ -9,7 +9,7 @@ import { GlassStepper } from '../../ui/GlassStepper';
 import { GlassTextInput } from '../../ui/GlassTextInput';
 import { GlassTimePicker } from '../../ui/GlassTimePicker';
 import { GlassWeekdays } from '../../ui/GlassWeekdays';
-import GlassToggle from '../../ui/GlassToggle';
+import GlassSwitch from '../../ui/GlassSwitch';
 import { useI18n } from '../../../i18n/I18nProvider';
 import type { IrrigationConfigurationZone, IrrigationProgram } from './irrigationConfigurationModel';
 import type { IrrigationCoreState } from '../../../services/irrigationCoreClient';
@@ -134,7 +134,7 @@ export function IrrigationProgramsPage({
                     <span>{summary}</span>
                   </div>
                   {canManage ? (
-                    <GlassToggle checked={program.enabled} onChange={(enabled) => toggle(program, enabled)} busy={togglingId === program.id} label={`${t('irrigation.programs.enabled')}: ${program.name}`} />
+                    <GlassSwitch checked={program.enabled} onChange={(enabled) => toggle(program, enabled)} busy={togglingId === program.id} label={`${t('irrigation.programs.enabled')}: ${program.name}`} />
                   ) : null}
                 </div>
                 <div className="irr-program-days" aria-label={program.days.map((day) => t(`irrigation.programs.day.${day as (typeof DAYS)[number]}`)).join(', ')}>

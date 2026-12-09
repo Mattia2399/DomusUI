@@ -1,10 +1,21 @@
 import React from 'react';
+import { CloudOff } from 'lucide-react';
 import type { DashboardStateShape } from '../../hooks/useDashboardState';
-import type { ForecastDensity, WeatherSecondaryInfo } from '../../types/dashboardModels';
+import type { WeatherSecondaryInfo } from '../../types/dashboardModels';
 import { GreetingCard } from './GreetingCard';
-import { WeatherCard } from './WeatherCard';
-import { useCardSize } from './useCardSize';
 import { useI18n } from '../../i18n/I18nProvider';
+import { getWeatherConditionLabel } from '../../utils/weatherPresentation';
+import { weatherDegrees, weatherSecondaryLabel } from '../../utils/weatherSecondary';
+import { isWeatherNight, weatherIconOf, weatherToneOf } from '../../utils/weatherSky';
+import './greetingWeather.css';
+
+/*
+ * The greeting with the weather beside it (saluto-scene-meteo.html, version A, 9/12): the
+ * title and the line of the house on the left; on the right the icon of the sky and the
+ * temperature, and under them one line (the chance of rain, or the day's range). Where the
+ * section is wide the line starts with the sky in words. A touch opens the Meteo panel; the
+ * days ahead are in the panel and in the Meteo card, not here.
+ */
 
 type GreetingWeatherCardProps = {
   state: DashboardStateShape;
@@ -16,19 +27,13 @@ type GreetingWeatherCardProps = {
   showDate?: boolean;
   isEditMode?: boolean;
   onWeatherClick?: () => void;
-  weatherLayout?: 'auto' | 'card' | 'chip';
   weatherUnit?: 'C' | 'F';
   weatherSecondaryInfo?: WeatherSecondaryInfo;
-  weatherForecastDensity?: ForecastDensity;
   weatherShowCondition?: boolean;
   weatherShowPrecipitation?: boolean;
   weatherShowWind?: boolean;
-  weatherForecastDays?: number;
-  weatherForecastType?: 'daily' | 'hourly' | 'twice_daily';
   weatherConditionOverride?: string;
 };
-
-const WEATHER_FORECAST_MIN_WIDTH = 640;
 
 export function GreetingWeatherCard({
   state,
@@ -40,100 +45,66 @@ export function GreetingWeatherCard({
   showDate = false,
   isEditMode = false,
   onWeatherClick,
-  weatherLayout = 'auto',
   weatherUnit = 'C',
   weatherSecondaryInfo = 'auto',
-  weatherForecastDensity = 'comfortable',
   weatherShowCondition = true,
   weatherShowPrecipitation = true,
   weatherShowWind = true,
-  weatherForecastDays = 4,
-  weatherForecastType = 'daily',
   weatherConditionOverride,
 }: GreetingWeatherCardProps) {
   const { t } = useI18n();
-  const { ref: rowRef, width: rowWidth, hasSize } = useCardSize();
-  // The forecast only where the greeting keeps at least 360 px beside it; the
-  // chip otherwise. Decided by the card's own width, not the screen's.
-  const shouldShowCard = weatherLayout === 'card' || (weatherLayout === 'auto' && hasSize && rowWidth >= WEATHER_FORECAST_MIN_WIDTH);
-  const shouldShowChip = !shouldShowCard;
-  const handleWeatherClick = () => {
-    if (isEditMode) {
-      return;
-    }
-    onWeatherClick?.();
-  };
+  const { weather } = state;
+  const condition = weatherConditionOverride ?? weather.condition;
+  const night = isWeatherNight(weather.sunrise, weather.sunset);
+  const Icon = weatherIconOf(condition, night);
+  const line = weatherSecondaryLabel(weather, t, {
+    secondaryInfo: weatherSecondaryInfo,
+    unit: weatherUnit,
+    showCondition: weatherShowCondition,
+    showPrecipitation: weatherShowPrecipitation,
+    showWind: weatherShowWind,
+    condition,
+  });
+  const sky = weatherShowCondition ? getWeatherConditionLabel(condition, t) : '';
 
   return (
-    <div ref={rowRef} className="h-full w-full min-h-0 min-w-0 overflow-hidden">
-      <div className={`flex h-full min-h-0 min-w-0 items-center ${rowWidth >= 500 ? 'gap-5' : 'gap-3'}`}>
-        <div className="min-w-0 flex-1 h-full">
-          <GreetingCard
-            state={state}
-            title={title}
-            subtitle={subtitle}
-            titleAuto={titleAuto}
-            subtitleAuto={subtitleAuto}
-            compact={compact}
-            showDate={showDate}
-          />
-        </div>
-        {shouldShowChip ? (
-          <button
-            type="button"
-            onClick={handleWeatherClick}
-            className={`max-h-full w-auto max-w-[10rem] shrink-0 self-center overflow-hidden rounded-2xl py-1.5 pl-1.5 text-right ${
-              isEditMode ? 'cursor-default' : 'cursor-pointer'
-            }`}
-            aria-label={t('home.weather.open')}
-          >
-            <WeatherCard
-              weather={state.weather}
-              compactHint
-              denseHint
-              layout="chip"
-              clampTypography
-              chipAlignEnd
-              unit={weatherUnit}
-              forecastType={weatherForecastType}
-              forecastDays={weatherForecastDays}
-              forecastDensity={weatherForecastDensity}
-              secondaryInfo={weatherSecondaryInfo}
-              showCondition={weatherShowCondition}
-              showPrecipitation={weatherShowPrecipitation}
-              showWind={weatherShowWind}
-              conditionOverride={weatherConditionOverride}
-              showAtmosphericBackground={false}
-            />
-          </button>
-        ) : null}
-        {shouldShowCard ? (
-          <button
-            type="button"
-            onClick={handleWeatherClick}
-            className={`h-full max-h-[7.5rem] w-[clamp(15rem,32%,20rem)] min-w-[15rem] max-w-[20rem] min-h-0 shrink-0 self-center overflow-hidden rounded-2xl px-2.5 py-1.5 text-left ${
-              isEditMode ? 'cursor-default' : 'cursor-pointer'
-            }`}
-            aria-label={t('home.weather.open')}
-          >
-            <WeatherCard
-              weather={state.weather}
-              layout="card"
-              denseHint
-              unit={weatherUnit}
-              forecastType={weatherForecastType}
-              forecastDays={weatherForecastDays}
-              forecastDensity={weatherForecastDensity}
-              secondaryInfo={weatherSecondaryInfo}
-              showCondition={weatherShowCondition}
-              showPrecipitation={weatherShowPrecipitation}
-              showWind={weatherShowWind}
-              conditionOverride={weatherConditionOverride}
-              showAtmosphericBackground={false}
-            />
-          </button>
-        ) : null}
+    <div className="greeting-weather">
+      <div className="greeting-weather-hello">
+        <GreetingCard
+          state={state}
+          title={title}
+          subtitle={subtitle}
+          titleAuto={titleAuto}
+          subtitleAuto={subtitleAuto}
+          compact={compact}
+          showDate={showDate}
+        />
       </div>
+      <button
+        type="button"
+        className="greeting-weather-now widget-action"
+        onClick={isEditMode ? undefined : onWeatherClick}
+        aria-label={t('home.weather.open')}
+        tabIndex={isEditMode ? -1 : undefined}
+      >
+        {weather.available ? (
+          <>
+            <span className="greeting-weather-temp">
+              <Icon className="greeting-weather-icon" data-tone={weatherToneOf(condition, night)} size={26} strokeWidth={2} aria-hidden="true" />
+              {`${weatherDegrees(weather.temperature, weatherUnit)}°`}
+            </span>
+            <span className="greeting-weather-line">
+              {sky && sky !== line ? <span className="greeting-weather-sky">{`${sky} · `}</span> : null}
+              {line}
+            </span>
+          </>
+        ) : (
+          <span className="greeting-weather-line">
+            <CloudOff size={16} strokeWidth={2} aria-hidden="true" />
+            {weather.source === 'offline' ? t('controls.weather.unavailable') : t('controls.weather.notConfigured')}
+          </span>
+        )}
+      </button>
     </div>
   );
 }

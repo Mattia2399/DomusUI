@@ -8,7 +8,7 @@ import { FAN_CARD_CAPABILITY } from './cardCapabilityRegistry';
 import { quantizeFanPercentage, resolveFanModel } from './fanModel';
 import { CardValueSlider } from './CardValueSlider';
 import { DeviceControlCardHeader } from './DeviceControlCardHeader';
-import GlassSegmentSelect from '../ui/GlassSegmentSelect';
+import GlassSegmented from '../ui/GlassSegmented';
 import type { WidgetDisplayMetrics } from './widgetDisplayVariant';
 import './FanCard.css';
 
@@ -149,7 +149,7 @@ export function FanCard({
             onCommit={commitSpeed}
             onCancel={() => setDragValue(null)}
           /></div> : null}
-          {model.canSetPreset ? <div className="fan-card__control fan-card__control--preset" data-active={activeControl === 'preset' ? 'true' : 'false'}><GlassSegmentSelect
+          {model.canSetPreset ? <div className="fan-card__control fan-card__control--preset" data-active={activeControl === 'preset' ? 'true' : 'false'}><GlassSegmented
             className="card-control-track card-control-track--segments"
             ariaLabel={t('fan.controls.preset')}
             options={model.presetModes.map((mode) => ({ value: mode, label: mode }))}
@@ -158,7 +158,7 @@ export function FanCard({
             disabled={isEditMode || pending || !model.isOn || !onPresetChange}
             onChange={(mode) => onPresetChange?.(mode)}
           /></div> : null}
-          {model.canOscillate ? <div className="fan-card__control fan-card__control--oscillation" data-active={activeControl === 'oscillation' ? 'true' : 'false'}><GlassSegmentSelect
+          {model.canOscillate ? <div className="fan-card__control fan-card__control--oscillation" data-active={activeControl === 'oscillation' ? 'true' : 'false'}><GlassSegmented
             className="card-control-track card-control-track--segments"
             ariaLabel={t('fan.controls.oscillation')}
             options={[
@@ -169,7 +169,7 @@ export function FanCard({
             disabled={isEditMode || pending || !model.isOn || !onOscillationChange}
             onChange={(value) => onOscillationChange?.(value === 'on')}
           /></div> : null}
-          {model.canSetDirection ? <div className="fan-card__control fan-card__control--direction" data-active={activeControl === 'direction' ? 'true' : 'false'}><GlassSegmentSelect
+          {model.canSetDirection ? <div className="fan-card__control fan-card__control--direction" data-active={activeControl === 'direction' ? 'true' : 'false'}><GlassSegmented
             className="card-control-track card-control-track--segments"
             ariaLabel={t('fan.controls.direction')}
             options={[

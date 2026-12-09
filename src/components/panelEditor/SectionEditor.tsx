@@ -17,7 +17,7 @@ import { GlassSelectMenu } from '../ui/GlassSelectMenu';
 import { GlassSkeleton } from '../ui/GlassSkeleton';
 import { GlassTextArea } from '../ui/GlassTextArea';
 import { GlassTextInput } from '../ui/GlassTextInput';
-import { GlassToggle } from '../ui/GlassToggle';
+import { GlassSwitch } from '../ui/GlassSwitch';
 import { ScenesCard, getSceneIconNode, SCENE_ICON_OPTIONS, SCENES_CATALOG } from '../widgets/ScenesCard';
 import {
   SCENE_ACTION_SERVICE_SUGGESTIONS,
@@ -52,11 +52,14 @@ export type SectionEditorProps = {
   haConnected: boolean;
   haEntityIds: readonly string[];
   onUpdateSection: (id: string, updater: (section: DashboardSection) => DashboardSection) => void;
+  /** On a v2 Home, the Meteo card has three sizes on each screen (saluto-scene-meteo.html, B). */
+  weatherSize?: { active: WeatherSize | null; pick: (size: WeatherSize) => void };
   onRemove: () => void;
   onDone: () => void;
 };
 
 type Words = ReturnType<typeof useSectionEditorWords>;
+type WeatherSize = 'mini' | 'standard' | 'large';
 type Tab = 'appearance' | 'content';
 
 /*
@@ -142,7 +145,7 @@ function RemoveSection({ words, onRemove }: Pick<PartProps, 'words' | 'onRemove'
 }
 
 function ToggleRow({ title, note, checked, onChange }: { title: string; note?: string; checked: boolean; onChange: (checked: boolean) => void }) {
-  return <GlassListRow title={title} note={note} trailing={<GlassToggle checked={checked} onChange={onChange} label={title} tone="green" />} />;
+  return <GlassListRow title={title} note={note} trailing={<GlassSwitch checked={checked} onChange={onChange} label={title} tone="green" />} />;
 }
 
 /* ---------- Scenari ---------- */
@@ -452,7 +455,32 @@ function GreetingAppearance({ section, words, update, onRemove, userName, onUpda
 
 /* ---------- Meteo ---------- */
 
-function WeatherShape({ section, words, update, onRemove }: PartProps) {
+function WeatherShape(props: PartProps) {
+  const { words, weatherSize, onRemove } = props;
+  if (!weatherSize) return <WeatherLegacyShape {...props} />;
+  const note = weatherSize.active === 'mini' ? words('sizeMiniNote') : weatherSize.active === 'standard' ? words('sizeStandardNote') : words('sizeLargeNote');
+  return (
+    <div className="panel-editor-tab">
+      <section>
+        <h4 className="panel-editor-heading">{words('size')}</h4>
+        <GlassSegmented<WeatherSize | ''>
+          ariaLabel={words('size')}
+          options={[
+            { value: 'mini', label: words('sizeMini') },
+            { value: 'standard', label: words('sizeStandard') },
+            { value: 'large', label: words('sizeLarge') },
+          ]}
+          value={weatherSize.active ?? ''}
+          onChange={(next) => { if (next) weatherSize.pick(next); }}
+        />
+        <p className="panel-editor-note">{note}</p>
+      </section>
+      <RemoveSection words={words} onRemove={onRemove} />
+    </div>
+  );
+}
+
+function WeatherLegacyShape({ section, words, update, onRemove }: PartProps) {
   const shape = section.weatherLayout ?? 'auto';
   const note = shape === 'card' ? words('shapeCardNote') : shape === 'chip' ? words('shapeChipNote') : words('shapeAutoNote');
   return (

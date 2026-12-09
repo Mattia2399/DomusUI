@@ -1,0 +1,193 @@
+/*
+ * Centro Attenzione: the banner at the top of the Dashboard and the grouped list in its sheet.
+ * docs/design/sezioni/centro-attenzione.html, banner A and list A (chosen 2026-12-09).
+ */
+.attention-banner {
+  flex: none;
+  min-width: 0;
+  /* On the edge of the cards: the side of the canvas (index.css .behance-canvas-shell), its border and the grid's own. */
+  width: min(100%, 1700px);
+  margin-inline: auto;
+  padding-inline: calc(clamp(0.55rem, 1.9vw, 2rem) + 3px);
+}
+
+@media (max-width: 996px) {
+  .attention-banner {
+    padding-inline: calc(clamp(0.5rem, 2.6vw, 1.3rem) + 3px);
+  }
+}
+
+.attention-banner:empty {
+  display: none;
+}
+
+/* A row of the grouped list with two things to press: the row opens, "⋯" snoozes or hides. */
+.glass-list > .glass-list-row.attention-row {
+  gap: 4px;
+  padding: 0 4px 0 16px;
+}
+
+.attention-row-open {
+  display: flex;
+  min-width: 0;
+  min-height: 58px;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  border: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+button.attention-row-open {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+button.attention-row-open:focus-visible {
+  border-radius: 12px;
+  outline: 2px solid var(--control-focus);
+  outline-offset: 2px;
+}
+
+.attention-more {
+  display: flex;
+  height: var(--control-hit-min);
+  width: var(--control-hit-min);
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 50%;
+  padding: 0;
+  background: none;
+  color: var(--ui-text-secondary);
+  cursor: pointer;
+}
+
+.attention-more:focus-visible {
+  outline: 2px solid var(--control-focus);
+  outline-offset: -2px;
+}
+
+.attention-menu {
+  z-index: 400;
+  display: flex;
+  width: 220px;
+  flex-direction: column;
+  border-radius: 18px;
+  padding: 6px;
+  outline: none;
+  transform-origin: top right;
+}
+
+.attention-menu-item {
+  display: flex;
+  min-height: var(--control-hit-min);
+  width: 100%;
+  align-items: center;
+  gap: 10px;
+  border: 0;
+  border-radius: 12px;
+  padding: 0 10px;
+  background: none;
+  color: var(--ui-text-primary);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.attention-menu-item[data-focus] {
+  background: var(--ui-fill-tertiary);
+}
+
+.attention-menu-item.is-danger {
+  color: var(--ui-danger);
+}
+
+.attention-menu-separator {
+  height: 0.5px;
+  margin: 4px 8px;
+  background: var(--ui-separator);
+}
+
+.attention-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.attention-demo-note {
+  margin: 0;
+  padding: 0 4px;
+  color: var(--ui-text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.attention-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 40px 20px;
+  text-align: center;
+}
+
+.attention-empty-icon {
+  display: flex;
+  height: 56px;
+  width: 56px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 18px;
+  background: var(--ui-success);
+  color: var(--fn-on-fill);
+}
+
+.attention-empty > b {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.attention-empty > span:last-child {
+  max-width: 30ch;
+  color: var(--ui-text-secondary);
+  font-size: 15px;
+}
+
+/* "Rimandato · Annulla": at the bottom in the middle, over the sheet. */
+.attention-toast {
+  position: fixed;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 22px);
+  left: 50%;
+  z-index: 420;
+  display: flex;
+  max-width: calc(100vw - 32px);
+  min-height: var(--control-hit-min);
+  align-items: center;
+  gap: 8px;
+  border-radius: 22px;
+  padding: 0 4px 0 16px;
+  color: var(--ui-text-primary);
+  font-family: var(--ui-font-system);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.attention-toast > button {
+  min-height: var(--control-hit-min);
+  border: 0;
+  padding: 0 12px;
+  background: none;
+  color: var(--ui-accent);
+  font: inherit;
+  cursor: pointer;
+}

@@ -5,32 +5,32 @@
 
 .device-context-surface:has(.panel-weather[data-sky='day']),
 [role='dialog']:has(.panel-weather[data-sky='day']) {
-  background: linear-gradient(180deg, #3e7cc9 0%, #6fa3df 45%, #9dbfe8 100%) !important;
+  background: var(--wx-sky-day) !important;
 }
 
 .device-context-surface:has(.panel-weather[data-sky='cloud']),
 [role='dialog']:has(.panel-weather[data-sky='cloud']) {
-  background: linear-gradient(180deg, #56708f 0%, #7a90aa 50%, #a0b0c2 100%) !important;
+  background: var(--wx-sky-cloud) !important;
 }
 
 .device-context-surface:has(.panel-weather[data-sky='rain']),
 [role='dialog']:has(.panel-weather[data-sky='rain']) {
-  background: repeating-linear-gradient(105deg, rgb(255 255 255 / 0.05) 0 1px, transparent 1px 26px), linear-gradient(180deg, #3f4b5c 0%, #5d6b7e 50%, #7d8a9a 100%) !important;
+  background: var(--wx-sky-rain) !important;
 }
 
 .device-context-surface:has(.panel-weather[data-sky='night']),
 [role='dialog']:has(.panel-weather[data-sky='night']) {
-  background: linear-gradient(180deg, #0b1530 0%, #1c2b55 55%, #2e3f6e 100%) !important;
+  background: var(--wx-sky-night) !important;
 }
 
 .device-context-surface:has(.panel-weather[data-sky='storm']),
 [role='dialog']:has(.panel-weather[data-sky='storm']) {
-  background: repeating-linear-gradient(105deg, rgb(255 255 255 / 0.05) 0 1px, transparent 1px 26px), linear-gradient(180deg, #2b2f3a 0%, #4a4458 50%, #6b5c66 100%) !important;
+  background: var(--wx-sky-storm) !important;
 }
 
 .device-context-surface:has(.panel-weather[data-sky='snow']),
 [role='dialog']:has(.panel-weather[data-sky='snow']) {
-  background: linear-gradient(180deg, #7f93aa 0%, #a7b6c7 55%, #c8d3de 100%) !important;
+  background: var(--wx-sky-snow) !important;
 }
 
 .panel-shell:not([data-surface='column']):has(.panel-weather[data-sky]) {
@@ -186,7 +186,7 @@
 
 .panel-weather-hours em,
 .panel-weather-day-icon > em {
-  color: #64d2ff;
+  color: var(--wx-sky-rain-ink);
   font-size: 10px;
   font-style: normal;
   font-weight: 700;

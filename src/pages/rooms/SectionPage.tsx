@@ -4,7 +4,7 @@ import GlassConfirmDialog from '../../components/ui/GlassConfirmDialog';
 import GlassSheet from '../../components/ui/GlassSheet';
 import { GlassChoiceRows } from '../../components/ui/GlassListRow';
 import { PageHeader, PageHeaderChip } from '../../components/ui/PageHeader';
-import GlassSearchFilterBar from '../../components/ui/GlassSearchFilterBar';
+import GlassSearchField from '../../components/ui/GlassSearchField';
 import { groupSectionPage, type SectionItem } from '../../components/devices/model/sectionRules';
 import { useDevicesTranslations } from '../../i18n/devicesTranslations';
 import { useI18n } from '../../i18n/I18nProvider';
@@ -60,7 +60,7 @@ export function SectionPage<T extends SectionItem>({
   onAdd,
 }: SectionPageProps<T>) {
   const dt = useDevicesTranslations();
-  const { locale } = useI18n();
+  const { locale, t } = useI18n();
   const [query, setQuery] = React.useState('');
   const [editing, setEditing] = React.useState(false);
   const [selected, setSelected] = React.useState<Record<string, boolean>>({});
@@ -139,11 +139,11 @@ export function SectionPage<T extends SectionItem>({
           }
         />
 
-        <GlassSearchFilterBar
-          query={query}
-          onQueryChange={setQuery}
-          filters={[]}
-          placeholder={dt('searchIn', { section: title.toLocaleLowerCase(locale) })}
+        <GlassSearchField
+          value={query}
+          onChange={setQuery}
+          label={dt('searchIn', { section: title.toLocaleLowerCase(locale) })}
+          clearLabel={t('common.clearSearch')}
         />
 
         <p className="dv-t2 m-0 text-[13px] leading-[1.45]">{dt('sectionRule')}</p>

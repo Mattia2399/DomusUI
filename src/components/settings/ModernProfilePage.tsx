@@ -3,17 +3,14 @@ import {
   BadgeCheck,
   Bell,
   CheckCircle2,
-  ChevronRight,
   Clock3,
   Fingerprint,
   KeyRound,
   Mail,
   MapPin,
-  ShieldCheck,
-  Trash2,
+  TriangleAlert,
   UserRound,
   XCircle,
-  type LucideIcon,
 } from 'lucide-react';
 import { useI18n } from '../../i18n/I18nProvider';
 import type { HaConnectionStatus } from '../../hooks/useHaLiveConnection';
@@ -27,7 +24,10 @@ import { SubPage } from '../ui/SubPage';
 import { GlassList } from '../ui/GlassList';
 import { GlassListRow } from '../ui/GlassListRow';
 import { GlassSkeleton } from '../ui/GlassSkeleton';
-import ProfileGroup from './ProfileGroup';
+import { GlassSheet } from '../ui/GlassSheet';
+import GlassSwitch from '../ui/GlassSwitch';
+import { GlassConfirmDialog } from '../ui/GlassConfirmDialog';
+import './profilePage.css';
 import ProfileStartupPanelPreference from './ProfileStartupPanelPreference';
 import { SignOutListAction } from './SignOutListAction';
 import type { PersonalDevicesAvailability } from './profileDevices/PersonalDevicesView';
@@ -72,15 +72,6 @@ type ModernProfilePageProps = {
   onSignOut?: () => void;
 };
 
-type ProfileRowProps = {
-  icon: LucideIcon;
-  title: string;
-  subtitle: string;
-  value?: string;
-  onClick?: () => void;
-  tone?: 'default' | 'success' | 'warning';
-};
-
 function resolveInitialView(section: ProfileSectionId | undefined): ProfileView {
   if (section === 'movements') {
     return 'activity';
@@ -111,62 +102,6 @@ const profilePathByView: Record<ProfileView, string> = {
   security: `${PROFILE_ROUTE}/security`,
 };
 
-function ProfileRow({
-  icon: Icon,
-  title,
-  subtitle,
-  value,
-  onClick,
-  tone = 'default',
-}: ProfileRowProps) {
-  const content = (
-    <>
-      <span
-        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-[0.95rem] border ${
-          tone === 'success'
-            ? 'border-emerald-400/25 bg-emerald-500/10 text-emerald-500'
-            : tone === 'warning'
-              ? 'border-amber-400/25 bg-amber-500/10 text-amber-500'
-              : 'border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] text-[color:var(--ui-text-secondary)]'
-        }`}
-      >
-        <Icon size={17} />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-sm font-semibold tracking-[-0.01em] text-[color:var(--ui-text-primary)]">
-          {title}
-        </span>
-        <span className="mt-0.5 block text-xs leading-5 text-[color:var(--ui-text-secondary)]">
-          {subtitle}
-        </span>
-      </span>
-      {value ? (
-        <span className="max-w-[38%] truncate text-right text-xs font-semibold text-[color:var(--ui-text-secondary)]">
-          {value}
-        </span>
-      ) : null}
-      {onClick ? <ChevronRight size={17} className="shrink-0 text-[color:var(--ui-text-tertiary)]" /> : null}
-    </>
-  );
-
-  const className =
-    'flex min-h-[4.4rem] w-full items-center gap-3 px-4 py-3 text-left transition-colors first:rounded-t-[1.35rem] last:rounded-b-[1.35rem]';
-
-  if (onClick) {
-    return (
-      <button
-        type="button"
-        onClick={onClick}
-        className={`${className} hover:bg-[color:var(--ui-fill-tertiary)] active:bg-[color:var(--ui-fill-secondary)]`}
-      >
-        {content}
-      </button>
-    );
-  }
-
-  return <div className={className}>{content}</div>;
-}
-
 export function ModernProfilePage({
   isOpen,
   onClose,
@@ -196,6 +131,7 @@ export function ModernProfilePage({
     () => resolveProfileViewFromRoute(navigationRoute) ?? resolveInitialView(initialSection),
   );
   const [securityBusy, setSecurityBusy] = useState(false);
+  const [removeOpen, setRemoveOpen] = useState(false);
   const [avatarFailed, setAvatarFailed] = useState(false);
   const [securityAvailable, setSecurityAvailable] = useState(false);
   const [securityFeedback, setSecurityFeedback] = useState<{
@@ -267,11 +203,7 @@ export function ModernProfilePage({
     return null;
   }
 
-  const handleBack = () => {
-    if (view === 'overview') {
-      onClose();
-      return;
-    }
+  const closeSheet = () => {
     setView('overview');
     onNavigate?.(PROFILE_ROUTE);
   };
@@ -322,10 +254,7 @@ export function ModernProfilePage({
     if (!deviceAuth.isEnrolled) {
       return;
     }
-    const confirmed = window.confirm(t('profile.deviceConfirmation.removePrompt'));
-    if (!confirmed) {
-      return;
-    }
+    setRemoveOpen(false);
     deviceAuth.clearCredential();
     appendSecurityAuditEvent({
       tone: 'warning',
@@ -338,279 +267,253 @@ export function ModernProfilePage({
     });
   };
 
-  const viewTitle =
-    view === 'overview'
-      ? t('profile.title')
-      : view === 'personal'
-        ? t('profile.view.personal')
-        : view === 'activity'
-          ? t('profile.view.activity')
-          : view === 'devices'
-            ? t('profile.view.devices')
-            // The page is called as the row that opens it, Codice e conferme (impostazioni.html).
-            : t('profile.overview.security');
   // A page of the list of Settings (impostazioni.html): over the list on a phone, in its column on a
-  // wide screen. Its views take turns inside it, each with ‹ back to the Profile; the focus goes to each title.
+  // wide screen. Its pages open as sheets over it, each at its own address.
   return (
     <SubPage
-      title={viewTitle}
-      detail={view === 'overview' ? t('profile.overview.detail') : displayName}
+      title={t('profile.title')}
+      detail={t('profile.overview.detail')}
       backLabel={t('profile.back')}
-      onClose={handleBack}
+      onClose={onClose}
       className="modern-profile-page"
     >
-        {view === 'overview' ? (
-          <div className="page-stack">
-            <section className="page-glass flex flex-col items-center rounded-3xl p-5 text-center" aria-label={displayName}>
-              <span className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-full bg-[color:var(--ui-accent)] text-2xl font-bold text-[color:var(--ui-accent-contrast)]">
-                {userAvatarUrl && !avatarFailed
-                  ? <img src={userAvatarUrl} alt="" className="h-full w-full object-cover" onError={() => setAvatarFailed(true)} />
-                  : displayName.slice(0, 1).toUpperCase()}
-              </span>
-              <strong className="mt-2 text-xl">{displayName}</strong>
-              <span className="text-sm text-[color:var(--ui-text-secondary)]">
-                {[displayRole, accountEmail].filter(Boolean).join(' · ')}
-              </span>
-            </section>
+      <div className="page-stack">
+        <section className="page-glass flex flex-col items-center rounded-3xl p-5 text-center" aria-label={displayName}>
+          <span className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-full bg-[color:var(--ui-accent)] text-2xl font-bold text-[color:var(--ui-accent-contrast)]">
+            {userAvatarUrl && !avatarFailed
+              ? <img src={userAvatarUrl} alt="" className="h-full w-full object-cover" onError={() => setAvatarFailed(true)} />
+              : displayName.slice(0, 1).toUpperCase()}
+          </span>
+          <strong className="mt-2 text-xl">{displayName}</strong>
+          <span className="text-sm text-[color:var(--ui-text-secondary)]">
+            {[displayRole, accountEmail].filter(Boolean).join(' · ')}
+          </span>
+        </section>
 
-            <GlassList caption={t('profile.account.group')} ariaLabel={t('profile.account.group')}>
-              <GlassListRow
-                title={t('profile.personal.title')}
-                note={t('profile.personal.subtitle')}
-                icon={<UserRound size={17} />}
-                iconShape="square"
-                tone="tool"
-                opens
-                onPress={() => openView('personal')}
-              />
-              <GlassListRow
-                title={t('profile.overview.security')}
-                note={t('profile.overview.securityDetail')}
-                icon={<KeyRound size={17} />}
-                iconShape="square"
-                tone="security"
-                opens
-                onPress={() => openView('security')}
-              />
-            </GlassList>
+        <GlassList caption={t('profile.account.group')} ariaLabel={t('profile.account.group')}>
+          <GlassListRow
+            title={t('profile.personal.title')}
+            note={t('profile.personal.subtitle')}
+            icon={<UserRound size={17} />}
+            iconShape="square"
+            tone="tool"
+            opens
+            onPress={() => openView('personal')}
+          />
+          <GlassListRow
+            title={t('profile.overview.security')}
+            note={t('profile.overview.securityDetail')}
+            icon={<KeyRound size={17} />}
+            iconShape="square"
+            tone="security"
+            opens
+            onPress={() => openView('security')}
+          />
+        </GlassList>
 
-            <GlassList caption={t('profile.group.preferences')} ariaLabel={t('profile.group.preferences')}>
-              <GlassListRow
-                title={t('profile.overview.notifications')}
-                note={t('profile.overview.notificationsDetail')}
-                icon={<Bell size={17} />}
-                iconShape="square"
-                tone="danger"
-                opens
-                onPress={() => openView('devices')}
-              />
-              {runtimeMode === 'real' ? (
-                <ProfileStartupPanelPreference
-                  runtimeMode={runtimeMode}
-                  haStatus={haStatus}
-                  haUserId={haUserId}
-                  onCallApi={onCallApi}
-                  onNotify={onNotify}
-                  inGlassList
-                />
-              ) : null}
-            </GlassList>
+        <GlassList caption={t('profile.group.preferences')} ariaLabel={t('profile.group.preferences')}>
+          <GlassListRow
+            title={t('profile.overview.notifications')}
+            note={t('profile.overview.notificationsDetail')}
+            icon={<Bell size={17} />}
+            iconShape="square"
+            tone="danger"
+            opens
+            onPress={() => openView('devices')}
+          />
+          {runtimeMode === 'real' ? (
+            <ProfileStartupPanelPreference
+              runtimeMode={runtimeMode}
+              haStatus={haStatus}
+              haUserId={haUserId}
+              onCallApi={onCallApi}
+              onNotify={onNotify}
+            />
+          ) : null}
+        </GlassList>
 
-            <GlassList ariaLabel={t('profile.activity.title')}>
+        <GlassList ariaLabel={t('profile.activity.title')}>
+          <GlassListRow
+            title={t('profile.activity.title')}
+            note={t('profile.overview.activityDetail')}
+            icon={<MapPin size={17} />}
+            iconShape="square"
+            tone="waste"
+            opens
+            onPress={() => openView('activity')}
+          />
+        </GlassList>
+
+        {onSignOut ? <SignOutListAction onSignOut={onSignOut} /> : null}
+      </div>
+
+      {/* The pages of the Profile are sheets over it, as in impostazioni.html; each keeps its address. */}
+      <GlassSheet
+        isOpen={view === 'personal'}
+        onClose={closeSheet}
+        title={t('profile.view.personal')}
+        detail={t('profile.title')}
+      >
+        <GlassList ariaLabel={t('profile.account.group')} footer={t('profile.account.managedNote')}>
+          <GlassListRow
+            title={t('profile.account.displayName')}
+            note={t('profile.account.displayNameSource')}
+            icon={<UserRound size={17} />}
+            iconShape="square"
+            tone="tool"
+            value={displayName}
+          />
+          {accountEmail ? (
+            <GlassListRow
+              title={t('profile.account.email')}
+              icon={<Mail size={17} />}
+              iconShape="square"
+              tone="accent"
+              value={accountEmail}
+            />
+          ) : null}
+          <GlassListRow
+            title={t('profile.account.role')}
+            note={t('profile.account.roleSubtitle')}
+            icon={<BadgeCheck size={17} />}
+            iconShape="square"
+            tone="security"
+            value={displayRole}
+          />
+        </GlassList>
+      </GlassSheet>
+
+      <GlassSheet
+        isOpen={view === 'activity'}
+        onClose={closeSheet}
+        title={t('profile.activity.title')}
+        detail={t('profile.title')}
+      >
+        <div className="page-stack">
+          <div data-testid="profile-activity-summary">
+            <GlassList caption={t('profile.activity.lastPosition')} ariaLabel={t('profile.activity.lastPosition')}>
               <GlassListRow
-                title={t('profile.activity.title')}
-                note={t('profile.overview.activityDetail')}
+                title={movementPoints[0]?.zoneLabel || movementPoints[0]?.label || t('profile.status.unavailable')}
+                note={[
+                  movementUpdatedLabel || t('profile.activity.noRecentData'),
+                  presenceTrackerCount === 0
+                    ? t('profile.activity.sourcesNone')
+                    : presenceTrackerCount === 1
+                      ? t('profile.activity.sourcesOne')
+                      : t('profile.activity.sourcesMany', { count: presenceTrackerCount }),
+                ].join(' · ')}
                 icon={<MapPin size={17} />}
                 iconShape="square"
                 tone="waste"
-                opens
-                onPress={() => openView('activity')}
               />
             </GlassList>
-
-            {onSignOut ? <SignOutListAction onSignOut={onSignOut} /> : null}
           </div>
-        ) : null}
-        {view === 'personal' ? (
-          <div className="space-y-6">
-            <ProfileGroup title={t('profile.account.group')}>
-              <ProfileRow
-                icon={UserRound}
-                title={t('profile.account.displayName')}
-                subtitle={t('profile.account.displayNameSource')}
-                value={displayName}
-              />
-              {accountEmail ? (
-                <ProfileRow
-                  icon={Mail}
-                  title={t('profile.account.email')}
-                  subtitle={accountEmail}
+          <GlassList caption={t('profile.activity.history')} ariaLabel={t('profile.activity.history')}>
+            {historyEntries.length > 0 ? (
+              historyEntries.map((entry) => (
+                <GlassListRow
+                  key={entry.id}
+                  title={entry.title}
+                  note={entry.subtitle || undefined}
+                  icon={entry.isCurrent ? <MapPin size={17} /> : <Clock3 size={17} />}
+                  iconShape="square"
+                  tone={entry.isCurrent ? 'waste' : 'tool'}
+                  value={entry.timestampLabel}
                 />
-              ) : null}
-              <ProfileRow
-                icon={BadgeCheck}
-                title={t('profile.account.role')}
-                subtitle={t('profile.account.roleSubtitle')}
-                value={displayRole}
+              ))
+            ) : (
+              <GlassListRow
+                title={t('profile.activity.emptyTitle')}
+                note={t('profile.activity.emptySubtitle')}
+                muted
               />
-            </ProfileGroup>
+            )}
+          </GlassList>
+        </div>
+      </GlassSheet>
 
-            <p className="px-1 text-xs leading-5 text-[color:var(--ui-text-secondary)]">
-              {t('profile.account.managedNote')}
-            </p>
-          </div>
-        ) : null}
+      <GlassSheet
+        isOpen={view === 'devices'}
+        onClose={closeSheet}
+        title={t('profile.overview.notifications')}
+        detail={t('profile.devices.sheetDetail')}
+      >
+        <Suspense fallback={<GlassSkeleton shape="rows" label={t('profile.devices.loading')} />}>
+          <PersonalDevicesView
+            controller={personalDevices}
+            availability={devicesAvailability}
+            callApi={onCallApi}
+          />
+        </Suspense>
+      </GlassSheet>
 
-        {view === 'activity' ? (
-          <div className="space-y-7">
-            <section
-              data-testid="profile-activity-summary"
-              className="flex items-center gap-4 rounded-[1.4rem] border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass-soft)] p-4 shadow-[0_16px_34px_var(--ui-shadow-soft)] backdrop-blur-2xl"
-            >
-              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[1.1rem] border border-emerald-400/25 bg-emerald-500/10 text-emerald-500">
-                <MapPin size={20} />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-xs text-[color:var(--ui-text-secondary)]">{t('profile.activity.lastPosition')}</span>
-                <span className="mt-0.5 block truncate text-lg font-semibold tracking-[-0.02em]">
-                  {movementPoints[0]?.zoneLabel || movementPoints[0]?.label || t('profile.status.unavailable')}
-                </span>
-                <span className="mt-0.5 block text-xs leading-5 text-[color:var(--ui-text-secondary)]">
-                  {[
-                    movementUpdatedLabel || t('profile.activity.noRecentData'),
-                    presenceTrackerCount === 0
-                      ? t('profile.activity.sourcesNone')
-                      : presenceTrackerCount === 1
-                        ? t('profile.activity.sourcesOne')
-                        : t('profile.activity.sourcesMany', { count: presenceTrackerCount }),
-                  ].join(' · ')}
-                </span>
-              </span>
-            </section>
-
-            <ProfileGroup title={t('profile.activity.history')}>
-              {historyEntries.length > 0 ? (
-                historyEntries.map((entry) => (
-                  <ProfileRow
-                    key={entry.id}
-                    icon={entry.isCurrent ? MapPin : Clock3}
-                    title={entry.title}
-                    subtitle={entry.subtitle || entry.timestampLabel}
-                    value={entry.timestampLabel}
-                    tone={entry.isCurrent ? 'success' : 'default'}
-                  />
-                ))
-              ) : (
-                <div className="px-5 py-10 text-center">
-                  <MapPin size={24} className="mx-auto text-[color:var(--ui-text-tertiary)]" />
-                  <p className="mt-3 text-sm font-semibold">{t('profile.activity.emptyTitle')}</p>
-                  <p className="mt-1 text-xs text-[color:var(--ui-text-secondary)]">
-                    {t('profile.activity.emptySubtitle')}
-                  </p>
-                </div>
-              )}
-            </ProfileGroup>
-          </div>
-        ) : null}
-
-        {view === 'devices' ? (
-          <Suspense fallback={<GlassSkeleton shape="rows" label={t('profile.devices.loading')} />}>
-            <PersonalDevicesView
-              controller={personalDevices}
-              availability={devicesAvailability}
-              callApi={onCallApi}
+      <GlassSheet
+        isOpen={view === 'security'}
+        onClose={closeSheet}
+        title={t('profile.overview.security')}
+        detail={t('profile.title')}
+      >
+        <GlassList
+          ariaLabel={t('profile.overview.security')}
+          footer={t('profile.deviceConfirmation.finalNote')}
+        >
+          <GlassListRow
+            title={t('profile.deviceConfirmation.faceTitle')}
+            note={t('profile.deviceConfirmation.faceNote')}
+            icon={<Fingerprint size={17} />}
+            iconShape="square"
+            tone="accent"
+            trailing={
+              <GlassSwitch
+                checked={deviceAuth.isEnrolled}
+                onChange={(value) => (value ? void handleVerifyOrEnroll() : setRemoveOpen(true))}
+                label={t('profile.deviceConfirmation.faceTitle')}
+                disabled={deviceAuth.isEnrolled ? securityBusy : !securityAvailable || securityBusy}
+                busy={securityBusy}
+              />
+            }
+          />
+          {deviceAuth.isEnrolled ? (
+            <GlassListRow
+              title={securityBusy ? t('profile.deviceConfirmation.verifying') : t('profile.deviceConfirmation.verify')}
+              command
+              disabled={!securityAvailable || securityBusy}
+              onPress={() => void handleVerifyOrEnroll()}
             />
-          </Suspense>
+          ) : null}
+        </GlassList>
+
+        {!securityAvailable ? (
+          <p className="profile-sheet-note is-warning" role="status">
+            <TriangleAlert size={15} aria-hidden="true" />
+            {t('profile.deviceConfirmation.unavailable')}
+          </p>
         ) : null}
 
-        {view === 'security' ? (
-          <div className="space-y-7">
-            <section className="rounded-[1.65rem] border border-[color:var(--ui-border-strong)] bg-[color:var(--ui-surface-glass)] p-5 shadow-[0_22px_50px_var(--ui-shadow-soft)] backdrop-blur-3xl sm:p-7">
-              <div className="flex items-start gap-4">
-                <span
-                  className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-[1.2rem] border ${
-                    deviceAuth.isEnrolled
-                      ? 'border-emerald-400/25 bg-emerald-500/10 text-emerald-500'
-                      : 'border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] text-[color:var(--ui-text-secondary)]'
-                  }`}
-                >
-                  <Fingerprint size={25} />
-                </span>
-                <div className="min-w-0">
-                  <p className="text-lg font-semibold tracking-[-0.025em]">{t('profile.deviceConfirmation.title')}</p>
-                  <p className="mt-1 text-sm leading-6 text-[color:var(--ui-text-secondary)]">
-                    {deviceAuth.isEnrolled
-                      ? t('profile.deviceConfirmation.enrolledDescription')
-                      : t('profile.deviceConfirmation.availableDescription')}
-                  </p>
-                </div>
-              </div>
-
-              <div className="mt-6 flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={() => void handleVerifyOrEnroll()}
-                  disabled={!securityAvailable || securityBusy}
-                  className="liquid-glass-selection inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full border border-[color:var(--ui-border-strong)] px-5 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-45 sm:flex-none"
-                >
-                  <KeyRound size={16} />
-                  {securityBusy
-                    ? t('profile.deviceConfirmation.verifying')
-                    : deviceAuth.isEnrolled
-                      ? t('profile.deviceConfirmation.verify')
-                      : t('profile.deviceConfirmation.configure')}
-                </button>
-                {deviceAuth.isEnrolled ? (
-                  <button
-                    type="button"
-                    onClick={handleRemoveCredential}
-                    className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-rose-400/25 bg-rose-500/[0.07] px-5 text-sm font-semibold text-rose-500"
-                  >
-                    <Trash2 size={16} />
-                    {t('profile.deviceConfirmation.remove')}
-                  </button>
-                ) : null}
-              </div>
-
-              {!securityAvailable ? (
-                <p className="mt-4 text-xs leading-5 text-amber-500">
-                  {t('profile.deviceConfirmation.unavailable')}
-                </p>
-              ) : null}
-
-              {securityFeedback ? (
-                <p
-                  className={`mt-4 flex items-start gap-2 text-xs leading-5 ${
-                    securityFeedback.tone === 'success' ? 'text-emerald-500' : 'text-rose-500'
-                  }`}
-                >
-                  {securityFeedback.tone === 'success' ? (
-                    <CheckCircle2 size={15} className="mt-0.5 shrink-0" />
-                  ) : (
-                    <XCircle size={15} className="mt-0.5 shrink-0" />
-                  )}
-                  {securityFeedback.text}
-                </p>
-              ) : null}
-            </section>
-
-            <ProfileGroup title={t('profile.deviceConfirmation.statusGroup')}>
-              <ProfileRow
-                icon={Fingerprint}
-                title={t('profile.deviceConfirmation.passkey')}
-                subtitle={t('profile.deviceConfirmation.passkeySubtitle')}
-                value={deviceAuth.isEnrolled ? t('profile.deviceConfirmation.configured') : t('profile.deviceConfirmation.notConfigured')}
-                tone={deviceAuth.isEnrolled ? 'success' : 'default'}
-              />
-              <ProfileRow
-                icon={ShieldCheck}
-                title={t('profile.deviceConfirmation.authority')}
-                subtitle={t('profile.deviceConfirmation.authoritySubtitle')}
-                value="Home Assistant"
-              />
-            </ProfileGroup>
-          </div>
+        {securityFeedback ? (
+          <p className={`profile-sheet-note ${securityFeedback.tone === 'success' ? 'is-success' : 'is-danger'}`} role="status">
+            {securityFeedback.tone === 'success' ? (
+              <CheckCircle2 size={15} aria-hidden="true" />
+            ) : (
+              <XCircle size={15} aria-hidden="true" />
+            )}
+            {securityFeedback.text}
+          </p>
         ) : null}
+      </GlassSheet>
+
+      <GlassConfirmDialog
+        isOpen={removeOpen}
+        onClose={() => setRemoveOpen(false)}
+        onConfirm={handleRemoveCredential}
+        title={t('profile.deviceConfirmation.removeTitle')}
+        description={t('profile.deviceConfirmation.removePrompt')}
+        confirmLabel={t('profile.deviceConfirmation.remove')}
+        cancelLabel={t('profile.deviceConfirmation.cancel')}
+        icon={<Fingerprint size={22} />}
+        iconTone="danger"
+        confirmTone="danger"
+      />
     </SubPage>
   );
 }

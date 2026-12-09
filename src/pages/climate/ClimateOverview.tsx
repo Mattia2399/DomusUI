@@ -1,5 +1,5 @@
 import { ArrowRight, CalendarDays, Flame, House, Layers3, Snowflake, Sparkles, Thermometer, Wind } from 'lucide-react';
-import { GlassSegmentSelect } from '../../components/ui/GlassSegmentSelect';
+import { GlassSegmented } from '../../components/ui/GlassSegmented';
 import type { ClimateControlMode, ClimateSeason } from './climateModel';
 import { DEMO_ZONE_VIEWS, type DemoZoneView } from './climatePreviewData';
 import { useClimateCopy } from './climateCopy';
@@ -24,7 +24,7 @@ export function ClimateOverview({ mode, season, source, onMode, onSeason, onOpen
       <div aria-hidden="true" className="pointer-events-none absolute -right-20 -top-20 h-64 w-64 rounded-full bg-orange-400/10 blur-3xl" />
       <div className="relative grid gap-6 lg:grid-cols-[0.75fr_1.25fr] lg:items-center">
         <div><div className="flex items-center gap-3"><ClimateIcon icon={SeasonIcon} tone={season === 'cooling' ? 'cool' : 'warm'} /><p className={`text-xs font-semibold uppercase tracking-[0.16em] ${MUTED}`}>{c('houseStatus')}</p></div><h2 className="mt-5 text-3xl font-semibold tracking-[-0.05em] text-[color:var(--ui-text-primary)]">{c(mode === 'auto' ? 'auto' : 'manual')} <span className="text-[color:var(--ui-text-tertiary)]">·</span> {c(season)}</h2><p className={`mt-2 max-w-sm text-sm leading-6 ${MUTED}`}>{c('houseStatusDetail')}</p></div>
-        <div className="grid gap-4 sm:grid-cols-2"><div className="space-y-2"><label className={`block text-xs font-semibold ${MUTED}`}>{c('controlMode')}</label><GlassSegmentSelect ariaLabel={c('controlMode')} value={mode} onChange={onMode} options={[{ value: 'auto', label: c('auto') }, { value: 'manual', label: c('manual') }]} /><p className={`text-xs ${MUTED}`}>{c(mode === 'auto' ? 'autoDetail' : 'manualDetail')}</p></div><div className="space-y-2"><label className={`block text-xs font-semibold ${MUTED}`}>{c('season')}</label><GlassSegmentSelect ariaLabel={c('season')} value={season} onChange={onSeason} options={[{ value: 'heating', label: c('heating') }, { value: 'cooling', label: c('cooling') }, { value: 'off', label: c('off') }]} /><p className={`text-xs ${MUTED}`}>{c('seasonDetail')}</p></div></div>
+        <div className="grid gap-4 sm:grid-cols-2"><div className="space-y-2"><label className={`block text-xs font-semibold ${MUTED}`}>{c('controlMode')}</label><GlassSegmented ariaLabel={c('controlMode')} value={mode} onChange={onMode} options={[{ value: 'auto', label: c('auto') }, { value: 'manual', label: c('manual') }]} /><p className={`text-xs ${MUTED}`}>{c(mode === 'auto' ? 'autoDetail' : 'manualDetail')}</p></div><div className="space-y-2"><label className={`block text-xs font-semibold ${MUTED}`}>{c('season')}</label><GlassSegmented ariaLabel={c('season')} value={season} onChange={onSeason} options={[{ value: 'heating', label: c('heating') }, { value: 'cooling', label: c('cooling') }, { value: 'off', label: c('off') }]} /><p className={`text-xs ${MUTED}`}>{c('seasonDetail')}</p></div></div>
       </div>
     </section>
 

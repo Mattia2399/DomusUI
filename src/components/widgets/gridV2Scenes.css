@@ -1,4 +1,8 @@
-/* The scenes section of a v2 Home: the strip of pills of a room. */
+/*
+ * The scenes section of a v2 Home (docs/design/sezioni/saluto-scene-meteo.html,
+ * 9/12): narrow, round marks with the name under them in a row that scrolls;
+ * from 600 px of section, the pills of a room four to a row.
+ */
 
 .dv-scenes {
   display: flex;
@@ -7,7 +11,7 @@
   flex-direction: column;
   justify-content: center;
   gap: 4px;
-  container-type: size;
+  container: dv-scenes / size;
   color: var(--dv-text);
 }
 
@@ -91,5 +95,84 @@
 @container (max-height: 104px) {
   .dv-scenes-title {
     display: none;
+  }
+}
+
+/* Narrow (the phone): a round mark of 52 with the name under it, no pill. A
+   ring around the mark fills while the scene runs and stays full once it is in place. */
+@container dv-scenes (max-width: 599px) {
+  .dv-scenes-strip {
+    gap: 12px;
+    padding: 5px 4px 1px;
+  }
+
+  .dv-scenes .dv-tile.dv-scene {
+    height: auto;
+    width: 68px;
+    min-width: 0;
+    flex-direction: column;
+    gap: 5px;
+    border: 0;
+    border-radius: 0;
+    padding: 0;
+    background: none;
+    box-shadow: none;
+    text-align: center;
+    overflow: visible;
+  }
+
+  .dv-scenes .dv-scene > .dv-scene-mark {
+    position: relative;
+    height: 52px;
+    width: 52px;
+  }
+
+  .dv-scenes .dv-scene > .dv-scene-mark > svg {
+    height: 23px;
+    width: 23px;
+  }
+
+  .dv-scenes .dv-scene.is-toned > .dv-scene-mark::after {
+    content: '';
+    position: absolute;
+    inset: -4px;
+    border-radius: 50%;
+    background: conic-gradient(rgb(var(--dv-scene-tone)) calc(var(--dv-scene-progress, 0) * 1turn), transparent 0);
+    -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
+    mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
+  }
+
+  .dv-scenes .dv-scene > span:last-child {
+    width: 100%;
+    align-items: center;
+  }
+
+  .dv-scenes .dv-scene > span:last-child > span:first-child {
+    max-width: 100%;
+    font-size: 13px;
+    line-height: 16px;
+  }
+
+  .dv-scenes .dv-scene .dv-status,
+  .dv-scenes .dv-scene-fill {
+    display: none;
+  }
+
+  .dv-scenes .dv-scenes-add > .dv-scene-mark {
+    outline: 1.5px dashed var(--dv-t3);
+    outline-offset: -1.5px;
+  }
+}
+
+/* Wide (tablet and desktop): the pills four to a row, the rest further along the row. */
+@container dv-scenes (min-width: 600px) {
+  .dv-scenes-strip {
+    display: grid;
+    grid-auto-columns: calc((100% - 30px) / 4);
+    grid-auto-flow: column;
+  }
+
+  .dv-scenes .dv-tile.dv-scene {
+    min-width: 0;
   }
 }

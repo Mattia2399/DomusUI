@@ -174,9 +174,8 @@ function createSections(weatherEntityId = ''): DashboardSection[] {
       id: STARTER_TEMPLATE_IDS.scenes,
       kind: 'scenes',
       layout: { i: STARTER_TEMPLATE_IDS.scenes, x: 0, y: 2, w: ROOT_CANVAS_COLS, h: SCENES_SECTION_ROWS },
+      // No background or border: the scenes sit on the page (vetro-comandi.html, 07/12).
       scenes: ['music', 'going-out', 'night', 'movie'],
-      scenesShowBackground: true,
-      scenesShowBorder: true,
     },
   ];
 }
