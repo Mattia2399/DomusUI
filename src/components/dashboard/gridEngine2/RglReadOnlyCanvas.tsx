@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import GridLayout, { type Layout } from 'react-grid-layout/legacy';
+import 'react-grid-layout/css/styles.css';
 import type { GridLayoutItem } from './model';
 import { GRID_ENGINE_LAB_GAP, GRID_ENGINE_LAB_ROW_HEIGHT } from './labFixtures';
 

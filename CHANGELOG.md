@@ -1,5 +1,39 @@
 # Changelog
 
+## 1.6.1-beta.6 - 2026-12-09
+
+### Updates
+
+- Updating Domus from Settings now runs by itself. "Install and restart"
+  asks once, then a full-screen view shows each step as it happens:
+  download with its percentage, restart of Home Assistant, wait for Home
+  Assistant, open the new version. At the end Domus reloads by itself and
+  says "Domus updated to …". If a step stops, it turns red with Close and
+  Retry. People who cannot restart Home Assistant see the update as before.
+- After a restart Home Assistant no longer leaves you on its own page:
+  Domus registers its panel earlier and brings you back as soon as it is
+  ready. This works once Home Assistant has been fully reloaded with this
+  version; the self-running update starts with the update after this one.
+
+### Dashboard
+
+- Only the new Dashboard remains. A Dashboard saved with the old layout
+  starts again from the one suggested for your home (or an empty one, if it
+  was empty) and says so once; first setup and "Restore the initial
+  Dashboard" save the new layout directly.
+- The old cards and the old grid are gone: the Home loads about 60 KB less
+  (compressed) and Rooms about 15 KB less.
+- Attention: a danger banner sits under the top buttons instead of covering
+  them, and on a tablet the Demo label no longer covers "View".
+
+### Panels
+
+- Buttons in device panels are glass, like the controls in the cards: the
+  close button, the round buttons at the bottom, the timer times, − and +,
+  and "back". Containers, sliders and list rows stay flat; the active choice
+  stays filled. The same buttons in the card configurator, "Add" in Edit,
+  Settings and Irrigation change the same way.
+
 ## 1.6.1-beta.5 - 2026-12-09
 
 ### Dashboard

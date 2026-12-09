@@ -28,7 +28,8 @@ import { useDeviceExtras } from '../devices/cards/deviceExtrasContext';
  * (docs/home-cards-grid-engine-2.md §7): the model comes from the same
  * builders the Rooms page uses, the card draws the format of its box, and
  * every action of the card reaches the callback the Home already had (§7.2).
- * A card whose entity the shared cards do not know keeps its Home card.
+ * An entity the shared cards do not know takes the generic card of its kind (point 22: there are no
+ * old cards to fall back on).
  */
 
 export type GridV2DeviceCardProps = WidgetCardCallbacks & {
@@ -44,8 +45,6 @@ export type GridV2DeviceCardProps = WidgetCardCallbacks & {
   sensorBatteryEntity?: MockEntityState;
   houseMembers?: HouseMember[];
   onClick: () => void;
-  /** The Home card, for an entity the shared cards do not know. */
-  fallback: React.ReactNode;
 };
 
 /** A stand-in state for a card without a live entity (a demo card), from what the Home widget knows. */
@@ -83,7 +82,6 @@ export default function GridV2DeviceCard(props: GridV2DeviceCardProps) {
     controlsEnabled,
     sensorHistory,
     onClick,
-    fallback,
   } = props;
   const resolveAssetUrl = useAmbientAssetUrl();
   const entity = entityOf(widget, liveEntity);
@@ -117,8 +115,11 @@ export default function GridV2DeviceCard(props: GridV2DeviceCardProps) {
   }
 
   if (widget.kind === 'switch' || widget.kind === 'fan' || widget.kind === 'humidifier' || widget.kind === 'cover') {
-    const base = toDeviceModel(widget.entityId, entity, { watts: extras?.wattsOf(widget.entityId) ?? null });
-    if (!base) return <>{fallback}</>;
+    const base = toDeviceModel(widget.entityId, entity, {
+      watts: extras?.wattsOf(widget.entityId) ?? null,
+      fallbackKind: widget.kind,
+    });
+    if (!base) return null;
     const model = { ...base, name: name ?? base.name };
     const toggle = widget.kind === 'fan' ? props.onFanToggle : widget.kind === 'humidifier' ? props.onHumidifierToggle : props.onToggleOnly;
     const onAction = run<DeviceAction>((action) => {
@@ -218,8 +219,10 @@ export default function GridV2DeviceCard(props: GridV2DeviceCardProps) {
     const model = toFamilySensorModel(widget.entityId, entity, {
       name,
       battery: props.sensorBatteryEntity && Number.isFinite(battery) ? battery : null,
+      // As the panel of a sensor (panels/entries/sensor.tsx).
+      fallbackFamily: widget.entityId.startsWith('binary_sensor.') ? 'device' : 'measure',
     });
-    if (!model) return <>{fallback}</>;
+    if (!model) return null;
     // The Home keeps the last 24 hours as plain values: spread them over the day.
     const values = sensorHistory ?? [];
     const now = Date.now();
@@ -231,8 +234,12 @@ export default function GridV2DeviceCard(props: GridV2DeviceCardProps) {
   }
 
   if (widget.kind === 'lock' || widget.kind === 'camera') {
-    const base = toSecurityModel(widget.entityId, entity);
-    if (!base) return <>{fallback}</>;
+    // A card without an entity of its domain (a demo card) is drawn as one of its kind.
+    const securityId = widget.entityId.startsWith(`${widget.kind}.`)
+      ? widget.entityId
+      : `${widget.kind}.${widget.entityId.split('.')[1] || widget.id}`;
+    const base = toSecurityModel(securityId, entity);
+    if (!base) return null;
     const picture = widget.kind === 'camera' ? buildCameraCardModel(widget, liveEntity).imageUrl : undefined;
     // The answer of the toggle reaches the ring: false when the unlock waits for a confirmation or a
     // code (utils/lockSecurityPolicy), so the ring stops and does not go on to open the door.
@@ -337,5 +344,5 @@ export default function GridV2DeviceCard(props: GridV2DeviceCardProps) {
     );
   }
 
-  return <>{fallback}</>;
+  return null;
 }

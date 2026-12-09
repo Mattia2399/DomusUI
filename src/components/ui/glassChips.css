@@ -13,7 +13,8 @@
   border: 0;
   border-radius: calc(var(--control-pill-height) / 2);
   padding: 0 16px;
-  background: var(--control-soft);
+  background: var(--control-glass);
+  box-shadow: var(--control-glass-shadow);
   color: var(--control-ink);
   font-size: 14px;
   font-weight: 600;
@@ -30,6 +31,7 @@
 
 .glass-chip.is-on {
   background: var(--control-on);
+  box-shadow: none;
   color: var(--control-on-ink);
 }
 

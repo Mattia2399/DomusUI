@@ -19,7 +19,8 @@ type GridEngineRootRendererSwitchProps = RootRendererGeometry & {
   readonly gestureState?: string;
   readonly gestureActiveId?: string | null;
   readonly gestureVisualOffset?: Readonly<{ x: number; y: number }>;
-  readonly legacyRenderer: (children: ReactNode) => ReactNode;
+  /** Shown while the renderer loads, if it fails, or when it is not enabled. */
+  readonly fallback: ReactNode;
 };
 
 function rendererProps(props: GridEngineRootRendererSwitchProps): GridEngineRootRendererProps {
@@ -72,12 +73,11 @@ export function GridEngineRootRendererSwitch(props: GridEngineRootRendererSwitch
     });
   }, [props.breakpoint, props.enabled, props.layout, unsupportedReason]);
 
-  const legacy = props.legacyRenderer(props.children);
-  if (!props.enabled || validation.valid === false) return legacy;
+  if (!props.enabled || validation.valid === false) return <>{props.fallback}</>;
 
   return (
-    <GridEngineRootRendererBoundary fallback={legacy}>
-      <Suspense fallback={legacy}>
+    <GridEngineRootRendererBoundary fallback={props.fallback}>
+      <Suspense fallback={props.fallback}>
         <LazyGridEngineRootRenderer {...rendererProps(props)} />
       </Suspense>
     </GridEngineRootRendererBoundary>

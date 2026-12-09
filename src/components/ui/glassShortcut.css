@@ -25,7 +25,8 @@
   align-items: center;
   justify-content: center;
   border-radius: 50%;
-  background: var(--control-soft-strong);
+  background: var(--control-glass);
+  box-shadow: var(--control-glass-shadow);
   color: var(--control-ink);
   transition: background 200ms ease, color 200ms ease;
 }
@@ -47,6 +48,7 @@
 
 .glass-shortcut.is-on .glass-shortcut-circle {
   background: var(--control-on);
+  box-shadow: none;
   color: var(--control-on-ink);
 }
 

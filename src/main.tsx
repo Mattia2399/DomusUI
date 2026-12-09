@@ -8,7 +8,6 @@ import { captureAppBase } from './config/publicAssets';
 import { NotificationProvider } from './context/NotificationProvider';
 import { I18nProvider, preloadInitialTranslationCatalog, resolveInitialLocale } from './i18n/I18nProvider';
 import { loadOnboardingTranslations } from './i18n/onboardingTranslations';
-import 'react-grid-layout/css/styles.css';
 import 'react-resizable/css/styles.css';
 import './assets/index.css';
 import './theme/glassTokens.css';

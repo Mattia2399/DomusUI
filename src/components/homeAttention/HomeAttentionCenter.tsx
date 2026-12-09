@@ -337,8 +337,8 @@ export function HomeAttentionCenter({
   const first = items[0];
   const banner = first ? (
     <GlassNotice
-      // Danger stays over the page, as the notice of a new version; the rest sits at the top of the Dashboard.
-      placement={first.severity === 'critical' ? 'over' : 'inline'}
+      // At the top of the Dashboard, in its flow, danger too: fixed over the page it covered the buttons above it.
+      placement="inline"
       icon={<AttentionIcon item={first} />}
       tone={SEVERITY_TONE[first.severity]}
       title={first.title}

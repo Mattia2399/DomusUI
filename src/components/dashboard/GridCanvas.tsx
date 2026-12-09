@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Responsive, type ResponsiveLayouts } from 'react-grid-layout/legacy';
+import type { ResponsiveLayouts } from 'react-grid-layout/legacy';
 import {
   MoreHorizontal,
   Plus,
@@ -117,10 +117,7 @@ import {
   isDashboardStructuralSnapshotAuthoritative,
   type DashboardStructuralLoadSnapshot,
 } from '../../services/dashboardStructuralLoadSnapshot';
-import 'react-grid-layout/css/styles.css';
-import 'react-resizable/css/styles.css';
 
-const ResponsiveGridLayout = Responsive;
 const GRID_ENGINE_2_RUNTIME_RENDER_LOG_PREFIX = '[DomusUI:grid-engine2:runtime-render]';
 type GridBreakpoint = keyof typeof GRID_ENGINE_BREAKPOINTS;
 type GridLayouts = Partial<Record<GridBreakpoint, GridItem[]>>;
@@ -4054,90 +4051,7 @@ export function GridCanvas({
               gestureState={gridEngine2EditorReady ? gridEngine2EditorGesture.state.phase : undefined}
               gestureActiveId={gridEngine2EditorReady ? gridEngine2EditorGesture.state.activeId : undefined}
               gestureVisualOffset={gridEngine2EditorReady ? gridEngine2EditorVisualOffset : undefined}
-              legacyRenderer={(rootChildren) => (
-                <ResponsiveGridLayout
-                  key={`dashboard-grid:${layoutRevision}`}
-                  className={rootGridClassName}
-                  width={Math.max(runtimeGridEffectiveWidth, 1)}
-                  breakpoint={gridEngineActiveBreakpoint}
-                  breakpoints={GRID_ENGINE_BREAKPOINTS}
-                  cols={GRID_ENGINE_COLS}
-                  layouts={liveGridEngineLayouts as ResponsiveLayouts<GridBreakpoint>}
-                  rowHeight={activeGridMetrics.rowHeight}
-                  margin={[activeGridMetrics.horizontalGap, activeGridMetrics.verticalGap]}
-                  containerPadding={GRID_ENGINE_CONTAINER_PADDING}
-                  useCSSTransforms
-                  compactType="vertical"
-                  preventCollision={false}
-                  isDraggable={isEditMode}
-                  isResizable={false}
-                  resizeHandles={[]}
-                  draggableHandle={isCompactEditCardMenuMode ? '.compact-edit-drag-handle' : undefined}
-                  draggableCancel=".builder-grid,.widget-action,.section-action,.react-resizable-handle"
-                  // Breakpoint selection is derived from the observed canvas
-                  // width above. RGL receives that same width, so it will select
-                  // the matching layout without maintaining a second authority.
-                  onDragStart={(_, __, newItem, ___, event) => {
-                    if (!isEditMode) {
-                      return;
-                    }
-                    isCanvasInteractingRef.current = true;
-                    if (isCompactEditCardMenuMode) {
-                      clearCompactDragHoldTimer();
-                      compactDragHoldStartRef.current = null;
-                      if (newItem?.i) {
-                        setCompactDragArmedItemId(newItem.i);
-                      }
-                      setIsCanvasTouchLocked(true);
-                      updateCanvasAutoScroll(getDragEventClientY(event));
-                    }
-                    canvasDragStartItemRef.current = newItem ? ({ ...(newItem as GridItem) }) : null;
-                    hasCanvasDragMovedRef.current = false;
-                    if (newItem?.i) {
-                      focusCanvasOverlayItem(newItem.i);
-                    }
-                  }}
-                  onDrag={(_, __, newItem, ___, event) => {
-                    if (!isEditMode) {
-                      return;
-                    }
-                    updateCanvasAutoScroll(getDragEventClientY(event));
-                    if (hasGridItemMoved(canvasDragStartItemRef.current, newItem as GridItem | undefined)) {
-                      hasCanvasDragMovedRef.current = true;
-                    }
-                  }}
-                  onDragStop={(layout, _oldItem, newItem) => {
-                    if (!isEditMode) {
-                      return;
-                    }
-                    const hasMoved =
-                      hasCanvasDragMovedRef.current ||
-                      hasGridItemMoved(canvasDragStartItemRef.current, newItem as GridItem | undefined);
-                    isCanvasInteractingRef.current = false;
-                    setIsCanvasTouchLocked(false);
-                    stopCanvasAutoScroll();
-                    resetCompactDragHold();
-                    canvasDragStartItemRef.current = null;
-                    hasCanvasDragMovedRef.current = false;
-                    if (!hasMoved) {
-                      return;
-                    }
-                    const committed = updateGridEngineLayouts({
-                      ...liveGridEngineLayouts,
-                      [gridEngineActiveBreakpoint]: layout as GridItem[],
-                    });
-                    commitGridEngineLayouts(committed, layout as GridItem[]);
-                  }}
-                  onLayoutChange={(layout, layouts) => {
-                    if (!isEditMode || !isCanvasInteractingRef.current || !hasCanvasDragMovedRef.current) {
-                      return;
-                    }
-                    updateGridEngineLayouts(layouts as ResponsiveLayouts<GridBreakpoint>);
-                  }}
-                >
-                  {rootChildren}
-                </ResponsiveGridLayout>
-              )}
+              fallback={<div className={rootGridClassName} aria-busy="true" />}
             >
               {sections.map((section) => {
                 const sectionLayoutItem = rootRendererLayoutMap.get(section.id);

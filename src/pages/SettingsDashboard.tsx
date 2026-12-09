@@ -1,3 +1,4 @@
+import { useDomusUpdateDriver } from '../components/updates/useDomusUpdateDriver';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { selectHouseholdPeople } from '../services/houseMembers';
 import {
@@ -562,6 +563,16 @@ export default function SettingsDashboard({
     frontend: __APP_VERSION__,
     running: runningVersionOf(typeof window === 'undefined' ? undefined : window.location.search),
     entity: domusEntry ? { entityId: domusEntry.entityId, installed: domusEntry.installed, latest: domusEntry.latest } : null,
+  });
+  // The update of Domus that runs by itself (docs/design/sezioni/aggiornamento.html): download, restart, new app.
+  useDomusUpdateDriver({
+    entityId: domusEntry?.entityId ?? null,
+    installed: domusEntry?.installed ?? null,
+    inProgress: domusEntry?.inProgress ?? false,
+    percentage: domusEntry?.percentage ?? null,
+    connected: isConnected,
+    callService: onCallService,
+    callApi: onCallApi,
   });
   // Whether the Supervisor runs (get_config components); null until Home Assistant answers, or if it cannot.
   const [haSupervisor, setHaSupervisor] = useState<boolean | null>(null);
@@ -1216,6 +1227,7 @@ export default function SettingsDashboard({
           ? onCallService('homeassistant', 'restart', {})
           : onCallService('hassio', action === 'restartHost' ? 'host_reboot' : 'host_shutdown', {}))}
         onReload={() => window.location.reload()}
+        selfUpdate={Boolean(onCallApi) && domusView.viaHacs && !domusView.needsRestart && !domusView.needsReload}
       />
     </SettingsDetailShell>
   );

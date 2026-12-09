@@ -56,6 +56,7 @@ const loadStarterDashboardPersistence = () =>
   Promise.all([
     import('../../templates/starterDashboardTemplate'),
     import('../../services/dashboardStorage'),
+    import('../../templates/dashboardOfToday'),
   ]);
 
 /** The icon of each kind of device; its colour is the token --sw-cat-<id> of setupWizard.css. */
@@ -337,11 +338,21 @@ export function SetupHomeSteps({
     setOpening(true);
     setOpenError(false);
     try {
-      const [{ createStarterDashboardTemplate }, { saveDashboardLayout }] = await loadStarterDashboardPersistence();
-      const template = start === 'recommended' ? createStarterDashboardTemplate('real', latestHaStatesRef.current) : null;
-      const saved = template
-        ? saveDashboardLayout(template.sections, template.widgets, {}, template.responsiveLayouts, {}, 'real')
-        : saveDashboardLayout([], [], {}, {}, {}, 'real');
+      const [, { saveDashboardLayout }, { createDashboardOfToday, emptyDashboardOfToday }] = await loadStarterDashboardPersistence();
+      // The Dashboard of today, in the new arrangement and sizes (point 22).
+      const dashboard = start === 'recommended'
+        ? await createDashboardOfToday('real', latestHaStatesRef.current)
+        : emptyDashboardOfToday();
+      const saved = saveDashboardLayout(
+        dashboard.sections,
+        dashboard.widgets,
+        dashboard.widgetTypeLayoutOverrides,
+        dashboard.responsiveLayouts,
+        dashboard.widgetLayoutOverrides,
+        'real',
+        dashboard.layoutEngine,
+        dashboard.gridMetricsVersion,
+      );
       if (!saved.ok) {
         setOpenError(true);
         return;
