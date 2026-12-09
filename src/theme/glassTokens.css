@@ -194,6 +194,10 @@
   --control-fill-neutral: #f5f5f7;
   --control-soft: rgb(255 255 255 / 0.11);
   --control-soft-strong: rgb(255 255 255 / 0.17);
+  /* A command (a key, not a container): the A2 glass of the cards, light edge on top and a short
+     shadow, no blur (docs/design/vetro/vetro-pannelli.html A; same values as --dv-ctl-off). */
+  --control-glass: linear-gradient(180deg, rgb(255 255 255 / 0.17), rgb(255 255 255 / 0.09));
+  --control-glass-shadow: inset 0 1px 0 rgb(255 255 255 / 0.2), 0 0 0 0.5px rgb(0 0 0 / 0.5), 0 6px 14px -8px rgb(0 0 0 / 0.6);
   --control-knob: #ffffff;
   --control-ring: #1c1c1e;
   --surface-tint-alpha: 0.2;
@@ -230,6 +234,8 @@
   --control-fill-neutral: #0b0b0f;
   --control-soft: rgb(60 40 20 / 0.08);
   --control-soft-strong: rgb(60 40 20 / 0.13);
+  --control-glass: linear-gradient(180deg, #ffffff, rgb(255 255 255 / 0.72));
+  --control-glass-shadow: inset 0 1px 0 #ffffff, 0 0 0 0.5px rgb(0 0 0 / 0.07), 0 6px 14px -8px rgb(0 0 0 / 0.25);
   --control-knob: #ffffff;
   --control-ring: #ffffff;
   --surface-tint-alpha: 0.24;

@@ -217,15 +217,22 @@ import {
 } from '../../demo/dashboardDemoFixtures';
 import {
   addStarterLightResponsiveLayout,
-  createStarterDashboardTemplate,
   isStarterDashboardTemplate,
 } from '../../templates/starterDashboardTemplate';
 import {
   DASHBOARD_LAYOUT_STORAGE_VERSION,
+  clearDashboardLayout,
   hasSavedDashboardLayout,
   loadDashboardLayout,
   saveDashboardLayout,
 } from '../../services/dashboardStorage';
+import {
+  createDashboardOfToday,
+  emptyDashboardOfToday,
+  gridV2CapabilityIn,
+  isDashboardOfToday,
+  toDashboardOfToday,
+} from '../../templates/dashboardOfToday';
 import type {
   DashboardResponsiveLayouts,
   DashboardGridBreakpoint,
@@ -506,20 +513,6 @@ const loadGridEditorPreviewDialog = () => import('./gridEngine2/GridEditorPrevie
 // Edit Mode only: fetched with the Builder when editing is about to start.
 const loadGridEngineSaveValidation = () => import('./gridEngine2/gridEngineSaveValidation');
 const loadGridEngine2Activation = () => import('./gridEngine2/gridEngine2Activation');
-
-/** What each card can do, from its entity: the new sizes of a card depend on it (gridV2Conversion). */
-function gridV2CapabilityIn(states: MockEntityStateMap) {
-  return (widget: Widget) => {
-    const entity = states[widget.entityId];
-    return resolveGridV2EntityCapability({
-      kind: widget.kind,
-      entityId: widget.entityId,
-      state: entity?.state,
-      rawAttributes: entity?.rawAttributes,
-      entity,
-    });
-  };
-}
 const loadDashboardEditDraftRecoveryModal = () => import('./DashboardEditDraftRecoveryModal');
 
 const ConsumptionDashboardPage = React.lazy(loadConsumptionDashboard);
@@ -6857,17 +6850,10 @@ export function MainBoard() {
     setIsStarterLayoutChoiceBusy(true);
     setStarterLayoutChoiceError(null);
 
-    const emptyDashboard: DashboardLayoutConfiguration = {
-      storageVersion: DASHBOARD_LAYOUT_STORAGE_VERSION,
-      sections: [],
-      widgets: [],
-      widgetTypeLayoutOverrides: {},
-      responsiveLayouts: {},
-      widgetLayoutOverrides: {},
-    };
+    const emptyDashboard = emptyDashboardOfToday();
     const result = effectiveRuntimeMode === 'real'
       ? await haDashboardLayoutPersistence.saveDashboard(emptyDashboard)
-      : saveDashboardLayout([], [], {}, {}, {}, 'demo');
+      : saveDashboardLayout([], [], {}, {}, {}, 'demo', emptyDashboard.layoutEngine, emptyDashboard.gridMetricsVersion);
 
     setIsStarterLayoutChoiceBusy(false);
     if (result.ok === false) {
@@ -6875,31 +6861,15 @@ export function MainBoard() {
       return;
     }
 
-    applyDashboardEditorSnapshot({
-      sections: [],
-      widgets: [],
-      widgetTypeLayoutOverrides: {},
-      responsiveLayouts: {},
-      widgetLayoutOverrides: {},
-    });
+    const { storageVersion: _emptyStorageVersion, ...emptySnapshot } = emptyDashboard;
+    applyDashboardEditorSnapshot(emptySnapshot);
     finishStarterLayoutChoice();
   };
 
   const restoreStarterDashboardTemplate = async () => {
     if (!dashboardSecurity.can('restore_backup')) return;
-    const template = createStarterDashboardTemplate(effectiveRuntimeMode, haStates);
-    const starter: DashboardLayoutConfiguration = {
-      storageVersion: DASHBOARD_LAYOUT_STORAGE_VERSION,
-      sections: template.sections,
-      widgets: template.widgets,
-      widgetTypeLayoutOverrides: {},
-      responsiveLayouts: template.responsiveLayouts,
-      widgetLayoutOverrides: {},
-    };
-    // The Demo goes back to the Demo of today, as when it starts (03/12/2026).
-    const dashboard = effectiveRuntimeMode === 'demo' && GRID_ENGINE_2_STANDARD_EDITOR_ENABLED
-      ? await toDemoOfToday(starter)
-      : starter;
+    // Always the Dashboard of today, in the Demo and in the home (point 22).
+    const dashboard = await createDashboardOfToday(effectiveRuntimeMode, haStatesForUi);
     const result = effectiveRuntimeMode === 'real'
       ? haDashboardLayoutPersistence.loadStatus === 'migration_required'
         ? await haDashboardLayoutPersistence.initializeDashboard(dashboard)
@@ -7026,20 +6996,20 @@ export function MainBoard() {
    * "Fine". A Demo already saved in this browser is not touched. The cards wait for it (a moment), so the
    * old Demo never flashes.
    */
-  const [isDemoSeedPending, setIsDemoSeedPending] = useState(
-    () => effectiveRuntimeMode === 'demo' && GRID_ENGINE_2_STANDARD_EDITOR_ENABLED && !hasSavedDashboardLayout('demo'),
+  // A Demo saved in this browser with the old grid starts again too, from the Demo of today (point 22).
+  const [isOldDemoSaved] = useState(
+    () => effectiveRuntimeMode === 'demo' && hasSavedDashboardLayout('demo') && !isDashboardOfToday(initialLayout),
   );
-  const toDemoOfToday = useCallback(async (dashboard: DashboardLayoutConfiguration) => {
-    const [{ createGridEngine2HomeConfiguration }, { createGridV2DashboardConfiguration }] = await Promise.all([
-      loadGridEngine2Activation(),
-      import('./gridEngine2/gridV2Conversion'),
-    ]);
-    return createGridV2DashboardConfiguration(createGridEngine2HomeConfiguration(dashboard), gridV2CapabilityIn(haStatesForUi));
-  }, [haStatesForUi]);
+  const [isDemoSeedPending, setIsDemoSeedPending] = useState(
+    () => effectiveRuntimeMode === 'demo' && GRID_ENGINE_2_STANDARD_EDITOR_ENABLED && (!hasSavedDashboardLayout('demo') || isOldDemoSaved),
+  );
   useEffect(() => {
     if (!isDemoSeedPending) return undefined;
     let cancelled = false;
-    void toDemoOfToday(authoritativeDashboardLayout)
+    if (isOldDemoSaved) clearDashboardLayout('demo');
+    void (isOldDemoSaved
+      ? createDashboardOfToday('demo', haStatesForUi)
+      : toDashboardOfToday(authoritativeDashboardLayout, haStatesForUi))
       .then((next) => {
         if (cancelled) return;
         const { storageVersion: _storageVersion, ...snapshot } = next;
@@ -7054,6 +7024,53 @@ export function MainBoard() {
     };
     // Once, when the Demo starts.
   }, [isDemoSeedPending]);
+
+  /*
+   * A home Dashboard saved with the old grid or the old sizes starts again from the Dashboard of today
+   * (point 22, 09/12/2026): the recommended one for its devices, or an empty one if it was empty. It waits
+   * for the saved Dashboard and the devices of Home Assistant, then it is saved once. An account that
+   * cannot save sees it the same; the first one who can, saves it.
+   */
+  const oldDashboardReplacedRef = useRef(false);
+  const isLayoutOfToday = isDashboardOfToday({ layoutEngine, gridMetricsVersion });
+  const isHomeLayoutLoaded = haDashboardLayoutPersistence.loadStatus === 'ready' || requiresDashboardLayoutMigration;
+  const hasHomeDevices = isHaConnected && Object.keys(haStatesForUi).length > 0;
+  useEffect(() => {
+    if (effectiveRuntimeMode !== 'real' || isLayoutOfToday || oldDashboardReplacedRef.current) return;
+    if (!isHomeLayoutLoaded || !hasHomeDevices || isEditMode) return;
+    oldDashboardReplacedRef.current = true;
+    const wasEmpty = sections.length === 0 && widgets.length === 0;
+    void (wasEmpty ? Promise.resolve(emptyDashboardOfToday()) : createDashboardOfToday('real', haStatesForUi))
+      .then(async (dashboard) => {
+        const { storageVersion: _storageVersion, ...snapshot } = dashboard;
+        applyDashboardEditorSnapshot(snapshot);
+        if (!dashboardSecurity.can('edit_dashboard')) return;
+        const result = requiresDashboardLayoutMigration
+          ? await haDashboardLayoutPersistence.initializeDashboard(dashboard)
+          : await haDashboardLayoutPersistence.saveDashboard(dashboard);
+        if (result.ok) addNotification('info', t('home.today.replaced'));
+        else console.warn('[DomusUI:dashboard] the Dashboard of today is not saved yet', result);
+      })
+      .catch((error) => {
+        oldDashboardReplacedRef.current = false;
+        console.warn('[DomusUI:dashboard] the old Dashboard stays for now', error);
+      });
+  }, [
+    addNotification,
+    applyDashboardEditorSnapshot,
+    dashboardSecurity,
+    effectiveRuntimeMode,
+    hasHomeDevices,
+    haDashboardLayoutPersistence,
+    haStatesForUi,
+    isEditMode,
+    isHomeLayoutLoaded,
+    isLayoutOfToday,
+    requiresDashboardLayoutMigration,
+    sections.length,
+    t,
+    widgets.length,
+  ]);
 
   const openGridV2Conversion = useCallback(() => {
     if (!isEditMode || !isGridEngine2HomeActive || gridMetricsVersion === 'v2') return;

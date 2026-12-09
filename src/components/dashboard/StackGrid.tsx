@@ -1,5 +1,4 @@
 import React, { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import GridLayout from 'react-grid-layout/legacy';
 import { MoreHorizontal } from 'lucide-react';
 import { useI18n } from '../../i18n/I18nProvider';
 import { WidgetCardRenderer } from '../widgets/CardRenderer';
@@ -2127,76 +2126,18 @@ function StackGridComponent({
           ) : null}
           {isEditMode ? (
             <div className="absolute inset-0 z-30 m-0 h-full w-full p-0">
-              <GridLayout
-                className={`builder-grid relative h-full w-full m-0 p-0 ${isHorizontalStack ? 'horizontal-stack' : ''} is-editing`}
-                width={gridWidth}
-                layout={liveStackLayout}
-                cols={cols}
-                rowHeight={rowHeight}
-                margin={[marginX, marginY]}
-                containerPadding={[stackInsetX, 0]}
-                useCSSTransforms
-                // Saved Stacks are read-only until they return as Groups (legacyStacks.ts).
-                isDraggable={!LEGACY_STACKS_READ_ONLY}
-                isResizable={false}
-                resizeHandles={[]}
-                compactType={overlayCompactType}
-                draggableHandle={isCompactEditCardMenuMode ? '.compact-stack-drag-handle' : undefined}
-                draggableCancel=".widget-action,.react-resizable-handle"
-                onDragStart={(_, item, _newItem, _placeholder, event) => {
-                  isStackInteractingRef.current = true;
-                  const dragged = item as GridItem | undefined;
-                  stackDragStartItemRef.current = dragged ? { ...dragged } : null;
-                  hasStackDragMovedRef.current = false;
-                  draggingStackItemRef.current = dragged ?? null;
-                  if (isCompactEditCardMenuMode) {
-                    clearCompactDragHoldTimer();
-                    compactDragHoldStartRef.current = null;
-                    if (item?.i) {
-                      setCompactDragArmedItemId(item.i);
-                    }
-                    onCompactDragStart?.(event);
-                  }
-                  if (item?.i && !isCompactEditCardMenuMode) {
-                    onSelectWidget(item.i);
-                    onSelectSection(null);
-                  }
-                }}
-                onDrag={(_next, _oldItem, newItem, _placeholder, event) => {
-                  const dragged = newItem as GridItem | undefined;
-                  draggingStackItemRef.current = dragged ?? null;
-                  if (isCompactEditCardMenuMode) {
-                    onCompactDragMove?.(event);
-                  }
-                  if (!hasGridItemMoved(stackDragStartItemRef.current, dragged)) {
-                    return;
-                  }
-                  hasStackDragMovedRef.current = true;
-                }}
-                onDragStop={(next, _oldItem, newItem) => {
-                  const dragged = newItem as GridItem | undefined;
-                  const hasMoved =
-                    hasStackDragMovedRef.current ||
-                    hasGridItemMoved(stackDragStartItemRef.current, dragged);
-                  isStackInteractingRef.current = false;
-                  draggingStackItemRef.current = null;
-                  stackDragStartItemRef.current = null;
-                  hasStackDragMovedRef.current = false;
-                  resetCompactDragHold();
-                  if (isCompactEditCardMenuMode) {
-                    onCompactDragStop?.();
-                  }
-                  if (!hasMoved) {
-                    setStackPreviewLayout(null);
-                    return;
-                  }
-                  commitStackLayout(next as GridItem[]);
-                }}
-                onLayoutChange={(next) => {
-                  if (!isStackInteractingRef.current || !hasStackDragMovedRef.current) {
-                    return;
-                  }
-                  updateStackPreviewLayout(next as GridItem[]);
+              {/* Saved Stacks are read-only until they return as Groups (legacyStacks.ts):
+                  in Modifica their cards sit where they are, with nothing to drag. */}
+              <div
+                className={`builder-grid relative grid h-full w-full m-0 p-0 ${isHorizontalStack ? 'horizontal-stack' : ''} is-editing`}
+                style={{
+                  width: isHorizontalStack ? `${gridWidth}px` : '100%',
+                  gridTemplateColumns: `repeat(${Math.max(1, cols)}, minmax(0, 1fr))`,
+                  gridAutoRows: `${rowHeight}px`,
+                  columnGap: `${marginX}px`,
+                  rowGap: `${marginY}px`,
+                  paddingLeft: `${stackInsetX}px`,
+                  paddingRight: `${stackInsetX}px`,
                 }}
               >
                 {liveStackLayout.map((item) => {
@@ -2221,7 +2162,14 @@ function StackGridComponent({
                         : undefined
                       : overlayWidget?.value ?? 0;
                   return (
-                    <div key={item.i} className="relative h-full w-full m-0 p-0">
+                    <div
+                      key={item.i}
+                      className="relative h-full w-full m-0 p-0"
+                      style={{
+                        gridColumn: `${Math.max(0, Math.round(item.x)) + 1} / span ${Math.max(1, Math.round(item.w))}`,
+                        gridRow: `${Math.max(0, Math.round(item.y)) + 1} / span ${Math.max(1, Math.round(item.h))}`,
+                      }}
+                    >
                       {overlayRuntimeWidget ? (
                         <div className="pointer-events-none absolute inset-0 m-0 h-full w-full overflow-hidden">
                           <WidgetCardRenderer
@@ -2361,7 +2309,7 @@ function StackGridComponent({
                     </div>
                   );
                 })}
-              </GridLayout>
+              </div>
             </div>
           ) : null}
         </div>

@@ -201,6 +201,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: DomusConfigEntry) -> boo
     calendar_started = False
     waste_collection_started = False
     try:
+        # The panel first: while Home Assistant starts, a page on the Domus panel stays there instead
+        # of being sent to the default panel until Domus has finished loading.
+        await panel_custom.async_register_panel(hass=hass, **panel_options)
         runtime_started = True
         await runtime.async_setup()
         domain_data["runtime"] = runtime
@@ -225,7 +228,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: DomusConfigEntry) -> boo
         await _async_setup_access(hass, entry_data)
         await _async_setup_house(hass, entry_data)
         await _async_setup_climate(hass, entry_data)
-        await panel_custom.async_register_panel(hass=hass, **panel_options)
         domain_data["irrigation_manager"] = manager
         domain_data["calendar_manager"] = calendar_manager
         domain_data["waste_collection_manager"] = waste_collection_manager

@@ -1,0 +1,149 @@
+/* The update that runs by itself, variant A: the whole screen (docs/design/sezioni/aggiornamento.html). */
+.domus-update-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  overflow-y: auto;
+  background: var(--ui-bg-grouped, var(--ui-bg-canvas));
+  padding: max(24px, env(safe-area-inset-top, 0px)) max(20px, env(safe-area-inset-right, 0px)) max(24px, env(safe-area-inset-bottom, 0px)) max(20px, env(safe-area-inset-left, 0px));
+  color: var(--ui-text-primary);
+  font-family: var(--ui-font-system);
+}
+
+.domus-update-screen::before {
+  content: '';
+  position: absolute;
+  inset: -20% -20% auto;
+  height: 420px;
+  background: radial-gradient(40% 60% at 50% 40%, rgb(var(--ui-accent-rgb) / 0.18), transparent 70%);
+  pointer-events: none;
+}
+
+.domus-update-body {
+  position: relative;
+  width: 100%;
+  max-width: 440px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.domus-update-hero {
+  display: grid;
+  place-items: center;
+  gap: 10px;
+  text-align: center;
+}
+
+.domus-update-badge {
+  display: grid;
+  place-items: center;
+  width: 76px;
+  height: 76px;
+  border-radius: 22px;
+  background: var(--ui-accent);
+  color: var(--ui-accent-contrast);
+  box-shadow: 0 14px 30px -12px rgb(var(--ui-accent-rgb) / 0.6);
+}
+
+.domus-update-badge.is-failed {
+  background: var(--ui-danger);
+  color: var(--ui-danger-contrast);
+  box-shadow: none;
+}
+
+.domus-update-hero h2 {
+  margin: 4px 0 0;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.domus-update-hero p,
+.domus-update-hint {
+  margin: 0;
+  max-width: 34ch;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--ui-text-secondary);
+}
+
+.domus-update-hint {
+  max-width: none;
+  text-align: center;
+  font-size: 13px;
+}
+
+.domus-update-meter {
+  display: block;
+  height: 6px;
+  margin-top: 8px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--ui-fill-secondary);
+}
+
+.domus-update-meter > span {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--ui-accent);
+  transition: width 0.4s ease;
+}
+
+.domus-update-step-empty {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 2px var(--ui-fill-secondary);
+}
+
+.domus-update-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+/* "Domus aggiornato a …": a moment at the bottom, then nothing. */
+.domus-update-done {
+  position: fixed;
+  left: 50%;
+  bottom: max(24px, calc(env(safe-area-inset-bottom, 0px) + 16px));
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100vw - 32px);
+  transform: translateX(-50%);
+  padding: 8px 16px 8px 8px;
+  border-radius: 22px;
+  background: var(--ui-surface-glass);
+  box-shadow: 0 0 0 0.5px var(--ui-separator), 0 10px 28px -14px var(--ui-glass-shadow);
+  -webkit-backdrop-filter: blur(22px) saturate(1.8);
+  backdrop-filter: blur(22px) saturate(1.8);
+  color: var(--ui-text-primary);
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.domus-update-done-icon {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: var(--ui-success);
+  color: var(--fn-on-fill);
+}
+
+/* On a phone the tab bar sits at the bottom: the message goes just above it. */
+@media (max-width: 767px) {
+  .domus-update-done {
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 100px);
+  }
+}

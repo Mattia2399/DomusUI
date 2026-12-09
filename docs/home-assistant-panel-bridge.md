@@ -548,6 +548,73 @@ const isValidWsMessage = (message) => {
     isValidService(message.domain, message.service, message.service_data ?? {});
 };
 
+// After an update Domus restarts Home Assistant (ha-panel-restart-pending). While it starts again the Domus
+// panel is missing for a while and Home Assistant opens its own page: once Home Assistant runs again with
+// the panel, a real navigation brings the person back to Domus. The mark lives in sessionStorage, so
+// this tab only, for ten minutes at most.
+const RESTART_RETURN_KEY = "domusos.returnAfterRestart";
+const RESTART_RETURN_MS = 10 * 60 * 1000;
+let restartReturnTimer = null;
+
+const readRestartReturn = () => {
+  try {
+    const mark = JSON.parse(window.sessionStorage.getItem(RESTART_RETURN_KEY) || "null");
+    if (!isRecord(mark) || typeof mark.path !== "string" || !mark.path.startsWith("/")) return null;
+    if (typeof mark.until !== "number" || mark.until < Date.now()) return null;
+    return mark;
+  } catch {
+    return null;
+  }
+};
+
+const writeRestartReturn = (mark) => {
+  try {
+    if (mark) window.sessionStorage.setItem(RESTART_RETURN_KEY, JSON.stringify(mark));
+    else window.sessionStorage.removeItem(RESTART_RETURN_KEY);
+  } catch {
+    // Without sessionStorage the person comes back to Domus by hand, as before.
+  }
+};
+
+const stopRestartReturn = () => {
+  writeRestartReturn(null);
+  if (restartReturnTimer !== null) window.clearInterval(restartReturnTimer);
+  restartReturnTimer = null;
+};
+
+const checkRestartReturn = () => {
+  const mark = readRestartReturn();
+  if (!mark) {
+    stopRestartReturn();
+    return;
+  }
+  const hass = document.querySelector("home-assistant")?.hass;
+  const running = Boolean(hass && hass.connected !== false && hass.config?.state === "RUNNING");
+  // First Home Assistant must go away: until then nothing has restarted.
+  if (!mark.down) {
+    if (!running) writeRestartReturn({ ...mark, down: true });
+    return;
+  }
+  const panelPath = mark.path.split("/")[1] || "";
+  if (!running || !isRecord(hass.panels) || !hass.panels[panelPath]) return;
+  const onDomus = window.location.pathname.split("/")[1] === panelPath;
+  stopRestartReturn();
+  if (!onDomus) window.location.assign(mark.path);
+};
+
+const watchRestartReturn = () => {
+  if (restartReturnTimer !== null || !readRestartReturn()) return;
+  restartReturnTimer = window.setInterval(checkRestartReturn, 1000);
+};
+
+const rememberRestartReturn = () => {
+  writeRestartReturn({ path: window.location.pathname, until: Date.now() + RESTART_RETURN_MS, down: false });
+  watchRestartReturn();
+};
+
+// A page loaded again in the middle of a restart keeps watching.
+watchRestartReturn();
+
 class HaDashboardBuilderPanel extends HTMLElement {
   constructor() {
     super();
@@ -739,6 +806,11 @@ class HaDashboardBuilderPanel extends HTMLElement {
       return;
     }
 
+    if (payload.type === "ha-panel-restart-pending") {
+      rememberRestartReturn();
+      return;
+    }
+
     if (payload.type === "ha-panel-navigate-home") {
       if (this._isNavigatingHome) return;
       this._isNavigatingHome = true;
@@ -871,6 +943,7 @@ customElements.define("ha-dashboard-builder-panel", HaDashboardBuilderPanel);
   - `ha-panel-ready`
   - `ha-panel-request-sync`
   - `ha-panel-navigate-home`
+  - `ha-panel-restart-pending`
   - `ha-panel-call-service`
   - `ha-panel-call-api`
   - `ha-panel-subscribe-api`
@@ -911,6 +984,10 @@ La destinazione è risolta in questo ordine:
 4. `/lovelace` come ultima compatibilità per frontend molto vecchi o payload incompleti.
 
 Se il contenitore o `navigate()` non sono disponibili, oppure il router genera un errore sincrono, il bridge usa `window.location.assign(targetPath)`. Il fallback forza una navigazione reale e non simula mai il router tramite `history.pushState`, `history.replaceState` o eventi `location-changed` manuali. Una guardia locale scarta i doppi tap mentre la navigazione è in corso.
+
+## Ritorno a Domus dopo il riavvio
+
+Domus manda `ha-panel-restart-pending` subito prima di riavviare Home Assistant per un aggiornamento. Mentre Home Assistant riparte, il pannello di Domus manca per qualche secondo e Home Assistant apre la sua pagina. Il bridge ricorda in `sessionStorage` (solo questa scheda, al massimo 10 minuti) il percorso del pannello e controlla ogni secondo: prima aspetta che Home Assistant si disconnetta, poi che torni `RUNNING` con il pannello di Domus registrato. A quel punto, se la pagina non è più Domus, fa una navigazione reale (`window.location.assign`) al percorso salvato, che carica anche il bridge e l'app della versione nuova. Come per `ha-panel-navigate-home`, il router di Home Assistant non viene mai simulato.
 
 L'iframe di Domus ha `allow="fullscreen; screen-wake-lock"`: la [modalità Kiosk](device-kiosk.md) può chiedere lo schermo intero e lo schermo acceso per Domus stessa, senza toccare il frontend di Home Assistant.
 

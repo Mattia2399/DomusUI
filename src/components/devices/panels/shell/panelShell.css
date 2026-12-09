@@ -216,7 +216,8 @@
   justify-content: center;
   border: 0;
   border-radius: 50%;
-  background: var(--control-soft-strong);
+  background: var(--control-glass);
+  box-shadow: var(--control-glass-shadow);
   color: var(--control-ink);
   cursor: pointer;
   touch-action: manipulation;
@@ -234,6 +235,7 @@
 /* On, it has the colour of the device; off, it is glass. */
 .panel-header-action.is-on {
   background: var(--device-accent);
+  box-shadow: none;
   color: var(--device-accent-ink);
 }
 
@@ -242,6 +244,7 @@
 .panel-header-action.is-pause,
 .panel-header-action.is-add {
   background: var(--control-on);
+  box-shadow: none;
   color: var(--control-on-ink);
 }
 
@@ -283,7 +286,8 @@
   border: 0;
   border-radius: 16px;
   padding: 0 14px 0 9px;
-  background: var(--control-soft);
+  background: var(--control-glass);
+  box-shadow: var(--control-glass-shadow);
   color: var(--control-ink);
   font-size: 13px;
   font-weight: 600;
@@ -409,7 +413,8 @@
   justify-content: center;
   border: 0;
   border-radius: 50%;
-  background: var(--control-soft);
+  background: var(--control-glass);
+  box-shadow: var(--control-glass-shadow);
   color: var(--control-ink);
   cursor: pointer;
   touch-action: manipulation;

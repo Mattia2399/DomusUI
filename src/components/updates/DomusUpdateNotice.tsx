@@ -1,10 +1,16 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { HaEntityRegistryEntry } from '../../services/haRegistryPresentation';
 import type { MockEntityStateMap } from '../../types/ha';
-import { domusUpdateView, isDomusUpdateEntity, runningVersionOf } from '../../services/domusUpdate';
+import { domusUpdateView, isDomusUpdateEntity, runningVersionOf, sameVersion } from '../../services/domusUpdate';
+import { settleDomusUpdate, useDomusUpdateFlow } from '../../services/domusUpdateFlow';
 
 // The notice itself (glass, icons, words) loads only when there is something to say.
 const DomusUpdateNoticeView = React.lazy(() => import('./DomusUpdateNoticeView'));
+// The update that runs by itself: loaded before it starts (preloadDomusUpdateProgress), so it never waits
+// for files that the download has just replaced.
+const loadDomusUpdateProgress = () => import('./DomusUpdateProgress');
+const DomusUpdateProgress = React.lazy(loadDomusUpdateProgress);
+export const preloadDomusUpdateProgress = () => loadDomusUpdateProgress();
 
 const DISMISSED_KEY = 'domus.updateNotice.dismissed';
 
@@ -52,7 +58,29 @@ export type DomusUpdateNoticeProps = {
  */
 export function DomusUpdateNotice({ haStates, entityRegistry, canManageSystem, onOpenUpdates }: DomusUpdateNoticeProps) {
   const [dismissed, setDismissed] = useState(readDismissed);
+  const flow = useDomusUpdateFlow();
+  // The new version on screen ends the update, whatever step the page that started it had reached.
+  // The steps run on Aggiornamenti e diagnostica (useDomusUpdateDriver): a page that reloaded in the
+  // middle opens it again, under the progress screen.
+  const reopenedRef = useRef(false);
+  // Not when the new version is already on screen: that ends the update just below, on the Home.
+  const running = Boolean(flow && flow.step !== 'done' && flow.step !== 'open' && !sameVersion(__APP_VERSION__, flow.target));
+  useEffect(() => {
+    if (!running || reopenedRef.current) return;
+    reopenedRef.current = true;
+    onOpenUpdates();
+  }, [onOpenUpdates, running]);
+  useEffect(() => {
+    if (flow) settleDomusUpdate(__APP_VERSION__, runningVersionOf(typeof window === 'undefined' ? undefined : window.location.search));
+  }, [flow]);
   const domus = domusUpdateOnScreen(haStates, entityRegistry, typeof window === 'undefined' ? undefined : window.location.search);
+  if (flow) {
+    return (
+      <React.Suspense fallback={null}>
+        <DomusUpdateProgress flow={flow} />
+      </React.Suspense>
+    );
+  }
   const kind = domus.needsRestart && canManageSystem ? 'restart' : domus.needsReload ? 'reload' : null;
   if (!kind) return null;
   const key = `${kind}:${domus.installed ?? domus.current ?? ''}`;

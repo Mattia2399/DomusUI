@@ -54,7 +54,8 @@
   border: 0;
   border-radius: calc(var(--control-pill-height-dialog) / 2);
   padding: 0 14px;
-  background: var(--control-soft-strong);
+  background: var(--control-glass);
+  box-shadow: var(--control-glass-shadow);
   color: inherit;
   font-size: 13px;
   font-weight: 600;
@@ -64,6 +65,7 @@
 
 .panel-state-actions > button {
   background: var(--control-on);
+  box-shadow: none;
   color: var(--control-on-ink);
 }
 

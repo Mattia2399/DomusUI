@@ -47,7 +47,8 @@
 }
 
 .glass-btn-soft {
-  background: var(--control-soft);
+  background: var(--control-glass);
+  box-shadow: var(--control-glass-shadow);
   color: var(--control-ink);
 }
 
@@ -89,6 +90,7 @@
 
 .glass-btn-soft.is-on {
   background: var(--control-on);
+  box-shadow: none;
   color: var(--control-on-ink);
 }
 
@@ -122,8 +124,8 @@
 
 /* The quiet pill: a second command beside the colour of the page ("Disinserisci" when armed). */
 .glass-btn-pill.is-quiet {
-  background: var(--control-track);
-  box-shadow: none;
+  background: var(--control-glass);
+  box-shadow: var(--control-glass-shadow);
   color: var(--ui-text-primary);
 }
 

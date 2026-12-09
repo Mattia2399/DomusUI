@@ -5,7 +5,8 @@ import {
   useOnboardingTranslations,
   type OnboardingTranslationKey,
 } from '../../i18n/onboardingTranslations';
-import { SetupActionButton, SetupBackdrop, SetupSecondaryButton } from './OnboardingGlass';
+import { GlassButton } from '../ui/GlassButton';
+import { SetupActionButton, SetupBackdrop } from './OnboardingGlass';
 
 /*
  * The page of the Demo that asks to connect the home (Sicurezza, Consumi…): a file of its own, so that the
@@ -39,7 +40,7 @@ export function DemoLockedRoute({ pathname, onConnect }: { pathname: string; onC
         <div className="mt-6 text-[10px] font-semibold uppercase tracking-[0.2em] text-[color:var(--ui-warning)]">{ot('demoLocked.label')}</div>
         <h1 className="mt-3 text-3xl font-semibold tracking-[-0.04em] text-[color:var(--ui-text-primary)]">{ot('demoLocked.title')}</h1>
         <p className="mt-3 text-sm leading-6 text-[color:var(--ui-text-secondary)]">{ot('demoLocked.description', { section: sectionName })}</p>
-        <div className="mt-8 flex w-full flex-col-reverse justify-center gap-2 sm:w-auto sm:flex-row"><SetupSecondaryButton onClick={() => window.location.assign('/home')}>{ot('demoLocked.back')}</SetupSecondaryButton><SetupActionButton onClick={onConnect}>{ot('demoLocked.connect')}</SetupActionButton></div>
+        <div className="mt-8 flex w-full flex-col-reverse justify-center gap-2 sm:w-auto sm:flex-row"><GlassButton variant="soft" size="lg" className="!h-12 !rounded-full px-5 text-sm" onClick={() => window.location.assign('/home')}>{ot('demoLocked.back')}</GlassButton><SetupActionButton onClick={onConnect}>{ot('demoLocked.connect')}</SetupActionButton></div>
       </section>
     </SetupBackdrop>
   );

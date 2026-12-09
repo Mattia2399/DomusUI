@@ -17,6 +17,14 @@
   }
 }
 
+/* A tablet in the Demo: the "Demo · Collega la tua casa" badge sits at the top right, over the
+   Dashboard (no right column yet): the banner starts under it, so it never covers "Vedi". */
+@media (min-width: 768px) and (max-width: 1023px) {
+  body:has(.demo-connect-badge) .attention-banner {
+    padding-top: 36px;
+  }
+}
+
 .attention-banner:empty {
   display: none;
 }

@@ -3,6 +3,8 @@ import { Clock, Cpu, DownloadCloud, ExternalLink, HardDrive, House, MemoryStick,
 import { useI18n } from '../../i18n/I18nProvider';
 import { useSensitiveActionGate } from '../../security/SensitiveActionGate';
 import type { DomusUpdateView } from '../../services/domusUpdate';
+import { startDomusUpdate } from '../../services/domusUpdateFlow';
+import { preloadDomusUpdateProgress } from '../updates/DomusUpdateNotice';
 import { GlassButton } from '../ui/GlassButton';
 import { GlassList } from '../ui/GlassList';
 import { GlassListRow } from '../ui/GlassListRow';
@@ -61,6 +63,11 @@ export type SettingsSystemPageProps = {
   onPower: (action: Power) => Promise<boolean>;
   /** Reloads the page on screen (a newer Domus runs). */
   onReload: () => void;
+  /**
+   * The update of Domus runs by itself (docs/design/sezioni/aggiornamento.html): download, restart of
+   * Home Assistant, the new app. Without it, or without the right to restart, Domus only downloads.
+   */
+  selfUpdate?: boolean;
 };
 
 type Sheet = { kind: 'update'; id: string; step: 'main' | 'confirm' } | { kind: 'skipped' } | { kind: 'upToDate' };
@@ -80,6 +87,7 @@ export function SettingsSystemPage({
   onRefreshSensors,
   onPower,
   onReload,
+  selfUpdate = false,
 }: SettingsSystemPageProps) {
   const { t } = useI18n();
   const gate = useSensitiveActionGate();
@@ -109,6 +117,29 @@ export function SettingsSystemPage({
     (inSheet ? setSheetNotice : setNotice)({ tone: ok ? 'ok' : 'error', text: ok ? done : failed });
     setBusy(null);
     return ok;
+  };
+
+  // One confirmation for everything, the restart included: it is asked like any restart.
+  const installAndRestart = async (item: SystemUpdateItem) => {
+    if (busy || !item.latest) return;
+    const allowed = await gate.authorize({
+      action: 'restart_home_assistant',
+      capability: 'restart_home_assistant',
+      title: t('settings.ha.sys.installTitle', { title: 'Domus', version: item.latest }),
+      description: t('settings.ha.sys.flow.confirmNote'),
+    });
+    if (!allowed) return;
+    setBusy(`install:${item.entityId}`);
+    try {
+      await preloadDomusUpdateProgress();
+    } catch {
+      setBusy(null);
+      setSheetNotice({ tone: 'error', text: t('settings.updates.installFailed') });
+      return;
+    }
+    setBusy(null);
+    setSheet(null);
+    startDomusUpdate(item.latest, domus.installed ?? domus.current);
   };
 
   const install = async (item: SystemUpdateItem) => {
@@ -234,13 +265,14 @@ export function SettingsSystemPage({
   const updateSheet = (item: SystemUpdateItem, step: 'main' | 'confirm') => {
     const isDomus = item.entityId === domus.entityId;
     const installing = busy === `install:${item.entityId}`;
+    const selfRunning = isDomus && selfUpdate && canRestart;
     if (step === 'confirm') {
       return (
         <>
           <GlassList
             caption={t('settings.ha.sys.installTitle', { title: isDomus ? 'Domus' : item.title, version: item.latest })}
             ariaLabel={t('settings.ha.sys.install')}
-            footer={isDomus ? t('settings.ha.sys.installNoteDomus', { version: item.latest }) : t('settings.ha.sys.installNote')}
+            footer={selfRunning ? t('settings.ha.sys.flow.confirmNote') : isDomus ? t('settings.ha.sys.installNoteDomus', { version: item.latest }) : t('settings.ha.sys.installNote')}
           >
             <GlassListRow
               title={isDomus ? t('settings.ha.sys.domusVersion', { version: item.latest }) : item.title}
@@ -262,9 +294,9 @@ export function SettingsSystemPage({
             <GlassButton variant="pill" size="compact" className="is-quiet flex-1" disabled={installing} onClick={() => setSheet({ kind: 'update', id: item.entityId, step: 'main' })}>
               {t('settings.ha.sys.cancel')}
             </GlassButton>
-            <GlassButton variant="pill" size="compact" className="flex-1" pending={installing} disabled={installing || !connected} onClick={() => void install(item)}>
+            <GlassButton variant="pill" size="compact" className="flex-1" pending={installing} disabled={installing || !connected} onClick={() => void (selfRunning ? installAndRestart(item) : install(item))}>
               {installing ? <GlassLoader size="sm" /> : null}
-              {t('settings.ha.sys.install')}
+              {selfRunning ? t('settings.ha.sys.flow.installRestart') : t('settings.ha.sys.install')}
             </GlassButton>
           </div>
         </>

@@ -155,9 +155,10 @@ function humidifierStateOf(entity: MockEntityState | undefined): HumidifierState
 export function toDeviceModel(
   entityId: string,
   entity: MockEntityState | undefined,
-  options: { watts?: number | null } = {},
+  options: { watts?: number | null; fallbackKind?: DeviceKind } = {},
 ): DeviceModel | null {
-  const kind = deviceKindOf(entityId, entity);
+  // fallbackKind: a Home card of a kind whose entity is of another domain (a switch on a script…).
+  const kind = deviceKindOf(entityId, entity) ?? options.fallbackKind ?? null;
   if (!kind) return null;
   const state = `${entity?.state ?? ''}`.trim().toLowerCase();
   const cover = kind === 'cover' ? coverStateOf(entity) : null;
