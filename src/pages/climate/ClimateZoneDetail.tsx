@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Clock3, Fan, Flame, Radio, Snowflake, Thermometer, TriangleAlert, type LucideIcon } from 'lucide-react';
-import GlassModal from '../../components/ui/GlassModal';
-import { GlassSegmentSelect } from '../../components/ui/GlassSegmentSelect';
+import { GlassSheet } from '../../components/ui/GlassSheet';
+import { GlassSegmented } from '../../components/ui/GlassSegmented';
 import { DEMO_CLIMATE_SYSTEM, type DemoZoneView } from './climatePreviewData';
 import { useClimateCopy, type ClimateCopyKey } from './climateCopy';
 import { ZONE_NAME_KEY } from './ClimateZoneCard';
@@ -40,7 +40,7 @@ function DetailBody({ view }: { view: DemoZoneView }) {
     </div>
 
     <section className="space-y-3"><ClimateSectionHeading title={c('zoneMode')} detail={c('manualZoneDetail')} />
-      <GlassSegmentSelect<'house' | 'manual'> ariaLabel={c('zoneMode')} value={zoneMode} onChange={setZoneMode} options={[{ value: 'house', label: c('followsHouse') }, { value: 'manual', label: c('manualZone') }]} />
+      <GlassSegmented<'house' | 'manual'> ariaLabel={c('zoneMode')} value={zoneMode} onChange={setZoneMode} options={[{ value: 'house', label: c('followsHouse') }, { value: 'manual', label: c('manualZone') }]} />
     </section>
 
     <section className="space-y-3"><ClimateSectionHeading title={c('temperatureReference')} detail={c('temperatureReferenceDetail')} />
@@ -77,7 +77,7 @@ function DetailBody({ view }: { view: DemoZoneView }) {
 
 export function ClimateZoneDetail({ view, onClose }: { view: DemoZoneView | null; onClose: () => void }) {
   const { c } = useClimateCopy();
-  return <GlassModal isOpen={view !== null} onClose={onClose} title={view ? c(ZONE_NAME_KEY[view.zone.id]) : c('zoneDetail')} description={c('previewBanner')} variant="responsive" size="xl">
+  return <GlassSheet layout="auto" isOpen={view !== null} onClose={onClose} title={view ? c(ZONE_NAME_KEY[view.zone.id]) : c('zoneDetail')} detail={c('previewBanner')}>
     {view && <DetailBody key={view.zone.id} view={view} />}
-  </GlassModal>;
+  </GlassSheet>;
 }

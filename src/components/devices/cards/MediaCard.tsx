@@ -4,7 +4,7 @@ import { clsx } from 'clsx';
 import { useDevicesTranslations } from '../../../i18n/devicesTranslations';
 import { formatMediaTime, mediaPositionNow, type MediaAction, type MediaModel } from '../model/media';
 import { CardFrame, CardHead } from './CardFrame';
-import { DeviceCardShell, deviceCardSize, type DeviceCardFormat } from './DeviceCardShell';
+import { DeviceCardShell, deviceCardRows, deviceCardSize, type DeviceCardFormat } from './DeviceCardShell';
 import { ScrollingName } from './ScrollingName';
 import '../theme/devices.css';
 
@@ -17,6 +17,8 @@ import '../theme/devices.css';
  * (docs/design-reference/CoreCards.dc.html): Mini U×2 the artwork and the
  * title, its icon plays or pauses; Standard U×4 the position and the controls;
  * Expanded W×4 the artwork on the left, the position and the controls.
+ * W×3 (128 px) a square artwork, the title, the position and the controls:
+ * the source and the times stay in the player.
  */
 
 /** The time, every second while something plays, for the position. */
@@ -382,6 +384,8 @@ export function MediaCard({ model, pictureUrl, format, editing = false, selected
     );
   }
 
+  // W×3: no source, no times.
+  const short = deviceCardRows(format) === 3;
   return frame(
     <>
       <MediaArt model={model} pictureUrl={pictureUrl} className="dv-media-art is-large" />
@@ -389,9 +393,9 @@ export function MediaCard({ model, pictureUrl, format, editing = false, selected
         <CardHead
           name={title}
           nameNode={<ScrollingName name={title} still={editing} />}
-          status={[artist, model.app].filter(Boolean).join(' · ') || model.name}
+          status={short ? artist ?? model.name : [artist, model.app].filter(Boolean).join(' · ') || model.name}
           oneLine
-          aside={(
+          aside={short ? undefined : (
             <span className="dv-media-source">
               <MediaKindIcon model={model} size={12} />
               {model.source ?? model.name}
@@ -400,7 +404,7 @@ export function MediaCard({ model, pictureUrl, format, editing = false, selected
         />
         <span className="flex flex-col gap-1">
           {progress}
-          {position !== null && model.duration ? (
+          {!short && position !== null && model.duration ? (
             <span className="dv-axis">
               <span>{formatMediaTime(position)}</span>
               <span>{formatMediaTime(model.duration)}</span>

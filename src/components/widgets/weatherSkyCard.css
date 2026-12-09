@@ -1,0 +1,162 @@
+/*
+ * The Meteo card of the Dashboard (docs/design/sezioni/saluto-scene-meteo.html, B, 9/12):
+ * the sky of the hour behind (the --wx-sky-* tokens, shared with the panel), everything in
+ * white on it. The queries read the box inside the 14 px padding: Mini under 120 px of
+ * height, Larga from 300 px of width and 150 of height.
+ */
+
+.wx-card {
+  display: flex;
+  height: 100%;
+  min-width: 0;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  overflow: hidden;
+  border-radius: 24px;
+  padding: 14px;
+  background: var(--wx-sky-cloud);
+  color: var(--fn-on-fill);
+  container: wx-card / size;
+}
+
+.wx-card[data-sky='day'] { background: var(--wx-sky-day); }
+.wx-card[data-sky='rain'] { background: var(--wx-sky-rain); }
+.wx-card[data-sky='night'] { background: var(--wx-sky-night); }
+.wx-card[data-sky='storm'] { background: var(--wx-sky-storm); }
+.wx-card[data-sky='snow'] { background: var(--wx-sky-snow); }
+
+.wx-card-head {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 12px;
+}
+
+/* A sign, not a command: flat, as on sensors (DESIGN.md §4). */
+.wx-card-icon {
+  display: flex;
+  height: 40px;
+  width: 40px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--fn-on-fill) 20%, transparent);
+}
+
+.wx-card[data-sky='day'] .wx-card-icon {
+  color: var(--wx-sky-sun);
+}
+
+.wx-card-names {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.wx-card-name {
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.wx-card-sub {
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: color-mix(in srgb, var(--fn-on-fill) 80%, transparent);
+}
+
+.wx-card-mini-temp {
+  display: none;
+}
+
+.wx-card-body {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: end;
+  gap: 12px;
+}
+
+.wx-card-now {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.wx-card-big {
+  font-size: 40px;
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.wx-card-slots {
+  display: none;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.wx-card-slots li {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.wx-card-slot-name {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: color-mix(in srgb, var(--fn-on-fill) 80%, transparent);
+}
+
+.wx-card-slots em {
+  min-height: 14px;
+  font-size: 11px;
+  font-style: normal;
+  color: var(--wx-sky-rain-ink);
+}
+
+/* Mini: one row, the temperature before the name. */
+@container wx-card (max-height: 91px) {
+  .wx-card-head {
+    margin-block: auto;
+  }
+
+  .wx-card-body {
+    display: none;
+  }
+
+  .wx-card-mini-temp {
+    display: inline;
+  }
+}
+
+/* Larga: the next hours, or days, beside the temperature. */
+@container wx-card (min-width: 272px) and (min-height: 122px) {
+  .wx-card-body {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+  }
+
+  .wx-card-slots {
+    display: grid;
+  }
+}

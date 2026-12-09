@@ -4,6 +4,7 @@ import { Check } from 'lucide-react';
 import { usePanelPreload } from '../panels/panelPreload';
 import type { PanelKind } from '../panels/registry';
 import type { DeviceCardFormat } from './DeviceCardShell';
+import { statusLine } from './TailStatus';
 import '../theme/devices.css';
 import '../theme/cardSizes.css';
 
@@ -159,7 +160,7 @@ export function CardHead({
       {icon}
       <span className="dv-size-text">
         {nameNode ?? <span className={clsx('dv-name', oneLine && 'dv-name-1')}>{name}</span>}
-        <span className={clsx('dv-status', statusClassName)}>{status}</span>
+        <span className={clsx('dv-status', statusClassName)}>{statusLine(status)}</span>
       </span>
       {aside}
     </div>

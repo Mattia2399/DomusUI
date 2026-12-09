@@ -5,6 +5,7 @@ import { useDevicesTranslations } from '../../../i18n/devicesTranslations';
 import { useI18n } from '../../../i18n/I18nProvider';
 import { CardFrame, CardHead } from './CardFrame';
 import { deviceCardSize, type DeviceCardFormat } from './DeviceCardShell';
+import { statusLine } from './TailStatus';
 
 /*
  * The calendar in the three sizes of the board (docs/design-reference/CoreCards.dc.html).
@@ -12,6 +13,7 @@ import { deviceCardSize, type DeviceCardFormat } from './DeviceCardShell';
  * Mini U×2      the next event
  * Standard U×4  today's events with their time
  * Expanded W×4  the week, and the event of the day chosen in it
+ * W×3           the same, the place after the time (docs/design/card-128/card-128-gruppo2.html)
  */
 
 export type CalendarCardEvent = {
@@ -110,6 +112,14 @@ export function CalendarCard({ name, events, available, format, now = Date.now()
   const day = week.find((entry) => entry.toDateString() === picked) ?? today;
   const event = ofDay(day)[0];
   const colour = event ? COLOURS[dated.indexOf(event) % COLOURS.length] : '#8E8E93';
+  const when = event
+    ? event.allDay || !event.start
+      ? dt('calendarAllDay')
+      : event.end ? `${clock(event.start)} – ${clock(event.end)}` : clock(event.start)
+    : dt('calendarFreeDay');
+  // 128 px (W×3, card-128-gruppo2.html): the place after the time, on one line; it steps aside
+  // when the line is full.
+  const short = format === 'W×3';
   return frame(
     <>
       <span className="dv-week">
@@ -132,14 +142,8 @@ export function CalendarCard({ name, events, available, format, now = Date.now()
         <i aria-hidden="true" />
         <span className="dv-size-text">
           <span className="dv-name dv-name-1">{event ? event.title : dt('calendarNoEvents')}</span>
-          <span className="dv-status">
-            {event
-              ? event.allDay || !event.start
-                ? dt('calendarAllDay')
-                : event.end ? `${clock(event.start)} – ${clock(event.end)}` : clock(event.start)
-              : dt('calendarFreeDay')}
-          </span>
-          {event?.location ? (
+          <span className="dv-status">{short && event?.location ? statusLine(`${when} · ${event.location}`) : when}</span>
+          {!short && event?.location ? (
             <span className="dv-status flex items-center gap-1">
               <MapPin size={12} strokeWidth={2.4} aria-hidden="true" />
               {event.location}

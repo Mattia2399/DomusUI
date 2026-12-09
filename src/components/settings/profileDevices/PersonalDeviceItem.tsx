@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { AlertTriangle, MoreHorizontal, Pencil, Trash2, type LucideIcon } from 'lucide-react';
 import { useI18n } from '../../../i18n/I18nProvider';
 import {
@@ -6,8 +6,10 @@ import {
   TARGET_STATUS_LABEL,
   type PersonalDeviceRow,
 } from '../../../services/profileDevicesModel';
-import GlassBottomSheet from '../../ui/GlassBottomSheet';
-import GlassToggle from '../../ui/GlassToggle';
+import { GlassList } from '../../ui/GlassList';
+import { GlassListRow } from '../../ui/GlassListRow';
+import { GlassSheet } from '../../ui/GlassSheet';
+import GlassSwitch from '../../ui/GlassSwitch';
 import NotYourDeviceHelp from './NotYourDeviceHelp';
 import {
   DEVICE_KIND_ICON,
@@ -27,9 +29,6 @@ type PersonalDeviceItemProps = {
   onRename: () => void;
   onRemove: () => void;
 };
-
-const actionClass =
-  'flex min-h-12 w-full items-center gap-3 rounded-[1rem] px-3 text-left text-sm font-semibold transition hover:bg-[color:var(--ui-fill-tertiary)] disabled:cursor-not-allowed disabled:opacity-45';
 
 /**
  * One compact row per device: what it is, the one thing worth knowing about it
@@ -72,24 +71,26 @@ export function PersonalDeviceItem({
     action();
   };
 
+  // A row of the list of the Profile (impostazioni.html): the device, its switch and "⋯".
   return (
-    <article
+    <div
       data-testid="personal-device"
       data-device-status={status}
+      role="group"
       aria-label={title}
-      className="flex min-h-[4.4rem] items-center gap-3 px-4 py-3"
+      className="glass-list-row profile-device-row"
     >
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[0.95rem] border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] text-[color:var(--ui-text-secondary)]">
-        <KindIcon size={18} aria-hidden="true" />
+      <span className="glass-list-row-icon is-square" data-tone="tool" style={{ '--row-tone': 'var(--fn-tool)' } as CSSProperties} aria-hidden="true">
+        <KindIcon size={17} />
       </span>
-      <div className="min-w-0 flex-1">
-        <h3 className="truncate text-sm font-semibold tracking-[-0.01em] text-[color:var(--ui-text-primary)]">{title}</h3>
-        <p className={`mt-0.5 flex items-start gap-1.5 text-xs leading-5 ${TONE_CLASS[line.tone]} ${line.tone === 'muted' ? '' : 'font-medium'}`}>
-          {LineIcon ? <LineIcon size={13} className="mt-[3px] shrink-0" aria-hidden="true" /> : null}
-          <span className="min-w-0">{line.text}</span>
-        </p>
-      </div>
-      <GlassToggle
+      <span className="glass-list-row-text">
+        <b>{title}</b>
+        <span className={`profile-device-line ${TONE_CLASS[line.tone]}`}>
+          {LineIcon ? <LineIcon size={13} aria-hidden="true" /> : null}
+          <span>{line.text}</span>
+        </span>
+      </span>
+      <GlassSwitch
         checked={device.notificationsEnabled}
         onChange={onToggleNotifications}
         label={t('profile.devices.notificationsAria', { name: title })}
@@ -102,39 +103,33 @@ export function PersonalDeviceItem({
         onClick={() => setActionsOpen(true)}
         disabled={locked}
         aria-label={t('profile.devices.actions', { name: title })}
-        className="-mr-2 flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[color:var(--ui-text-secondary)] transition hover:bg-[color:var(--ui-fill-tertiary)] disabled:cursor-not-allowed disabled:opacity-45"
+        className="profile-device-more"
       >
         <MoreHorizontal size={18} aria-hidden="true" />
       </button>
-
-      <GlassBottomSheet isOpen={actionsOpen} onClose={() => setActionsOpen(false)} title={title}>
-        <div className="space-y-1">
-          <button
-            type="button"
-            onClick={() => run(onRename)}
+      <GlassSheet layout="auto" isOpen={actionsOpen} onClose={() => setActionsOpen(false)} title={title}>
+        <GlassList ariaLabel={title} footer={<NotYourDeviceHelp />}>
+          <GlassListRow
+            title={t('profile.devices.rename')}
+            icon={<Pencil size={17} />}
+            iconShape="square"
+            tone="tool"
+            ariaLabel={`${t('profile.devices.rename')} ${title}`}
             disabled={locked}
-            aria-label={`${t('profile.devices.rename')} ${title}`}
-            className={`${actionClass} text-[color:var(--ui-text-primary)]`}
-          >
-            <Pencil size={17} aria-hidden="true" />
-            {t('profile.devices.rename')}
-          </button>
-          <button
-            type="button"
-            onClick={() => run(onRemove)}
+            onPress={() => run(onRename)}
+          />
+          <GlassListRow
+            title={<span className="text-[color:var(--ui-danger)]">{t('profile.devices.remove')}</span>}
+            icon={<Trash2 size={17} />}
+            iconShape="square"
+            tone="danger"
+            ariaLabel={`${t('profile.devices.remove')} ${title}`}
             disabled={locked}
-            aria-label={`${t('profile.devices.remove')} ${title}`}
-            className={`${actionClass} text-[color:var(--ui-danger)]`}
-          >
-            <Trash2 size={17} aria-hidden="true" />
-            {t('profile.devices.remove')}
-          </button>
-          <div className="mt-2 border-t border-[color:var(--ui-separator)] px-3 pt-2">
-            <NotYourDeviceHelp />
-          </div>
-        </div>
-      </GlassBottomSheet>
-    </article>
+            onPress={() => run(onRemove)}
+          />
+        </GlassList>
+      </GlassSheet>
+    </div>
   );
 }
 

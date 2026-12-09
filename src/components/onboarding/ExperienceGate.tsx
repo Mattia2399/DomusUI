@@ -20,7 +20,7 @@ const OnboardingExperience = React.lazy(() =>
   loadOnboardingExperience().then((module) => ({ default: module.OnboardingExperience })),
 );
 const DemoLockedRoute = React.lazy(() =>
-  loadOnboardingExperience().then((module) => ({ default: module.DemoLockedRoute })),
+  import('./DemoLockedRoute').then((module) => ({ default: module.DemoLockedRoute })),
 );
 const DashboardPage = React.lazy(() => import('../../pages/Home'));
 

@@ -9,7 +9,7 @@ import {
   TrendingDown,
   TrendingUp,
 } from 'lucide-react';
-import GlassSegmentSelect from '../../ui/GlassSegmentSelect';
+import GlassSegmented from '../../ui/GlassSegmented';
 import { GlassSkeleton } from '../../ui/GlassSkeleton';
 import { GlassLoader } from '../../ui/GlassLoader';
 import type { IrrigationConsumptionPeriod, IrrigationConsumptionPoint } from './irrigationConsumptionModel';
@@ -154,7 +154,7 @@ export default function IrrigationConsumptionPage({
           {isRefreshing ? <GlassLoader size="sm" /> : null}
           <span>{isRefreshing ? t('irrigation.consumption.updatingBackground') : isStale ? t('irrigation.consumption.latest', { time: updatedLabel ? ` · ${updatedLabel}` : '' }) : t('irrigation.consumption.selectPeriod')}</span>
         </div>
-        <GlassSegmentSelect
+        <GlassSegmented
           value={period}
           onChange={onPeriodChange}
           options={periodOptions}

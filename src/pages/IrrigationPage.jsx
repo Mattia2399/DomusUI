@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import GlassBottomSheet from '../components/ui/GlassBottomSheet';
+import { GlassSheet } from '../components/ui/GlassSheet';
 import PageFrame from '../components/ui/PageFrame';
 import DeferredGlassLoader from '../components/ui/DeferredGlassLoader';
 import { PageHeader, PageHeaderButton, PageHeaderChip } from '../components/ui/PageHeader';
@@ -2362,12 +2362,11 @@ function IrrigationDashboardView({
       <IrrigationMigrationSheet isOpen={migrationOpen} preview={migrationPreview} busy={migrationBusy} error={migrationError}
         onClose={() => { if (!migrationPendingRef.current) { setMigrationOpen(false); setMigrationPreview(null); } }}
         onConfirm={confirmMigration} onRefresh={openMigrationPreview} />
-      <GlassBottomSheet
+      <GlassSheet
         isOpen={legacyMigrationGuideOpen}
         onClose={() => setLegacyMigrationGuideOpen(false)}
         title={t('irrigation.core.guideTitle')}
-        description={t('irrigation.core.guideDescription')}
-        showCloseButton
+        detail={t('irrigation.core.guideDescription')}
         footer={<div className="flex w-full gap-2"><button type="button" onClick={() => setLegacyMigrationGuideOpen(false)} className="liquid-glass-control min-h-11 flex-1 rounded-full px-4 text-sm font-semibold">{t('irrigation.core.guideLater')}</button><button type="button" disabled={legacyRemovalPreparing} onClick={handleLegacyRemovalAction} className="min-h-11 flex-1 rounded-full bg-[color:var(--ui-accent)] px-4 text-sm font-semibold text-white disabled:cursor-wait disabled:opacity-60">{legacyRemovalPreparing ? t('irrigation.core.guidePreparing') : irrigationCoreState?.legacyAutomationsManualRecovery?.length ? t('irrigation.core.guideOpenEntities') : irrigationCoreState?.legacyAutomationsReadyForRemoval ? t('irrigation.core.guideOpen') : t('irrigation.core.guidePrepare')}</button></div>}
       >
         <ol className="space-y-3 text-sm text-[color:var(--ui-text-secondary)]">
@@ -2381,7 +2380,7 @@ function IrrigationDashboardView({
             </div>
           </div>
         ) : null}
-      </GlassBottomSheet>
+      </GlassSheet>
       {irrigationActionFeedback ? (
         <div className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+5.75rem)] z-[180] flex justify-center px-3 md:bottom-6">
           <div

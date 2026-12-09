@@ -6,23 +6,34 @@
  * the rows of the Expanded. Built on cardSizes.css.
  */
 
+/*
+ * The round icon is glass, as the commands of the climate card (DESIGN.md §4,
+ * 08/12/2026): a drop on a white tile, a lighter glass over the colour of an alarm.
+ */
 .dv-ss-ic {
-  background: var(--dv-icon-off);
-  color: var(--dv-t2);
+  --dv-ss-glass: var(--dv-ctl-off-shadow);
+  background: var(--dv-ctl-off);
+  color: var(--dv-text);
+  box-shadow: var(--dv-ss-glass);
+}
+
+.dv-ss-ic[data-tint] {
+  --dv-ss-glass: inset 0 1px 0 rgb(255 255 255 / 0.42), inset 0 0 0 0.5px rgb(255 255 255 / 0.14), 0 6px 14px -8px rgb(0 0 0 / 0.35);
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.26), rgb(255 255 255 / 0) 72%), rgb(var(--dv-ss-tint) / 0.2);
 }
 
 .dv-ss-ic[data-tint='green'] {
-  background: rgb(48 209 88 / 0.16);
+  --dv-ss-tint: 48 209 88;
   color: #30d158;
 }
 
 .dv-ss-ic[data-tint='amber'] {
-  background: rgb(255 159 10 / 0.2);
+  --dv-ss-tint: 255 159 10;
   color: var(--dv-amber);
 }
 
 .dv-ss-ic[data-tint='blue'] {
-  background: rgb(10 132 255 / 0.2);
+  --dv-ss-tint: 10 132 255;
   color: var(--dv-blue);
   animation: dv-ss-live 1.8s ease-in-out infinite;
 }
@@ -30,10 +41,10 @@
 @keyframes dv-ss-live {
   0%,
   100% {
-    box-shadow: 0 0 0 0 rgb(10 132 255 / 0.35);
+    box-shadow: var(--dv-ss-glass), 0 0 0 0 rgb(10 132 255 / 0.35);
   }
   50% {
-    box-shadow: 0 0 0 6px rgb(10 132 255 / 0);
+    box-shadow: var(--dv-ss-glass), 0 0 0 6px rgb(10 132 255 / 0);
   }
 }
 
@@ -49,8 +60,12 @@
 }
 
 .dv-tile.dv-ss-alert .dv-ss-ic {
-  background: rgb(255 255 255 / 0.22);
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.36), rgb(255 255 255 / 0.18));
   color: inherit;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.55),
+    inset 0 0 0 0.5px rgb(255 255 255 / 0.24),
+    0 6px 14px -8px rgb(0 0 0 / 0.4);
   animation: none;
 }
 
@@ -101,7 +116,7 @@
 
 .dv-ss-big.is-word > b {
   overflow: hidden;
-  font-size: 26px;
+  font-size: 22px;
   line-height: 1.05;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -166,7 +181,7 @@
 .dv-ss-gw {
   display: flex;
   align-items: flex-end;
-  gap: 8px;
+  gap: 4px;
 }
 
 .dv-ss-gw > span {
@@ -428,8 +443,13 @@
 
 .dv-ss-sigw {
   display: flex;
+  min-width: 0;
   align-items: flex-end;
-  gap: 14px;
+  gap: 10px;
+}
+
+.dv-ss-sigw .dv-ss-big > b {
+  font-size: 28px;
 }
 
 .dv-ss-sig {
@@ -575,6 +595,418 @@
   display: block;
   height: 64px;
   width: 100%;
+}
+
+/*
+ * The Mini (docs/design/sensori/card-sensori-misure.html): the name on up to two
+ * lines, the value first; the word after it only where it fits.
+ */
+.dv-tile.dv-sensor-family {
+  container-type: inline-size;
+}
+
+/* The round icon of every size is 40, 10 from the name: the status has room for its words. */
+.dv-sensor-family .dv-size-head {
+  gap: 10px;
+}
+
+.dv-sensor-family .dv-size-head > .dv-icon-button {
+  height: 40px;
+  width: 40px;
+}
+
+.dv-sensor-family .dv-size-head .dv-name {
+  font-size: 14px;
+  line-height: 17px;
+}
+
+.dv-ss-mini .dv-status > b {
+  font-weight: 600;
+  color: var(--dv-text);
+}
+
+.dv-tile.dv-ss-alert .dv-ss-mini .dv-status > b {
+  color: inherit;
+}
+
+@container (max-width: 200px) {
+  .dv-ss-mini .dv-ss-w {
+    display: none;
+  }
+}
+
+.dv-sensor-family .dv-status.is-wrap {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+}
+
+/*
+ * U×3 and W×3, 128 px (docs/design/sensori/card-sensori-misure.html, 08/12/2026):
+ * the name with its sign 18, the value 36, the drawing 10, the word 15, in 14 px
+ * margins. The W×3 keeps the value and a note on the left, the day or the list on
+ * the right.
+ */
+.dv-sensor-family.is-short .dv-size-body {
+  gap: 0;
+}
+
+.dv-ss-std,
+.dv-ss-exp {
+  display: flex;
+  min-height: 0;
+  min-width: 0;
+  flex: 1 1 0;
+  flex-direction: column;
+}
+
+.dv-ss-std {
+  justify-content: space-between;
+}
+
+.dv-ss-exp {
+  gap: 10px;
+}
+
+.dv-ss-top {
+  display: flex;
+  height: 18px;
+  min-width: 0;
+  flex: none;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 18px;
+}
+
+.dv-ss-sign {
+  display: flex;
+  flex: none;
+  color: var(--dv-t2);
+}
+
+.dv-ss-sign[data-tint='green'] {
+  color: #30d158;
+}
+
+.dv-ss-sign[data-tint='amber'] {
+  color: var(--dv-amber);
+}
+
+.dv-ss-sign[data-tint='blue'] {
+  color: var(--dv-blue);
+}
+
+.dv-ss-name {
+  min-width: 0;
+  flex: 1 1 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.dv-ss-word {
+  overflow: hidden;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 15px;
+  color: var(--dv-t2);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.dv-ss-word.is-tag {
+  display: none;
+  max-width: 55%;
+  flex: none;
+}
+
+.dv-ss-word.is-red {
+  color: var(--dv-red);
+}
+
+.dv-ss-word.is-orange {
+  color: var(--dv-amber);
+}
+
+.is-short .dv-ss-big {
+  height: 36px;
+  flex: none;
+}
+
+.is-short .dv-ss-big > b {
+  font-size: 34px;
+}
+
+.is-short .dv-ss-big.is-word > b {
+  font-size: 22px;
+}
+
+.is-short .dv-ss-big > em {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.dv-ss-line {
+  display: flex;
+  height: 10px;
+  min-width: 0;
+  flex: none;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.dv-ss-line .dv-ss-track,
+.dv-ss-line .dv-ss-meter,
+.dv-ss-line .dv-timeline {
+  height: 6px;
+  border-radius: 3px;
+}
+
+.dv-ss-line .dv-ss-zone,
+.dv-ss-line .dv-ss-meter i {
+  border-radius: 3px;
+}
+
+.dv-ss-line .dv-ss-track > i {
+  height: 12px;
+  width: 12px;
+  margin: -6px 0 0 -6px;
+  box-shadow: 0 0 0 2px rgb(0 0 0 / 0.28), 0 1px 4px rgb(0 0 0 / 0.3);
+}
+
+.dv-ss-line .dv-ss-lvls i,
+.dv-ss-line .dv-ss-steps i {
+  height: 6px;
+  border-radius: 3px;
+}
+
+.dv-ss-line .dv-ss-spark {
+  height: 10px;
+}
+
+.dv-ss-line .dv-ss-bars {
+  height: 10px !important;
+}
+
+.dv-ss-line .dv-ss-pulse {
+  height: 10px;
+}
+
+.dv-ss-line .dv-ss-pulse i {
+  height: 8px;
+  width: 8px;
+}
+
+.dv-ss-batt.is-line {
+  height: 10px;
+  width: calc(100% - 5px);
+  border-radius: 3px;
+  padding: 1.5px;
+  box-shadow: inset 0 0 0 1.5px var(--dv-t3);
+}
+
+.dv-ss-batt.is-line::after {
+  top: 3px;
+  right: -4px;
+  height: 4px;
+  width: 2.5px;
+  border-radius: 0 1px 1px 0;
+}
+
+.dv-ss-batt.is-line i {
+  border-radius: 1.5px;
+}
+
+.dv-ss-track.is-air {
+  background: linear-gradient(90deg, #30d158 0 25%, #ffd60a 25% 50%, #ff9f0a 50% 75%, #ff453a 75%);
+}
+
+.dv-ss-ends {
+  display: none;
+  justify-content: space-between;
+  margin-top: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 12px;
+  color: var(--dv-t3);
+}
+
+/* A wide U (tablet): the word moves beside the name, the scale gets its ends. */
+@container (min-width: 280px) {
+  .dv-ss-std .dv-ss-word.is-tag {
+    display: block;
+  }
+
+  .dv-ss-std .dv-ss-word.is-foot {
+    display: none;
+  }
+
+  .dv-ss-std .dv-ss-line {
+    height: 22px;
+    justify-content: flex-start;
+    padding-top: 2px;
+  }
+
+  .dv-ss-std .dv-ss-ends {
+    display: flex;
+  }
+}
+
+.dv-ss-exp .dv-ss-word.is-tag {
+  display: block;
+}
+
+.dv-ss-bottom {
+  display: grid;
+  min-height: 0;
+  flex: 1 1 0;
+  grid-template-columns: minmax(132px, 34%) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 16px;
+}
+
+/* A word ("Nessun fumo", "Movimento") takes a wider left than a number. */
+.dv-ss-bottom:has(> .dv-ss-left > .dv-ss-big.is-word) {
+  grid-template-columns: minmax(156px, 42%) minmax(0, 1fr);
+}
+
+.dv-ss-bottom.is-alone {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.dv-ss-left,
+.dv-ss-right {
+  display: flex;
+  min-height: 0;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.dv-ss-left {
+  justify-content: space-between;
+}
+
+.dv-ss-note {
+  display: -webkit-box;
+  max-height: 28px;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 14px;
+  color: var(--dv-t2);
+}
+
+.dv-ss-right > * {
+  min-height: 0;
+  flex: 1 1 0;
+}
+
+.dv-ss-right .dv-ss-chart,
+.dv-ss-day {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 3px;
+}
+
+.dv-ss-right .dv-ss-chart svg {
+  height: auto;
+  min-height: 0;
+  flex: 1 1 0;
+}
+
+.dv-ss-right .dv-ss-bars {
+  height: auto !important;
+  min-height: 0;
+  flex: 1 1 0;
+}
+
+.dv-ss-right .dv-axis {
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 12px;
+}
+
+.dv-ss-right .dv-ss-rows {
+  justify-content: center;
+  gap: 6px;
+}
+
+.dv-ss-right .dv-ss-rows > span {
+  font-size: 12.5px;
+  line-height: 16px;
+}
+
+.dv-ss-right .dv-ss-rows > span:nth-child(n + 4) {
+  display: none;
+}
+
+.dv-ss-right .dv-ss-rows i {
+  height: 7px;
+  width: 7px;
+}
+
+.dv-ss-right .dv-ss-airx {
+  gap: 12px;
+}
+
+/* In an alarm the whole card takes the colour: the drawings turn to its ink. */
+.dv-tile.dv-ss-alert.is-short .dv-ss-big > b {
+  color: inherit !important;
+}
+
+.dv-tile.dv-ss-alert .dv-ss-sign {
+  color: inherit;
+}
+
+.dv-tile.dv-ss-alert .dv-ss-word,
+.dv-tile.dv-ss-alert .dv-ss-note {
+  color: var(--dv-ss-ink-2, rgb(255 255 255 / 0.85));
+}
+
+.dv-tile.dv-ss-alert.is-short .dv-ss-ends,
+.dv-tile.dv-ss-alert.is-short .dv-axis {
+  color: var(--dv-ss-ink-2, rgb(255 255 255 / 0.7));
+}
+
+.dv-tile.dv-ss-alert.is-short :where(.dv-ss-track, .dv-ss-meter, .dv-timeline, .dv-ss-lvls i, .dv-ss-steps i) {
+  background: rgb(255 255 255 / 0.28);
+}
+
+.dv-tile.dv-ss-alert.is-short :where(.dv-ss-meter i, .dv-timeline i, .dv-ss-lvls i.is-on, .dv-ss-pulse i, .dv-ss-track > i) {
+  background: var(--dv-ss-ink, #ffffff) !important;
+}
+
+.dv-tile.dv-ss-alert.is-short .dv-ss-zone {
+  background: rgb(255 255 255 / 0.45);
+}
+
+.dv-tile.dv-ss-alert.is-short .dv-ss-bars i {
+  background: var(--dv-ss-ink, #ffffff) !important;
+  opacity: 0.85;
+}
+
+.dv-tile.dv-ss-alert.is-short .dv-ss-chart polyline {
+  stroke: var(--dv-ss-ink, #ffffff);
+}
+
+.dv-tile.dv-ss-alert.is-short .dv-ss-chart polygon {
+  fill: var(--dv-ss-ink, #ffffff);
+}
+
+.dv-tile.dv-ss-alert.is-short .dv-ss-chart rect {
+  fill: rgb(255 255 255 / 0.14);
+}
+
+.dv-tile.dv-ss-alert.is-short .dv-ss-rows i {
+  box-shadow: 0 0 0 1.5px rgb(255 255 255 / 0.85);
 }
 
 @media (prefers-reduced-motion: reduce) {

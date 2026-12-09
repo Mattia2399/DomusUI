@@ -15,7 +15,7 @@ import {
   TrendingUp,
   type LucideIcon,
 } from 'lucide-react';
-import GlassSegmentSelect from '../../../components/ui/GlassSegmentSelect';
+import GlassSegmented from '../../../components/ui/GlassSegmented';
 import { GlassSkeleton } from '../../../components/ui/GlassSkeleton';
 import type { EnergyModuleId, EnergyModuleState, EnergyState } from '../../../services/energyCoreClient';
 import { EnergyHistoryChart } from './EnergyHistoryChart';
@@ -298,7 +298,7 @@ function HistoryCard({ history, onOpenSettings }: { history: EnergyHistoryView; 
             {loading && result ? c('Aggiornamento…') : bucket ? c('Energia per {bucket}, in kWh', { bucket }) : c('Energia in kWh')}
           </p>
         </div>
-        <GlassSegmentSelect
+        <GlassSegmented
           value={history.period}
           onChange={history.onPeriod}
           options={historyPeriods(locale)}

@@ -15,9 +15,9 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { clsx } from 'clsx';
-import GlassSegmentSelect from '../../components/ui/GlassSegmentSelect';
+import GlassSegmented from '../../components/ui/GlassSegmented';
 import { PageHeader, PageHeaderChip } from '../../components/ui/PageHeader';
-import GlassToggle from '../../components/ui/GlassToggle';
+import GlassSwitch from '../../components/ui/GlassSwitch';
 import type { RoomTab } from '../../components/rooms/roomsDirectory';
 import { useDevicesTranslations, type DevicesTranslationKey } from '../../i18n/devicesTranslations';
 import { useRoomsTranslations } from '../../i18n/roomsTranslations';
@@ -180,7 +180,7 @@ export function RoomsManagePage({
           }
         />
 
-        <GlassSegmentSelect<ManageTab>
+        <GlassSegmented<ManageTab>
           className="rooms-seg-shared"
           ariaLabel={rt('manageWhat')}
           options={tabs.map(([key, label]) => ({ value: key, label }))}
@@ -284,7 +284,7 @@ export function RoomsManagePage({
           <div className="rooms-manage-sections">
             <div className="flex min-w-0 max-w-[560px] flex-[1_1_360px] flex-col gap-3">
               {currentRoom ? (
-                <GlassSegmentSelect<'all' | 'room'>
+                <GlassSegmented<'all' | 'room'>
                   className="rooms-seg-shared"
                   ariaLabel={rt('scopeAria')}
                   options={[
@@ -326,7 +326,7 @@ export function RoomsManagePage({
                       <Step label={rt('moveSectionDown', { name })} disabled={!canManageRooms || index === sections.order.length - 1} onClick={() => changeSections(moveSection(sections, key, 1))}>
                         <ChevronDown size={16} strokeWidth={2.4} aria-hidden="true" />
                       </Step>
-                      <GlassToggle checked={on} label={name} disabled={!canManageRooms} onChange={() => changeSections(toggleSection(sections, key))} />
+                      <GlassSwitch checked={on} label={name} disabled={!canManageRooms} onChange={() => changeSections(toggleSection(sections, key))} />
                     </div>
                   );
                 })}

@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import GlassModal from '../components/ui/GlassModal';
+import { GlassSheet } from '../components/ui/GlassSheet';
+import { useI18n } from '../i18n/I18nProvider';
 import { useDeviceAuth, type AuthUserContext } from '../hooks/useDeviceAuth';
 import { useDashboardSecurity, type DashboardCapability } from './dashboardAccess';
 
@@ -41,6 +42,8 @@ export function SensitiveActionGateProvider({
   user?: Partial<AuthUserContext>;
   children: ReactNode;
 }) {
+  const { t } = useI18n();
+  const phraseId = React.useId();
   const security = useDashboardSecurity();
   const deviceAuth = useDeviceAuth(user);
   const [isUnlocked, setIsUnlocked] = useState(false);
@@ -129,54 +132,41 @@ export function SensitiveActionGateProvider({
   return (
     <SensitiveActionGateContext.Provider value={{ isUnlocked, authorize, lock }}>
       {children}
-      <GlassModal
+      {/* A sheet as the others of the app: the summary of what happens, the phrase when it is asked, and Conferma. */}
+      <GlassSheet
+        layout="auto"
         isOpen={Boolean(pending)}
         onClose={() => settlePending(false)}
-        eyebrow="Conferma locale"
-        title={pending?.title ?? 'Conferma azione'}
-        description={pending?.description}
-        variant="responsive"
-        size="sm"
+        title={pending?.title ?? t('sensitive.title')}
+        closeLabel={t('sensitive.cancel')}
         zIndex={285}
-        showCloseButton={false}
-        backdropClassName="bg-black/75 backdrop-blur-3xl"
-        footer={
-          <>
-            <button
-              type="button"
-              onClick={() => settlePending(false)}
-              className="glass-button rounded-xl px-4 py-2.5 text-sm text-white/70"
-            >
-              Annulla
-            </button>
-            <button
-              type="button"
-              onClick={() => { void confirmPending(); }}
-              disabled={!canConfirm || isConfirming}
-              className="glass-button rounded-xl border-blue-300/45 bg-blue-500/18 px-4 py-2.5 text-sm font-semibold text-blue-50 disabled:cursor-not-allowed disabled:opacity-45"
-            >
-              {isConfirming ? 'Verifica...' : 'Conferma'}
-            </button>
-          </>
-        }
+        action={{
+          label: isConfirming ? t('sensitive.checking') : t('sensitive.confirm'),
+          onPress: () => { void confirmPending(); },
+          disabled: !canConfirm || isConfirming,
+        }}
+        note={t('sensitive.note')}
       >
-        <p className="text-xs leading-relaxed text-white/55">
-          Questa verifica conferma la presenza sul dispositivo. L&apos;autorizzazione effettiva resta quella di Home Assistant.
-        </p>
+        {pending?.description ? (
+          <p className="text-[15px] leading-6 text-[color:var(--ui-text-secondary)]">{pending.description}</p>
+        ) : null}
         {expectedPhrase ? (
-          <label className="mt-4 block">
-            <span className="text-xs font-medium text-white/65">
-              Digita <strong className="text-white">{expectedPhrase}</strong> per continuare
-            </span>
+          <div className="mt-4">
+            <label htmlFor={phraseId} className="block text-[13px] font-semibold text-[color:var(--ui-text-secondary)]">
+              {t('sensitive.phrase', { phrase: expectedPhrase })}
+            </label>
             <input
+              id={phraseId}
               value={phraseInput}
               onChange={(event) => setPhraseInput(event.target.value)}
               autoComplete="off"
-              className="mt-2 w-full rounded-xl border border-white/12 bg-white/[0.06] px-3 py-2.5 text-sm text-white outline-none focus:border-blue-300/55"
+              autoCapitalize="characters"
+              spellCheck={false}
+              className="ui-input mt-1.5 w-full rounded-xl px-3 py-2.5 text-[15px]"
             />
-          </label>
+          </div>
         ) : null}
-      </GlassModal>
+      </GlassSheet>
     </SensitiveActionGateContext.Provider>
   );
 }

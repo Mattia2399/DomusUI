@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { CalendarDays, Clock3, Plus, Trash2 } from 'lucide-react';
-import { GlassSegmentSelect } from '../../components/ui/GlassSegmentSelect';
+import { GlassSegmented } from '../../components/ui/GlassSegmented';
 import GlassButton from '../../components/ui/GlassButton';
 import { DEMO_CLIMATE_SYSTEM } from './climatePreviewData';
 import { useClimateCopy, type ClimateCopyKey } from './climateCopy';
@@ -37,7 +37,7 @@ export function ClimatePrograms() {
   return <div className="space-y-8">
     <section className="space-y-4"><ClimateSectionHeading eyebrow={c('programs')} title={c('scheduleTitle')} detail={c('scheduleDetail')} />
       <div className={`${PANEL} space-y-4 p-4 sm:p-5`}>
-        <div className="flex flex-wrap items-center justify-between gap-3"><GlassSegmentSelect<'weekdays' | 'weekend'> ariaLabel={c('scheduleTitle')} value={dayGroup} onChange={setDayGroup} options={[{ value: 'weekdays', label: c('weekdays') }, { value: 'weekend', label: c('weekend') }]} className="w-full sm:w-auto" /><span className={`text-xs ${MUTED}`}>{c('localDraft')}</span></div>
+        <div className="flex flex-wrap items-center justify-between gap-3"><GlassSegmented<'weekdays' | 'weekend'> ariaLabel={c('scheduleTitle')} value={dayGroup} onChange={setDayGroup} options={[{ value: 'weekdays', label: c('weekdays') }, { value: 'weekend', label: c('weekend') }]} className="w-full sm:w-auto" /><span className={`text-xs ${MUTED}`}>{c('localDraft')}</span></div>
         <div className="space-y-2">{blocks[dayGroup].map((block) => <div key={block.id} className="flex min-h-16 flex-wrap items-center gap-2 rounded-2xl border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] p-2 sm:flex-nowrap">
           <Clock3 size={18} className={`ml-2 shrink-0 ${MUTED}`} aria-hidden="true" />
           <label className="sr-only" htmlFor={`time-${block.id}`}>{c('time')}</label><input id={`time-${block.id}`} type="time" value={block.time} onChange={(event) => updateBlock(block.id, { time: event.target.value })} className="liquid-glass-control min-h-11 rounded-xl px-2 text-sm font-semibold tabular-nums" />

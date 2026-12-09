@@ -1,16 +1,16 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type CSSProperties } from 'react';
 import { Bell, CheckCircle2, Info, MonitorSmartphone, Plus, WifiOff, X, XCircle } from 'lucide-react';
 import { useI18n } from '../../../i18n/I18nProvider';
 import type { usePersonalDevices } from '../../../hooks/usePersonalDevices';
 import type { ProfileCallApi } from '../../../services/profileClient';
 import { PROFILE_ERROR_LABEL, buildDeviceRows, type PersonalDeviceRow } from '../../../services/profileDevicesModel';
-import GlassToggle from '../../ui/GlassToggle';
+import GlassSwitch from '../../ui/GlassSwitch';
 import { GlassSkeleton } from '../../ui/GlassSkeleton';
-import ProfileGroup from '../ProfileGroup';
+import { GlassList } from '../../ui/GlassList';
+import { GlassListRow } from '../../ui/GlassListRow';
 import PersonalDeviceDiscoverySheet from './PersonalDeviceDiscoverySheet';
 import PersonalDeviceItem from './PersonalDeviceItem';
 import { RemoveDeviceDialog, RenameDeviceDialog } from './PersonalDeviceDialogs';
-import { accentButtonClass, footerButtonBase } from './deviceVisuals';
 
 export type PersonalDevicesAvailability = 'ready' | 'offline' | 'unsupported';
 
@@ -77,7 +77,7 @@ export function PersonalDevicesView({
 
   if (availability === 'unsupported') {
     return (
-      <div className="space-y-6">
+      <div className="page-stack">
         <Notice tone="info">{t('profile.devices.unsupported')}</Notice>
       </div>
     );
@@ -89,7 +89,7 @@ export function PersonalDevicesView({
   if (!snapshot) {
     if (offline) {
       return (
-        <div className="space-y-6">
+        <div className="page-stack">
           <p className="flex items-start gap-2 px-1 text-sm leading-6 text-[color:var(--ui-text-secondary)]" role="status">
             <WifiOff size={16} className="mt-1 shrink-0" aria-hidden="true" />
             {t('profile.devices.offline')}
@@ -99,15 +99,11 @@ export function PersonalDevicesView({
     }
     if (state.status === 'error' && state.loadError) {
       return (
-        <div className="space-y-4 px-1">
+        <div className="page-stack">
           <Notice tone="error">{t(PROFILE_ERROR_LABEL[state.loadError])}</Notice>
-          <button
-            type="button"
-            onClick={() => void controller.reload()}
-            className={`${footerButtonBase} ${accentButtonClass}`}
-          >
-            {t('profile.devices.retry')}
-          </button>
+          <GlassList ariaLabel={t('profile.devices.retry')}>
+            <GlassListRow title={t('profile.devices.retry')} command onPress={() => void controller.reload()} />
+          </GlassList>
         </div>
       );
     }
@@ -127,20 +123,8 @@ export function PersonalDevicesView({
     setDiscoveryOpen(true);
   };
 
-  const addButton = (
-    <button
-      type="button"
-      onClick={openDiscovery}
-      disabled={offline}
-      className={`${footerButtonBase} ${accentButtonClass} w-full sm:w-auto`}
-    >
-      <Plus size={16} aria-hidden="true" />
-      {t('profile.devices.add')}
-    </button>
-  );
-
   return (
-    <div className="space-y-6" data-testid="personal-devices-view">
+    <div className="page-stack" data-testid="personal-devices-view">
       {offline ? (
         <p className="flex items-start gap-2 px-1 text-xs font-medium leading-5 text-[color:var(--ui-warning)]" role="status">
           <WifiOff size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
@@ -158,33 +142,30 @@ export function PersonalDevicesView({
         </Notice>
       ) : null}
 
-      <ProfileGroup title={t('profile.devices.notifications')}>
-        <div className="flex items-center gap-3 px-4 py-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[0.95rem] border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] text-[color:var(--ui-text-secondary)]">
-            <Bell size={17} aria-hidden="true" />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-sm font-semibold tracking-[-0.01em]">{t('profile.devices.general.title')}</span>
-            <span className="mt-0.5 block text-xs leading-5 text-[color:var(--ui-text-secondary)]">
-              {t('profile.devices.general.subtitle')}
-            </span>
-          </span>
-          <GlassToggle
-            checked={generalEnabled}
-            onChange={(value) => void controller.setGeneralNotifications(value)}
-            label={t('profile.devices.general.title')}
-            disabled={offline}
-            busy={state.generalPending}
-          />
-        </div>
-      </ProfileGroup>
-      {!generalEnabled ? (
-        <p className="-mt-3 px-1 text-xs leading-5 text-[color:var(--ui-text-secondary)]" data-testid="general-off-note">
-          {t('profile.devices.general.offHint')}
-        </p>
-      ) : null}
+      <GlassList
+        caption={t('profile.devices.notifications')}
+        ariaLabel={t('profile.devices.notifications')}
+        footer={!generalEnabled ? <span data-testid="general-off-note">{t('profile.devices.general.offHint')}</span> : undefined}
+      >
+        <GlassListRow
+          title={t('profile.devices.general.title')}
+          note={t('profile.devices.general.subtitle')}
+          icon={<Bell size={17} />}
+          iconShape="square"
+          tone="danger"
+          trailing={
+            <GlassSwitch
+              checked={generalEnabled}
+              onChange={(value) => void controller.setGeneralNotifications(value)}
+              label={t('profile.devices.general.title')}
+              disabled={offline}
+              busy={state.generalPending}
+            />
+          }
+        />
+      </GlassList>
 
-      <ProfileGroup title={t('profile.devices.group')}>
+      <GlassList caption={t('profile.devices.group')} ariaLabel={t('profile.devices.group')}>
         {rows.length > 0 ? (
           rows.map((row) => (
             <PersonalDeviceItem
@@ -199,17 +180,26 @@ export function PersonalDevicesView({
             />
           ))
         ) : (
-          <div className="px-5 py-8 text-center" data-testid="personal-devices-empty">
-            <MonitorSmartphone size={26} className="mx-auto text-[color:var(--ui-text-tertiary)]" aria-hidden="true" />
-            <p className="mt-3 text-sm font-semibold">{t('profile.devices.empty.title')}</p>
-            <p className="mx-auto mt-1 max-w-sm text-xs leading-5 text-[color:var(--ui-text-secondary)]">
-              {t('profile.devices.empty.body')}
-            </p>
+          <div data-testid="personal-devices-empty" className="glass-list-row is-muted">
+            <span className="glass-list-row-icon is-square" data-tone="tool" style={{ '--row-tone': 'var(--fn-tool)' } as CSSProperties} aria-hidden="true">
+              <MonitorSmartphone size={17} />
+            </span>
+            <span className="glass-list-row-text">
+              <b>{t('profile.devices.empty.title')}</b>
+              <span>{t('profile.devices.empty.body')}</span>
+            </span>
           </div>
         )}
-      </ProfileGroup>
-
-      <div className="flex justify-center sm:justify-start">{addButton}</div>
+        <GlassListRow
+          title={t('profile.devices.add')}
+          icon={<Plus size={17} />}
+          iconShape="square"
+          tone="accent"
+          command
+          disabled={offline}
+          onPress={openDiscovery}
+        />
+      </GlassList>
 
       <RenameDeviceDialog
         row={renaming}

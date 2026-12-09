@@ -984,3 +984,83 @@
     animation: none;
   }
 }
+
+/*
+ * 128 px (U×3, W×3; docs/design/card-128/card-128-gruppo1.html): the head and
+ * one row of commands, 40 px. The modes and the figures stay in the panel.
+ */
+.dv-size-row {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+}
+
+.dv-size-row > .dv-slider {
+  min-width: 0;
+  flex: 1 1 0;
+}
+
+.dv-size-row > .dv-swatches {
+  flex: none;
+}
+
+/* The cover's commands as round buttons beside its opening. */
+.dv-size-grid.is-round {
+  flex: none;
+  grid-template-columns: none;
+  grid-auto-columns: 40px;
+  grid-auto-flow: column;
+}
+
+.dv-size-grid.is-round button {
+  height: 40px;
+  border-radius: 50%;
+}
+
+/* Media and vacuum in W×3: a square artwork or plan of the 100 px inside. */
+.dv-tile[data-format='W×3'] .dv-media-art.is-large,
+.dv-tile[data-format='W×3'] .dv-vmap.is-side {
+  width: 100px;
+  border-radius: 18px;
+}
+
+/*
+ * The climate card at 128 px (ClimateCard and the humidifier): the head and one
+ * row. W×3 keeps the row of the Expanded (the target, − and +); U×3 the target
+ * centred between − and +, sized for "50%" between two keys of 36 px.
+ */
+.dv-climate-format.is-short.is-standard .dv-climate-caption {
+  font-size: 13px;
+  line-height: 16px;
+}
+
+.dv-climate-format.is-short.is-standard .dv-climate-big {
+  font-size: clamp(24px, calc((100cqw - 114px) / 2.3), 34px);
+}
+
+.dv-climate-format.is-short.is-standard .is-stepper {
+  align-items: center;
+}
+
+.is-stepper .dv-climate-value {
+  flex: 1 1 0;
+  align-items: center;
+}
+
+/* "50" without its %: a little larger, 32 px in a U of 172. */
+.dv-climate-format.is-short.is-standard .is-stepper .dv-climate-big {
+  font-size: clamp(26px, calc((100cqw - 114px) / 1.8), 34px);
+}
+
+/* "22,5°": smaller, 23 px in a U of 172. */
+.dv-climate-format.is-short.is-standard .is-stepper .is-long .dv-climate-big {
+  font-size: clamp(22px, calc((100cqw - 114px) / 2.5), 30px);
+}
+
+.is-stepper .dv-step-m {
+  height: 36px;
+  width: 36px;
+}

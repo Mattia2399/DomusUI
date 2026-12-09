@@ -94,6 +94,7 @@ const ContextSidebar = React.lazy(loadContextSidebar);
 const PanelEditor = React.lazy(() => import('../panelEditor/PanelEditor'));
 // The panel of a section, with the same head and tabs as the panel of a card (dashboard-modifica.html).
 const SectionEditor = React.lazy(() => import('../panelEditor/SectionEditor'));
+type SectionEditorProps = import('../panelEditor/SectionEditor').SectionEditorProps;
 
 /** What a panel of the Home opens in, ready before the first tap. */
 export const preloadDeviceContext = () => Promise.resolve(loadContextSidebar()).then((sidebar) => sidebar.preload());
@@ -530,6 +531,8 @@ type RightSidebarManagerProps = {
     nextOverride: WidgetTypeBreakpointLayoutOverride | null,
   ) => void;
   onUpdateSection: (id: string, updater: (section: DashboardSection) => DashboardSection) => void;
+  /** The size of the selected Meteo card on this screen, on a v2 Home. */
+  weatherSize?: SectionEditorProps['weatherSize'];
   onRemoveSelectedWidget: () => void;
   onRemoveSection: (id: string) => void;
 };
@@ -608,6 +611,7 @@ export function RightSidebarManager({
   onUpdateWidgetTypeLayoutOverride,
   onUpdateWidgetLayoutOverride,
   onUpdateSection,
+  weatherSize,
   onRemoveSelectedWidget,
   onRemoveSection,
 }: RightSidebarManagerProps) {
@@ -1693,6 +1697,7 @@ export function RightSidebarManager({
             haConnected={haConnected}
             haEntityIds={haEntityIds}
             onUpdateSection={onUpdateSection}
+            weatherSize={weatherSize}
             onRemove={() => onRemoveSection(selectedSection.id)}
             onDone={onCloseContextSidebar}
           />

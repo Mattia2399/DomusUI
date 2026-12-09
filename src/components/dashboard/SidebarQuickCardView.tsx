@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { useI18n } from '../../i18n/I18nProvider';
 import type { HomeAttentionItem } from '../homeAttention/homeAttentionEngine';
-import GlassBottomSheet from '../ui/GlassBottomSheet';
+import { GlassSheet } from '../ui/GlassSheet';
 import { GlassSkeleton } from '../ui/GlassSkeleton';
 import { WASTE_ROUTES } from '../../navigation/functionRoutes';
 import {
@@ -507,11 +507,11 @@ export function SidebarQuickCardGallery({
   const { t } = useI18n();
   const baseId = React.useId();
   return (
-    <GlassBottomSheet
+    <GlassSheet
       isOpen={isOpen}
       onClose={onClose}
       title={t('navigation.quick.chooseTitle')}
-      description={t('navigation.quick.galleryHint')}
+      detail={t('navigation.quick.galleryHint')}
       zIndex={330}
     >
       <div className="space-y-6 pb-2">
@@ -565,6 +565,6 @@ export function SidebarQuickCardGallery({
           {t('navigation.quick.noneOption')}
         </button>
       </div>
-    </GlassBottomSheet>
+    </GlassSheet>
   );
 }

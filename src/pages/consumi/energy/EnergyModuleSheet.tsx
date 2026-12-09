@@ -1,4 +1,4 @@
-import GlassBottomSheet from '../../../components/ui/GlassBottomSheet';
+import { GlassSheet } from '../../../components/ui/GlassSheet';
 import type { EnergyModuleId, EnergyQuantity, EnergyState } from '../../../services/energyCoreClient';
 import { MODULE_META, formatAge, formatPower, formatQuantity, staleSince } from './energyModel';
 import { MAIN_ROLE, deviceRows, hasDeviceDetail, moduleCondition, partialLine, quantityLabel, totalRow, type DeviceRow } from './energyDevicesModel';
@@ -270,12 +270,12 @@ export function EnergyModuleSheet({
     : undefined;
 
   return (
-    <GlassBottomSheet
+    <GlassSheet
+      layout="auto"
       isOpen={id !== null}
       onClose={onClose}
       title={id === 'home' ? c('Consumo della casa') : id ? c(MODULE_META[id].label) : ''}
-      description={status ?? undefined}
-      showCloseButton
+      detail={status ?? undefined}
       footer={id && onEdit ? (
         <button type="button" onClick={() => onEdit(id)} className="liquid-glass-control flex min-h-11 w-full items-center justify-center rounded-full px-4 text-sm font-semibold text-[color:var(--ui-text-primary)]">
           {c('Modifica sensori')}
@@ -307,6 +307,6 @@ export function EnergyModuleSheet({
           ) : null}
         </div>
       ) : null}
-    </GlassBottomSheet>
+    </GlassSheet>
   );
 }

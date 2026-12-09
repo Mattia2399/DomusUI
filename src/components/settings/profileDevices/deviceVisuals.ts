@@ -52,12 +52,3 @@ export const DISCOVERY_STATUS_VISUAL: Record<DiscoveryStatus, { icon: LucideIcon
   missing: { icon: HelpCircle, tone: 'muted' },
   unavailable: { icon: CircleSlash, tone: 'muted' },
 };
-
-export const footerButtonBase =
-  'inline-flex min-h-11 items-center justify-center gap-2 rounded-full border px-4 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50';
-export const neutralButtonClass =
-  'border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass-strong)] text-[color:var(--ui-text-primary)] shadow-[0_8px_18px_var(--ui-shadow)] hover:bg-[color:var(--ui-surface-glass)]';
-export const accentButtonClass =
-  'border-[color:rgb(var(--ui-accent-rgb)/0.55)] bg-[linear-gradient(140deg,rgb(var(--ui-accent-rgb)/0.34)_0%,rgb(var(--ui-accent-secondary-rgb)/0.24)_100%)] text-[color:var(--ui-text-primary)] shadow-[0_12px_24px_var(--ui-shadow-soft)] hover:brightness-105';
-export const dangerButtonClass =
-  'border-[color:var(--ui-danger)] bg-[color:var(--ui-danger)] text-[color:var(--ui-danger-contrast)] shadow-[0_12px_24px_var(--ui-shadow-soft)] hover:brightness-105';

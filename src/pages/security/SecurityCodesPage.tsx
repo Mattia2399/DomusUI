@@ -8,7 +8,7 @@ import { GlassButton } from '../../components/ui/GlassButton';
 import { GlassList } from '../../components/ui/GlassList';
 import { GlassListRow } from '../../components/ui/GlassListRow';
 import { GlassSheet } from '../../components/ui/GlassSheet';
-import GlassToggle from '../../components/ui/GlassToggle';
+import GlassSwitch from '../../components/ui/GlassSwitch';
 
 export type SecurityAlarmCard = {
   widgetId: string;
@@ -114,7 +114,7 @@ function AlarmCodesSheet({ card, name, onClose }: { card: SecurityAlarmCard | nu
               <b>{t('settings.securityPage.remember')}</b>
               <span>{t('settings.securityPage.rememberHint')}</span>
             </span>
-            <GlassToggle
+            <GlassSwitch
               size="compact"
               checked={current.remember}
               onChange={(value) => setDraft({ ...current, remember: value })}

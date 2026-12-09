@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { ChevronDown, Clock3, Info, Plus, X } from 'lucide-react';
 import { clsx } from 'clsx';
 import { IconGlyph } from './IconGlyph';
-import GlassSegmentSelect from '../../components/ui/GlassSegmentSelect';
+import GlassSegmented from '../../components/ui/GlassSegmented';
 import { useI18n } from '../../i18n/I18nProvider';
 
 function cn(...values) {
@@ -219,7 +219,7 @@ export function BuilderPanel({
             ) : (
               <motion.div key="condition" layout className="flex w-full flex-col gap-3">
                 <div className="flex flex-wrap items-center gap-3">
-                  <GlassSegmentSelect
+                  <GlassSegmented
                     ariaLabel={t('automations.builder.conditionLogic')}
                     className="min-w-[9rem] flex-1"
                     options={[

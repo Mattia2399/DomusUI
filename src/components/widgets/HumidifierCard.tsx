@@ -8,7 +8,7 @@ import { HUMIDIFIER_CARD_CAPABILITY } from './cardCapabilityRegistry';
 import { clampHumidifierTarget, resolveHumidifierModel } from './humidifierModel';
 import { CardValueSlider } from './CardValueSlider';
 import { DeviceControlCardHeader } from './DeviceControlCardHeader';
-import GlassSegmentSelect from '../ui/GlassSegmentSelect';
+import GlassSegmented from '../ui/GlassSegmented';
 import type { WidgetDisplayMetrics } from './widgetDisplayVariant';
 import './HumidifierCard.css';
 
@@ -119,7 +119,7 @@ export function HumidifierCard({ widget, entity, isSelected, isEditMode, onOpen,
             onCommit={commitTarget}
             onCancel={() => setLocalTarget(null)}
           /></div> : null}
-          {model.canSetMode ? <div className="humidifier-card__control humidifier-card__control--mode" data-active={activeControl === 'mode' ? 'true' : 'false'}><GlassSegmentSelect
+          {model.canSetMode ? <div className="humidifier-card__control humidifier-card__control--mode" data-active={activeControl === 'mode' ? 'true' : 'false'}><GlassSegmented
             className="card-control-track card-control-track--segments"
             ariaLabel={t('humidifier.controls.mode')}
             options={model.availableModes.map((mode) => ({ value: mode, label: mode }))}

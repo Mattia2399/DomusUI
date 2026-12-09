@@ -1,8 +1,9 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useI18n } from '../../../i18n/I18nProvider';
 import { normalizeLabelInput, type PersonalDeviceRow } from '../../../services/profileDevicesModel';
-import GlassModal from '../../ui/GlassModal';
-import { accentButtonClass, dangerButtonClass, footerButtonBase, neutralButtonClass } from './deviceVisuals';
+import { Trash2 } from 'lucide-react';
+import { GlassConfirmDialog } from '../../ui/GlassConfirmDialog';
+import { GlassSheet } from '../../ui/GlassSheet';
 
 /** Rename a device in Domus only; an empty name falls back to Home Assistant's. */
 export function RenameDeviceDialog({
@@ -33,30 +34,14 @@ export function RenameDeviceDialog({
   };
 
   return (
-    <GlassModal
+    <GlassSheet
+      layout="auto"
       isOpen={row !== null}
       onClose={busy ? () => undefined : onCancel}
       title={t('profile.devices.renameTitle')}
-      description={t('profile.devices.renameDescription')}
+      detail={t('profile.devices.renameDescription')}
       closeLabel={t('profile.devices.cancel')}
-      variant="dialog"
-      size="sm"
-      initialFocusRef={inputRef}
-      footer={
-        <div className="flex justify-end gap-2">
-          <button type="button" className={`${footerButtonBase} ${neutralButtonClass}`} onClick={onCancel} disabled={busy}>
-            {t('profile.devices.cancel')}
-          </button>
-          <button
-            type="submit"
-            form={`${inputId}-form`}
-            className={`${footerButtonBase} ${accentButtonClass}`}
-            disabled={busy || tooLong || unchanged}
-          >
-            {t('profile.devices.save')}
-          </button>
-        </div>
-      }
+      action={{ label: t('profile.devices.save'), onPress: submit, disabled: busy || tooLong || unchanged }}
     >
       <form
         id={`${inputId}-form`}
@@ -90,7 +75,7 @@ export function RenameDeviceDialog({
           {tooLong ? t('profile.devices.renameTooLong') : t('profile.devices.renameHint')}
         </p>
       </form>
-    </GlassModal>
+    </GlassSheet>
   );
 }
 
@@ -110,30 +95,18 @@ export function RemoveDeviceDialog({
   const name = row?.title ?? t('profile.devices.unnamed');
 
   return (
-    <GlassModal
+    <GlassConfirmDialog
       isOpen={row !== null}
       onClose={busy ? () => undefined : onCancel}
+      onConfirm={onConfirm}
       title={t('profile.devices.removeTitle')}
-      eyebrow={name}
-      description={t('profile.devices.removeBody')}
-      closeLabel={t('profile.devices.cancel')}
-      variant="dialog"
-      size="sm"
-      footer={
-        <div className="flex justify-end gap-2">
-          <button type="button" className={`${footerButtonBase} ${neutralButtonClass}`} onClick={onCancel} disabled={busy}>
-            {t('profile.devices.cancel')}
-          </button>
-          <button
-            type="button"
-            className={`${footerButtonBase} ${dangerButtonClass}`}
-            onClick={onConfirm}
-            disabled={busy}
-          >
-            {t('profile.devices.removeConfirm')}
-          </button>
-        </div>
-      }
+      description={`${name} · ${t('profile.devices.removeBody')}`}
+      icon={<Trash2 size={22} strokeWidth={2.2} />}
+      iconTone="danger"
+      confirmTone="danger"
+      busy={busy}
+      cancelLabel={t('profile.devices.cancel')}
+      confirmLabel={t('profile.devices.removeConfirm')}
     />
   );
 }

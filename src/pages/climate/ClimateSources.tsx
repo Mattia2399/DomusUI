@@ -1,5 +1,5 @@
 import { ArrowDown, Fan, Flame, Gauge, Radio, Thermometer, Waves, Zap } from 'lucide-react';
-import { GlassSegmentSelect } from '../../components/ui/GlassSegmentSelect';
+import { GlassSegmented } from '../../components/ui/GlassSegmented';
 import type { ClimateSeason } from './climateModel';
 import { DEMO_CLIMATE_SYSTEM } from './climatePreviewData';
 import { useClimateCopy } from './climateCopy';
@@ -23,7 +23,7 @@ export function ClimateSources({ season, source, onSource, generator, onGenerato
 
   return <div className="space-y-8">
     <section className="space-y-4"><ClimateSectionHeading eyebrow={c('plant')} title={c('sourceSelect')} detail={c('strategyFuture')} />
-      <div className={`${PANEL} space-y-4 p-4 sm:p-5`}><GlassSegmentSelect<'radiators' | 'air_conditioners' | 'automatic'> ariaLabel={c('sourceSelect')} value={source} onChange={(value) => { if (value !== 'automatic') onSource(value); }} options={[{ value: 'radiators', label: c('radiators') }, { value: 'air_conditioners', label: c('airConditioners') }, { value: 'automatic', label: c('automaticFuture'), disabled: true }]} className="w-full" /><p className={`text-xs ${MUTED}`}>{c('previewDetail')}</p></div>
+      <div className={`${PANEL} space-y-4 p-4 sm:p-5`}><GlassSegmented<'radiators' | 'air_conditioners' | 'automatic'> ariaLabel={c('sourceSelect')} value={source} onChange={(value) => { if (value !== 'automatic') onSource(value); }} options={[{ value: 'radiators', label: c('radiators') }, { value: 'air_conditioners', label: c('airConditioners') }, { value: 'automatic', label: c('automaticFuture'), disabled: true }]} className="w-full" /><p className={`text-xs ${MUTED}`}>{c('previewDetail')}</p></div>
     </section>
 
     <section className="space-y-4"><ClimateSectionHeading title={c('circuitTitle')} detail={c('circuitDetail')} />
@@ -36,7 +36,7 @@ export function ClimateSources({ season, source, onSource, generator, onGenerato
           <FlowStep icon={Zap} title={c('generators')} detail={`${c('boiler')} · ${c('thermostove')}`} />
         </div></div>
         <div className="space-y-4"><div className={`${PANEL} overflow-hidden`}><ClimateInfoRow label={c('controller')} value={c('corridor')} detail={c('controllerDetail')} icon={Gauge} /><ClimateInfoRow label={c('demand')} value={season === 'heating' ? c('demandCount') : c('demandNone')} icon={Flame} /></div>
-          <div className={`${PANEL} space-y-3 p-4`}><h3 className="text-sm font-semibold text-[color:var(--ui-text-primary)]">{c('generatorSelect')}</h3><GlassSegmentSelect<'boiler' | 'thermostove' | 'automatic'> ariaLabel={c('generatorSelect')} value={generator} onChange={(value) => { if (value !== 'automatic') onGenerator(value); }} options={[{ value: 'boiler', label: c('boiler') }, { value: 'thermostove', label: c('thermostove') }, { value: 'automatic', label: c('automaticFuture'), disabled: true }]} disabled={source !== 'radiators'} /><p className={`text-xs leading-5 ${MUTED}`}>{c('strategyFuture')}</p></div>
+          <div className={`${PANEL} space-y-3 p-4`}><h3 className="text-sm font-semibold text-[color:var(--ui-text-primary)]">{c('generatorSelect')}</h3><GlassSegmented<'boiler' | 'thermostove' | 'automatic'> ariaLabel={c('generatorSelect')} value={generator} onChange={(value) => { if (value !== 'automatic') onGenerator(value); }} options={[{ value: 'boiler', label: c('boiler') }, { value: 'thermostove', label: c('thermostove') }, { value: 'automatic', label: c('automaticFuture'), disabled: true }]} disabled={source !== 'radiators'} /><p className={`text-xs leading-5 ${MUTED}`}>{c('strategyFuture')}</p></div>
         </div>
       </div>
     </section>

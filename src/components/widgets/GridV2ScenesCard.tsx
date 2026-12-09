@@ -8,8 +8,9 @@ import { getSceneIconNode, SCENES_CATALOG } from './ScenesCard';
 import './gridV2Scenes.css';
 
 /*
- * The scenes section on a Home with the v2 metrics: the strip of pills of a
- * room (SceneCard). The Home runs them through its own actions, and knows only
+ * The scenes section on a Home with the v2 metrics (saluto-scene-meteo.html,
+ * 9/12): round marks with the name under them where the section is narrow
+ * (the phone), the pills of a room (SceneCard) four to a row where it is wide. The Home runs them through its own actions, and knows only
  * the scene it started: while it runs its pill fills with the colour of its
  * icon, at the pace of the real duration of its last run, and stays full once
  * it is in place. The title gives way when the section is too low to hold it.
@@ -123,7 +124,7 @@ export default function GridV2ScenesCard({
 
   const activeId = lastRun && !runningSceneId && Date.now() - lastRun.at < SCENE_ACTIVE_HOURS * 3_600_000 ? lastRun.id : null;
   const addable = isEditMode ? SCENES_CATALOG.filter((scene) => !scenes.includes(scene.id)) : [];
-  const nameOf = (scene: (typeof SCENES_CATALOG)[number]) => sceneLabels?.[scene.id]?.trim() || scene.label;
+  const nameOf = (scene: (typeof SCENES_CATALOG)[number]) => sceneLabels?.[scene.id]?.trim() || t(`card.scene.${scene.id}`);
 
   return (
     <div className="dv-scenes" data-framed={framed || undefined}>

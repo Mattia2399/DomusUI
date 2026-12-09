@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import type { AlarmArmMode, AlarmCardModel, AlarmCardTone } from './alarmCardModel';
 import type { WidgetDisplayVariant } from './widgetDisplayVariant';
-import GlassSegmentSelect from '../ui/GlassSegmentSelect';
+import GlassSegmented from '../ui/GlassSegmented';
 import { useI18n } from '../../i18n/I18nProvider';
 import type { TranslationKey } from '../../i18n/translations';
 
@@ -250,7 +250,7 @@ export function AlarmCardView({
 
             {canControl && isFull && !model.isTriggered && !model.isUnavailable && model.supportedModes.length > 0 ? (
               <div className="relative z-10 mt-2.5" onClick={(event) => event.stopPropagation()}>
-                <GlassSegmentSelect
+                <GlassSegmented
                   ariaLabel={t('alarm.card.modeAria')}
                   options={model.supportedModes.map((mode) => ({
                     value: mode.id,

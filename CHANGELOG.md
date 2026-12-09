@@ -1,5 +1,59 @@
 # Changelog
 
+## 1.6.1-beta.5 - 2026-12-09
+
+### Dashboard
+
+- The Greeting is lower: one row on a phone, 128 px on a tablet or a
+  computer. The weather sits at the right of the title, with the chance of
+  rain under the degrees; the bar "29° | ☁" and the small row of days are
+  gone.
+- New Weather card in the colour of the sky, which follows the time of day:
+  Mini (degrees and weather), Standard (large degrees, high and low) and
+  Wide (the next 5 hours, or the next days when Home Assistant gives only a
+  daily forecast). It is in Edit › Add › Sections, and its size is chosen in
+  its panel; the old "Shape" choice is gone. The chance of rain is purple,
+  as in the Weather panel.
+- Scenes: round on a phone, tiles on a computer, with no frame, also when
+  the section is added by hand. After a touch they show "Activated" with a
+  tick for two seconds, or "Failed" in red.
+- Attention: the bar "Needs attention" becomes a banner under the top
+  buttons, with a coloured icon (red for a danger, orange for something to
+  check, grey for maintenance), one line and "View". It opens the list:
+  a sheet on a phone, a window on a tablet, a column on a computer, grouped
+  in Urgent, To check and Maintenance. Each item opens its device; "⋯"
+  snoozes it (in an hour, this evening, tomorrow morning) or hides it, with
+  Undo for 4 seconds. Dangers cannot be hidden and stay at the top of the
+  Dashboard. With nothing left the list says "All good".
+
+### Cards
+
+- Sensor cards for all 17 families at 128 px (U×3 and W×3), and U×4 and
+  W×4 that fit their 174 px, with short words in Mini.
+- At 128 px, climate, lights and calendar have one row of controls under
+  the head (U×3 and W×3). The dehumidifier looks like the climate card; at
+  128 px its target has no % and no "Dehumidify to".
+
+### Profile
+
+- Personal information, Code and confirmations, Notifications and Activity
+  open as sheets over the Profile, each at its own address, with the lists
+  of the app.
+- Code and confirmations: a "Face or fingerprint" switch; turning it off
+  asks with the app's dialog instead of the browser's.
+- Notifications: each personal device is a row with its switch and "⋯";
+  "Add device" is the last row, and linking a device asks in the app's
+  dialog.
+
+### Look
+
+- First setup uses the colours of the app and follows the theme.
+- Search fields and drop-down menus look like the rest of the app.
+- Sign out, removing or renaming a personal device, the Automations picker,
+  a Climate zone and the confirmation of sensitive actions (restore, reset,
+  restart) use the app's dialogs and sheets. The confirmation of sensitive
+  actions is translated and readable in light mode.
+
 ## 1.6.1-beta.4 - 2026-12-07
 
 ### Dashboard editing

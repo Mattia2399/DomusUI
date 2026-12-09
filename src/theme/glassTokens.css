@@ -7,6 +7,20 @@
  */
 
 :root {
+  /*
+   * The sky of the weather, the same in both themes: the panel Meteo on a sheet and the
+   * Meteo card of the Dashboard (saluto-scene-meteo.html, 9/12). On it everything reads in
+   * white; the sun keeps its yellow and the chance of rain is lilac, the colour of rain.
+   */
+  --wx-sky-day: linear-gradient(180deg, #3e7cc9 0%, #6fa3df 45%, #9dbfe8 100%);
+  --wx-sky-cloud: linear-gradient(180deg, #56708f 0%, #7a90aa 50%, #a0b0c2 100%);
+  --wx-sky-rain: repeating-linear-gradient(105deg, rgb(255 255 255 / 0.05) 0 1px, transparent 1px 26px), linear-gradient(180deg, #3f4b5c 0%, #5d6b7e 50%, #7d8a9a 100%);
+  --wx-sky-night: linear-gradient(180deg, #0b1530 0%, #1c2b55 55%, #2e3f6e 100%);
+  --wx-sky-storm: repeating-linear-gradient(105deg, rgb(255 255 255 / 0.05) 0 1px, transparent 1px 26px), linear-gradient(180deg, #2b2f3a 0%, #4a4458 50%, #6b5c66 100%);
+  --wx-sky-snow: linear-gradient(180deg, #7f93aa 0%, #a7b6c7 55%, #c8d3de 100%);
+  --wx-sky-sun: #ffd60a;
+  --wx-sky-rain-ink: #e2c6ff;
+
   /* The panel. It changes layout above 520 px, a value a container query cannot read from here. */
   --panel-sheet-height: min(90dvh, 720px);
   --panel-sheet-radius: 30px;
@@ -193,6 +207,8 @@
   --fn-gas: #ff7aa8;
   --fn-waste: #4ade80;
   --fn-casa: #7d7aff;
+  /* Rain, a reserved colour (DESIGN.md §4): the chance of rain and its icon on a plain card. */
+  --fn-rain: #bf8cff;
   --fn-app-glow: #a66bff;
   --fn-security-ink: #0b0b0f;
   --fn-irrigation-ink: #0b0b0f;
@@ -227,6 +243,7 @@
   --fn-gas: #c2255c;
   --fn-waste: #2f855a;
   --fn-casa: #5e5ce6;
+  --fn-rain: #8944d8;
   --fn-app-glow: #8e44d9;
   --fn-security-ink: #ffffff;
   --fn-irrigation-ink: #ffffff;

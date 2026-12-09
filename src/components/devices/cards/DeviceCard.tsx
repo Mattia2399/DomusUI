@@ -1,11 +1,12 @@
+import { lazy, Suspense } from 'react';
 import type React from 'react';
-import { ArrowDown, ArrowUp, Blinds, Droplets, Fan, Minus, Plug, Plus, Power, RotateCw, Square, ToggleRight, type LucideIcon } from 'lucide-react';
+import { ArrowDown, ArrowUp, Blinds, Droplets, Fan, Plug, Power, RotateCw, Square, ToggleRight, type LucideIcon } from 'lucide-react';
 import { clsx } from 'clsx';
 import { useDevicesTranslations } from '../../../i18n/devicesTranslations';
 import { deviceHasPanel, fanLevel, iconActionOf, isStandby, type DeviceAction, type DeviceModel } from '../model/device';
 import { CardFrame, CardHead, CardIcon } from './CardFrame';
 import { panelKindOfDevice } from '../panels/registry';
-import { DeviceCardShell, deviceCardSize, type DeviceCardFormat } from './DeviceCardShell';
+import { DeviceCardShell, deviceCardRows, deviceCardSize, type DeviceCardFormat } from './DeviceCardShell';
 import { LevelBar } from './LevelBar';
 import { deviceIconLabel, formatDeviceStatus } from './deviceText';
 import { withScheduledTimer, withTimer, type DeviceTimer, type ScheduledDeviceTimer } from '../model/deviceTimer';
@@ -20,6 +21,10 @@ import { useI18n } from '../../../i18n/I18nProvider';
  * Standard U×4  plug: power and a button; fan: the speeds; humidifier: the
  *               target with − and +; cover: the opening and its commands
  * Expanded W×4  the same with the slider, the modes and the switch
+ *
+ * At 128 px (U×3, W×3) one row of commands under the head: the modes stay in
+ * the panel (docs/design/card-128/card-128-gruppo1.html). A humidifier is drawn
+ * as the climate card (HumidifierCard).
  */
 
 const ICONS: Record<DeviceModel['kind'], LucideIcon> = {
@@ -57,6 +62,9 @@ export function DeviceIcon({ model, size = 21 }: { model: DeviceModel; size?: nu
     </span>
   );
 }
+
+/* The humidifier draws the climate card: it loads only where one is shown larger than a Mini. */
+const HumidifierCard = lazy(() => import('./HumidifierCard'));
 
 const wordOf = (value: string) => value.charAt(0).toUpperCase() + value.slice(1).replace(/_/g, ' ');
 
@@ -134,7 +142,37 @@ export function DeviceCard({
     );
   }
 
+  if (model.humidifier) {
+    // It works as a climate unit: the climate card (HumidifierCard).
+    // While it loads, the tile of the climate card in its colour.
+    const shape = clsx('dv-climate dv-climate-format dv-cl-dry', lit ? 'is-lit-climate' : model.available && 'is-off');
+    return (
+      <Suspense
+        fallback={<CardFrame format={format} available={model.available} openLabel={openLabel} selectLabel={dt('select', { name: model.name })} className={shape}>{null}</CardFrame>}
+      >
+        <HumidifierCard
+          model={model}
+          format={format}
+          status={status}
+          withTimerText={(text) => (model.on ? withTimer(text, timer, timerNow, dt) : text)}
+          iconLabel={label}
+          openLabel={openLabel}
+          panelKind={panelKind}
+          editing={editing}
+          selected={selected}
+          hiddenItem={hiddenItem}
+          onAction={onAction}
+          onToggle={iconAction}
+          onOpenPanel={onOpenPanel}
+          onSelect={onSelect}
+        />
+      </Suspense>
+    );
+  }
+
   const expanded = size === 'expanded';
+  // 128 px high: the head and one row of commands.
+  const short = deviceCardRows(format) === 3;
   const icon = (command: boolean) => (
     <CardIcon label={label} pressed={model.on} editing={editing} disabled={!model.available} onPress={command ? iconAction : undefined}>
       <DeviceIcon model={model} />
@@ -178,7 +216,24 @@ export function DeviceCard({
       ) : speedBar;
     } else {
       head = <CardHead icon={icon(true)} name={model.name} status={status} oneLine aside={<span className="dv-pct">{model.on ? `${fan.pct}%` : '0%'}</span>} />;
-      body = (
+      const oscillate = fan.oscillating !== null ? (
+        <button
+          type="button"
+          className={clsx('dv-size-round', model.on && fan.oscillating && 'is-primary')}
+          aria-pressed={model.on && fan.oscillating}
+          aria-label={dt('oscillating')}
+          disabled={!live}
+          onClick={() => onAction({ type: 'fan_oscillate', oscillating: !fan.oscillating })}
+        >
+          <RotateCw size={16} strokeWidth={2.4} aria-hidden="true" />
+        </button>
+      ) : null;
+      body = short ? (
+        <span className="dv-size-row">
+          {speedBar}
+          {oscillate}
+        </span>
+      ) : (
         <>
           {speedBar}
           <div className="dv-pills">
@@ -194,54 +249,6 @@ export function DeviceCard({
               </button>
             ) : null}
           </div>
-        </>
-      );
-    }
-  } else if (model.humidifier) {
-    const humidifier = model.humidifier;
-    const target = humidifier.target;
-    const step = (delta: number) => {
-      if (target === null) return;
-      onAction({ type: 'humidity', target: Math.max(humidifier.min, Math.min(humidifier.max, target + delta)) });
-    };
-    const steps = target !== null ? (
-      <span className="flex gap-1.5">
-        <button type="button" className="dv-size-round" aria-label={dt('lowerHumidity')} disabled={!live} onClick={() => step(-5)}>
-          <Minus size={16} strokeWidth={2.4} aria-hidden="true" />
-        </button>
-        <button type="button" className="dv-size-round" aria-label={dt('raiseHumidity')} disabled={!live} onClick={() => step(5)}>
-          <Plus size={16} strokeWidth={2.4} aria-hidden="true" />
-        </button>
-      </span>
-    ) : null;
-    const now = humidifier.current;
-    if (!expanded) {
-      head = <CardHead icon={icon(true)} name={model.name} status={now !== null ? dt('humidityNowTarget', { pct: Math.round(now) }) : status} />;
-      body = (
-        <span className="flex items-end justify-between gap-3">
-          <span className="dv-val"><b>{target !== null ? `${target}%` : '—'}</b></span>
-          {steps}
-        </span>
-      );
-    } else {
-      body = (
-        <>
-          <span className="flex items-end justify-between gap-3">
-            <span className="dv-val">
-              <b>{target !== null ? `${target}%` : '—'}</b>
-              {now !== null ? <span>{dt('humidityTargetNow', { pct: Math.round(now) })}</span> : null}
-            </span>
-            {steps}
-          </span>
-          {humidifier.modes.length > 0 ? (
-            <div className="dv-pills">
-              {humidifier.modes.slice(0, 4).map((mode) => (
-                <button key={mode} type="button" className={clsx('dv-pill', model.on && humidifier.mode === mode && 'is-on')} disabled={!live} onClick={() => onAction({ type: 'humidifier_mode', mode })}>
-                  {wordOf(mode)}
-                </button>
-              ))}
-            </div>
-          ) : null}
         </>
       );
     }
@@ -264,22 +271,34 @@ export function DeviceCard({
       { action: { type: 'cover_stop' }, Icon: Square, word: dt('stop'), aria: dt('stopCover', { name: model.name }), on: false, can: cover.canStop },
       { action: { type: 'cover_open' }, Icon: ArrowUp, word: dt('openShort'), aria: dt('openCover', { name: model.name }), on: cover.moving === 'opening', can: true },
     ];
+    const buttons = commands.filter((command) => command.can).map(({ action, Icon, word, aria, on }) => (
+      <button key={action.type} type="button" className={clsx(on && 'is-on')} aria-label={aria} disabled={!live} onClick={() => onAction(action)}>
+        <Icon size={15} strokeWidth={2.4} aria-hidden="true" />
+        {expanded && !short ? word : null}
+      </button>
+    ));
     head = expanded
       ? <CardHead icon={icon(true)} name={model.name} status={status} oneLine aside={cover.position !== null ? <span className="dv-pct">{cover.position}%</span> : undefined} />
       : <CardHead icon={icon(false)} name={model.name} status={status} />;
-    body = (
-      <>
-        {position}
-        <span className={clsx('dv-size-grid is-cover', !expanded && 'is-short')} style={{ '--dv-cols': 3 } as React.CSSProperties}>
-          {commands.filter((command) => command.can).map(({ action, Icon, word, aria, on }) => (
-            <button key={action.type} type="button" className={clsx(on && 'is-on')} aria-label={aria} disabled={!live} onClick={() => onAction(action)}>
-              <Icon size={15} strokeWidth={2.4} aria-hidden="true" />
-              {expanded ? word : null}
-            </button>
-          ))}
+    if (short && expanded) {
+      // W×3: the opening and three round commands on one row.
+      body = (
+        <span className="dv-size-row">
+          {position}
+          <span className="dv-size-grid is-cover is-round">{buttons}</span>
         </span>
-      </>
-    );
+      );
+    } else {
+      // U×3 keeps the commands: the opening is in the status.
+      body = (
+        <>
+          {short ? null : position}
+          <span className={clsx('dv-size-grid is-cover', !expanded && 'is-short')} style={{ '--dv-cols': 3 } as React.CSSProperties}>
+            {buttons}
+          </span>
+        </>
+      );
+    }
   } else {
     // A plug, switch or helper: its power when it measures it, and the switch.
     const watts = model.watts;

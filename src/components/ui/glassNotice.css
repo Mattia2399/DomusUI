@@ -21,6 +21,11 @@
   pointer-events: auto;
 }
 
+/* In the flow of a page: as wide as the column it is in. */
+.glass-notice.is-inline {
+  max-width: none;
+}
+
 /* The row is drawn on the glass of the notice: no second block inside it (DESIGN.md §4). */
 .glass-notice > .glass-list-row {
   min-width: 0;
@@ -55,4 +60,18 @@
 .glass-notice-close:focus-visible > span {
   outline: 2px solid var(--control-focus);
   outline-offset: 2px;
+}
+
+/* The pill only drawn, when the whole row is what is pressed (onPress). */
+.glass-notice span.glass-list-row-action {
+  display: inline-flex;
+  align-items: center;
+}
+
+/* One line each, as the notifications of a phone. */
+.glass-notice .glass-list-row-text > b,
+.glass-notice .glass-list-row-text > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

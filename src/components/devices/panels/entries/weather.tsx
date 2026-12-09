@@ -1,11 +1,12 @@
 import React from 'react';
-import { AlertCircle, CalendarDays, Clock3, Cloud, CloudFog, CloudLightning, CloudMoon, CloudOff, CloudRain, CloudSnow, CloudSun, Droplets, Gauge, MapPin, Moon, Sun, Sunrise, Thermometer, Umbrella, Wind, type LucideIcon } from 'lucide-react';
+import { AlertCircle, CalendarDays, Clock3, CloudOff, Droplets, Gauge, MapPin, Sun, Sunrise, Thermometer, Umbrella, Wind, type LucideIcon } from 'lucide-react';
 import type { DashboardStateShape } from '../../../../hooks/useDashboardState';
 import { extractForecastPayloadFromWeatherApiResponse, parseForecastEntries } from '../../../../utils/weatherForecastEntries';
 import type { MockWeatherForecastEntry } from '../../../../types/ha';
 import { useI18n } from '../../../../i18n/I18nProvider';
 import { usePanelSpecTranslations } from '../../../../i18n/panelSpecTranslations';
-import { getWeatherBackdrop, getWeatherConditionLabel } from '../../../../utils/weatherPresentation';
+import { getWeatherConditionLabel } from '../../../../utils/weatherPresentation';
+import { weatherIconOf as iconOf, weatherSkyOf } from '../../../../utils/weatherSky';
 import { usePanelServices, type PanelApiCall } from '../panelServicesContext';
 import type { PanelEntry, PanelSpec } from '../registry';
 import { accentOf } from './shared';
@@ -35,30 +36,8 @@ export type WeatherPanelInput = {
   showWind?: boolean;
 };
 
-export type WeatherSky = 'day' | 'cloud' | 'rain' | 'night' | 'storm' | 'snow';
-
-export function weatherSkyOf(condition: string, isNight = false): WeatherSky {
-  const backdrop = getWeatherBackdrop(condition);
-  if (backdrop === 'rainy') return 'rain';
-  if (backdrop === 'storm') return 'storm';
-  if (backdrop === 'snowy') return 'snow';
-  if (backdrop === 'night' || isNight) return 'night';
-  return backdrop === 'sunny' || backdrop === 'partly-cloudy' ? 'day' : 'cloud';
-}
-
-function iconOf(condition: string, isNight = false): LucideIcon {
-  const key = condition.trim().toLowerCase();
-  if (key === 'clear-night') return Moon;
-  if (key === 'sunny') return isNight ? Moon : Sun;
-  if (key === 'partlycloudy') return isNight ? CloudMoon : CloudSun;
-  if (key === 'fog') return CloudFog;
-  if (key === 'windy' || key === 'windy-variant') return Wind;
-  const backdrop = getWeatherBackdrop(condition);
-  if (backdrop === 'rainy') return CloudRain;
-  if (backdrop === 'storm') return CloudLightning;
-  if (backdrop === 'snowy') return CloudSnow;
-  return Cloud;
-}
+export type { WeatherSky } from '../../../../utils/weatherSky';
+export { weatherSkyOf } from '../../../../utils/weatherSky';
 
 const asNumber = (value: unknown) => {
   if (typeof value === 'number' && Number.isFinite(value)) return value;

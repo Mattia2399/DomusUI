@@ -1,9 +1,10 @@
 import React from 'react';
-import { Search } from 'lucide-react';
 import { clsx } from 'clsx';
 import { IconGlyph } from './IconGlyph';
 import { normalizeName } from './utils';
-import GlassModal from '../../components/ui/GlassModal';
+import { GlassSheet } from '../../components/ui/GlassSheet';
+import { GlassSearchField } from '../../components/ui/GlassSearchField';
+import { GlassSegmented } from '../../components/ui/GlassSegmented';
 import { useI18n } from '../../i18n/I18nProvider';
 
 function cn(...values) {
@@ -111,96 +112,60 @@ export function SelectionModal({
   );
 
   return (
-    <GlassModal
+    <GlassSheet
+      layout="auto"
       isOpen={isOpen}
       onClose={onClose}
       title={title}
-      eyebrow={connected ? t('automations.selection.liveTemplates') : t('automations.selection.localTemplate')}
-      variant="responsive"
-      size="lg"
-      zIndex={260}
+      detail={connected ? t('automations.selection.liveTemplates') : t('automations.selection.localTemplate')}
       closeLabel={t('automations.selection.close')}
-      backdropClassName="bg-[color:var(--ui-scrim)] backdrop-blur-md"
-      panelClassName="bg-[color:var(--ui-surface-glass-strong)] shadow-2xl"
-      bodyClassName="flex flex-col overflow-hidden"
     >
-            <div className="mt-4 rounded-2xl border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] p-3">
-              <div className="flex items-center gap-2 rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] px-3 py-2">
-                <Search size={16} className="text-[color:var(--ui-text-tertiary)]" />
-                <input
-                  value={query}
-                  onChange={(eventInput) => setQuery(eventInput.target.value)}
-                  placeholder={searchPlaceholder}
-                  className="w-full bg-transparent text-sm text-[color:var(--ui-text-primary)] placeholder:text-[color:var(--ui-text-disabled)] focus:outline-none"
-                />
-              </div>
-              <div className="mt-3 grid grid-cols-3 gap-2">
-                <button
-                  type="button"
-                  onClick={() => setSourceFilter('all')}
-                  className={cn(
-                    'rounded-xl border px-3 py-2 text-xs transition-colors',
-                    sourceFilter === 'all'
-                      ? 'border-emerald-300/30 bg-emerald-400/16 text-[color:var(--ui-success)]'
-                      : 'border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] text-[color:var(--ui-text-secondary)] hover:bg-[color:var(--ui-fill-secondary)] hover:text-[color:var(--ui-text-primary)]',
-                  )}
-                >
-                  {t('automations.selection.all')}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSourceFilter('template')}
-                  className={cn(
-                    'rounded-xl border px-3 py-2 text-xs transition-colors',
-                    sourceFilter === 'template'
-                      ? 'border-emerald-300/30 bg-emerald-400/16 text-[color:var(--ui-success)]'
-                      : 'border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] text-[color:var(--ui-text-secondary)] hover:bg-[color:var(--ui-fill-secondary)] hover:text-[color:var(--ui-text-primary)]',
-                  )}
-                >
-                  {t('automations.selection.suggestedPlural')}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSourceFilter('ha')}
-                  disabled={!connected}
-                  className={cn(
-                    'rounded-xl border px-3 py-2 text-xs transition-colors disabled:cursor-not-allowed disabled:opacity-45',
-                    sourceFilter === 'ha'
-                      ? 'border-emerald-300/30 bg-emerald-400/16 text-[color:var(--ui-success)]'
-                      : 'border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] text-[color:var(--ui-text-secondary)] hover:bg-[color:var(--ui-fill-secondary)] hover:text-[color:var(--ui-text-primary)]',
-                  )}
-                >
-                  Home Assistant
-                </button>
-              </div>
-            </div>
+      <div className="space-y-3">
+        <GlassSearchField
+          value={query}
+          onChange={setQuery}
+          label={searchPlaceholder}
+          placeholder={searchPlaceholder}
+          clearLabel={t('common.clearSearch')}
+        />
+        <GlassSegmented
+          ariaLabel={title}
+          value={sourceFilter}
+          onChange={setSourceFilter}
+          options={[
+            { value: 'all', label: t('automations.selection.all') },
+            { value: 'template', label: t('automations.selection.suggestedPlural') },
+            { value: 'ha', label: t('automations.selection.ha'), disabled: !connected },
+          ]}
+        />
+      </div>
 
-            <div className="mt-5 min-h-0 flex-1 space-y-4 overflow-y-auto pr-1 glass-scrollbar">
-              {templateOptions.length > 0 ? (
-                <section>
-                  <p className="mb-2 text-xs uppercase tracking-[0.16em] text-[color:var(--ui-info)]">
-                    {t('automations.selection.suggestedPlural')} ({optionKindLabel})
-                  </p>
-                  <div className="space-y-2">{templateOptions.map(renderOption)}</div>
-                </section>
-              ) : null}
+      <div className="mt-5 space-y-4">
+        {templateOptions.length > 0 ? (
+          <section>
+            <p className="mb-2 text-xs uppercase tracking-[0.16em] text-[color:var(--ui-info)]">
+              {t('automations.selection.suggestedPlural')} ({optionKindLabel})
+            </p>
+            <div className="space-y-2">{templateOptions.map(renderOption)}</div>
+          </section>
+        ) : null}
 
-              {haOptions.length > 0 ? (
-                <section>
-                  <p className="mb-2 text-xs uppercase tracking-[0.16em] text-[color:var(--ui-success)]">
-                    Home Assistant ({optionKindLabel})
-                  </p>
-                  <div className="space-y-2">{haOptions.map(renderOption)}</div>
-                </section>
-              ) : null}
+        {haOptions.length > 0 ? (
+          <section>
+            <p className="mb-2 text-xs uppercase tracking-[0.16em] text-[color:var(--ui-success)]">
+              Home Assistant ({optionKindLabel})
+            </p>
+            <div className="space-y-2">{haOptions.map(renderOption)}</div>
+          </section>
+        ) : null}
 
-              {filteredOptions.length === 0 ? (
-                <div className="rounded-2xl border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] p-4 text-sm text-[color:var(--ui-text-secondary)]">
-                  {t('automations.selection.empty')}
-                </div>
-              ) : null}
-            </div>
-    </GlassModal>
+        {filteredOptions.length === 0 ? (
+          <div className="rounded-2xl border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] p-4 text-sm text-[color:var(--ui-text-secondary)]">
+            {t('automations.selection.empty')}
+          </div>
+        ) : null}
+      </div>
+    </GlassSheet>
   );
 }
 
