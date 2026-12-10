@@ -191,6 +191,10 @@ export function CasaPage({ haConnected, haStates, onCallApi, onNavigate, navigat
     else open(CASA_FUNCTIONS.find((fn) => fn.id === id)!.setupRoute);
   };
 
+  const introFn = shownIntro ? CASA_FUNCTIONS.find((fn) => fn.id === shownIntro) : null;
+  const IntroIcon = shownIntro ? functionLookOf(shownIntro).icon : null;
+  const introKey = (suffix: string) => `casa.intro.${shownIntro}.${suffix}` as TranslationKey;
+
   const subPage =
     sub === 'all' ? (
       <SubPage key="casa-functions" title={t('casa.all.title')} detail={t('casa.all.detail')} onClose={() => setSub(null)} className="casa-all">
@@ -283,6 +287,26 @@ export function CasaPage({ haConnected, haStates, onCallApi, onNavigate, navigat
             ))}
           </GlassList>
         ) : null}
+        {/* Inside Funzioni: on tablet and desktop it takes the place of the column (REGOLE-app.md §4). */}
+        {introFn && IntroIcon ? (
+          <GlassIntroSheet
+            isOpen={intro !== null}
+            onClose={() => setIntro(null)}
+            fn={introFn.id}
+            icon={<IntroIcon size={40} strokeWidth={2} />}
+            title={t(introFn.nameKey)}
+            text={t(introKey('text'))}
+            points={INTRO_POINTS[introFn.id].map((Icon, index) => ({
+              key: String(index),
+              icon: <Icon size={28} strokeWidth={2} />,
+              title: t(introKey(`p${index + 1}`)),
+              text: t(introKey(`p${index + 1}Text`)),
+            }))}
+            configureLabel={t('casa.intro.configure')}
+            onConfigure={() => configure(introFn.id)}
+            laterLabel={t('casa.intro.later')}
+          />
+        ) : null}
       </SubPage>
     ) : sub === 'waste' ? (
       <SubPage key="casa-waste" fn="waste" title={t('waste.edit.title')} detail={t('waste.edit.detail')} onClose={() => setSub(null)} className="casa-waste">
@@ -292,9 +316,6 @@ export function CasaPage({ haConnected, haStates, onCallApi, onNavigate, navigat
       </SubPage>
     ) : null;
 
-  const introFn = shownIntro ? CASA_FUNCTIONS.find((fn) => fn.id === shownIntro) : null;
-  const IntroIcon = shownIntro ? functionLookOf(shownIntro).icon : null;
-  const introKey = (suffix: string) => `casa.intro.${shownIntro}.${suffix}` as TranslationKey;
 
   return (
     <PageFrame className="casa-page" subPage={subPage}>
@@ -369,25 +390,6 @@ export function CasaPage({ haConnected, haStates, onCallApi, onNavigate, navigat
         />
       ) : null}
 
-      {introFn && IntroIcon ? (
-        <GlassIntroSheet
-          isOpen={intro !== null}
-          onClose={() => setIntro(null)}
-          fn={introFn.id}
-          icon={<IntroIcon size={40} strokeWidth={2} />}
-          title={t(introFn.nameKey)}
-          text={t(introKey('text'))}
-          points={INTRO_POINTS[introFn.id].map((Icon, index) => ({
-            key: String(index),
-            icon: <Icon size={28} strokeWidth={2} />,
-            title: t(introKey(`p${index + 1}`)),
-            text: t(introKey(`p${index + 1}Text`)),
-          }))}
-          configureLabel={t('casa.intro.configure')}
-          onConfigure={() => configure(introFn.id)}
-          laterLabel={t('casa.intro.later')}
-        />
-      ) : null}
     </PageFrame>
   );
 }

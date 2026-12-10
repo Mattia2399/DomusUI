@@ -27,6 +27,7 @@ from .models import (
     MigrationFailed,
     StoreUnavailable,
     UnsupportedSchema,
+    empty_config,
     parse_config,
     parse_stored,
     storage_document,
@@ -195,6 +196,44 @@ class ClimateManager:
             self._audit_change(before, next_revision, user.id, was_armed,
                                candidate.get("physicalExecutionEnabled") is True)
             return self.get_config()
+
+    def export_for_reset(self) -> dict[str, Any] | None:
+        """The configuration a fresh start keeps as a copy (None when there is none)."""
+        return deepcopy(self.config) if self.state is ClimateStoreState.READY else None
+
+    async def _async_replace(self, candidate: dict[str, Any], user: Any, expected_revision: int | None) -> None:
+        if user is None or getattr(user, "is_active", False) is not True or getattr(user, "is_admin", False) is not True:
+            raise ClimatePermissionError("Home Assistant administrator required")
+        async with self._lock:
+            if self.state not in (ClimateStoreState.ABSENT, ClimateStoreState.READY):
+                raise StoreUnavailable(f"Climate store is {self.state.value}")
+            if expected_revision is not None and expected_revision != self.revision:
+                raise Conflict("Climate configuration changed; reload before starting again")
+            next_revision = self.revision + 1
+            try:
+                await self.store.async_save(storage_document(next_revision, candidate))
+            except Exception as err:
+                _LOGGER.exception("Climate configuration could not be replaced")
+                raise StoreUnavailable("Climate store write failed") from err
+            before = self.revision
+            was_armed = bool(self.config and self.config.get("physicalExecutionEnabled") is True)
+            self.config = candidate
+            self.revision = next_revision
+            self.state = ClimateStoreState.READY
+            if self.on_change is not None:
+                try:
+                    self.on_change()
+                except Exception:
+                    _LOGGER.exception("Climate state listener could not refresh after a fresh start")
+            self._audit_change(before, next_revision, user.id, was_armed, candidate.get("physicalExecutionEnabled") is True)
+
+    async def async_reset(self, user: Any, expected_revision: int | None) -> None:
+        """Start from an empty house: Domus stops commanding any device."""
+        await self._async_replace(empty_config(), user, expected_revision)
+
+    async def async_restore(self, config: Any, user: Any) -> None:
+        """Put a kept configuration back exactly as it was."""
+        await self._async_replace(parse_config(config), user, None)
 
     def _audit_change(self, before: int, after: int, principal_id: str,
                       was_armed: bool, is_armed: bool) -> None:

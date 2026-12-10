@@ -49,7 +49,26 @@ export type GlassSheetProps = {
   accent?: { color: string; ink: string };
   /** The function it belongs to, when the page around is not that function's: Rifiuti over Casa. */
   fn?: PageFunction;
+  /**
+   * Where it opens on a wide screen. `nearest` (the default): the subpage or panel it is drawn in.
+   * `open`: the subpage or panel open on the screen, wherever it is drawn: a sheet of the whole app
+   * (the confirmation of a sensitive action) takes that column's place instead of opening over it.
+   */
+  host?: 'nearest' | 'open';
 };
+
+/** How many embedded sheets each surface holds: the surface shows its own content again only when all are gone. */
+const embeddedCount = new WeakMap<HTMLElement, number>();
+
+/** The subpage or panel open on the screen, the last drawn: the one a sheet of the whole app belongs to. */
+function openSurface(): HTMLElement | null {
+  if (typeof document === 'undefined') return null;
+  const shown = (element: HTMLElement) => element.getClientRects().length > 0;
+  const subpages = [...document.querySelectorAll<HTMLElement>('.page-subpage')].filter(shown);
+  if (subpages.length) return subpages[subpages.length - 1];
+  const panels = [...document.querySelectorAll<HTMLElement>('.context-sidebar, .device-context-surface, .dv-panel-side')].filter(shown);
+  return panels.length ? panels[panels.length - 1] : null;
+}
 
 /**
  * A sheet: the third level and the quick actions (choose a mode, type a code, start a zone).
@@ -79,7 +98,7 @@ function useWideScreen(active: boolean) {
   return wide;
 }
 
-export function GlassSheet({ isOpen, onClose, title, detail, children, action, note, footer, closeLabel, layout: askedLayout, bare = false, zIndex, accent, fn }: GlassSheetProps) {
+export function GlassSheet({ isOpen, onClose, title, detail, children, action, note, footer, closeLabel, layout: askedLayout, bare = false, zIndex, accent, fn, host = 'nearest' }: GlassSheetProps) {
   const { t } = useI18n();
   const frame = usePageFrame();
   const wide = useWideScreen(askedLayout === 'auto');
@@ -98,6 +117,10 @@ export function GlassSheet({ isOpen, onClose, title, detail, children, action, n
   // The anchor stays in the React tree so the existing page and panel state remain intact.
   useLayoutEffect(() => {
     if (isOpen && layout === 'column') {
+      if (host === 'open') {
+        setSurface(openSurface());
+        return;
+      }
       const nearest = anchorRef.current?.closest<HTMLElement>('.page-subpage, .panel-shell');
       setSurface(nearest?.classList.contains('panel-shell')
         ? nearest.closest<HTMLElement>('.context-sidebar, .device-context-surface, .dv-panel-side, [role="dialog"]') ?? nearest
@@ -105,14 +128,19 @@ export function GlassSheet({ isOpen, onClose, title, detail, children, action, n
     } else if (layout !== 'column') {
       setSurface(null);
     }
-  }, [isOpen, layout]);
+  }, [isOpen, layout, host]);
 
   useLayoutEffect(() => {
     if (!embedded || !surface) return undefined;
     const scrollTop = surface.scrollTop;
     surface.scrollTop = 0;
+    embeddedCount.set(surface, (embeddedCount.get(surface) ?? 0) + 1);
     surface.classList.add('has-context-detail', 'is-context-detail-transitioning');
     return () => {
+      const left = (embeddedCount.get(surface) ?? 1) - 1;
+      embeddedCount.set(surface, left);
+      // Another sheet still holds the surface (a confirmation over a detail): its content stays hidden.
+      if (left > 0) return;
       surface.classList.remove('has-context-detail', 'is-context-detail-transitioning');
       surface.scrollTop = scrollTop;
     };

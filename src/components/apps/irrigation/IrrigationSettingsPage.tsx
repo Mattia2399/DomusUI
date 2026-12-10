@@ -84,11 +84,13 @@ type Props = {
    */
   openRequest?: { kind: 'zones' } | { kind: 'zone'; id: string } | null;
   onRequestHandled?: () => void;
+  /** «Ricomincia da zero» and «Ripristina», at the bottom (FunctionResetSection). */
+  resetSection?: ReactNode;
 };
 
 export function IrrigationSettingsPage({
   config, canConfigure, available, binarySensorOptions, weatherOptions, sensorOptions, zoneEntityOptions, entityStates,
-  iconOptions, createZone, onSave, openRequest = null, onRequestHandled,
+  iconOptions, createZone, onSave, openRequest = null, onRequestHandled, resetSection,
 }: Props) {
   const { t } = useI18n();
   const [view, setView] = useState<View>(null);
@@ -152,6 +154,8 @@ export function IrrigationSettingsPage({
         <GlassListRow title={t('irrigation.settings.sensors')} value={missingSensors ? t('irrigation.settings.sensorsMissing', { count: missingSensors }) : t('irrigation.settings.sensorsAll')} icon={<Layers size={17} />} iconShape="square" opens onPress={() => setView({ kind: 'sensors' })} />
         <GlassListRow title={t('irrigation.settings.safety')} value={t('irrigation.settings.safetyMax', { minutes: config.maximumManualDurationMin })} icon={<ShieldCheck size={17} />} iconShape="square" opens onPress={() => setView({ kind: 'safety' })} />
       </GlassList>
+
+      {resetSection}
 
       <GlassSheet
         isOpen={view?.kind === 'zones' || view?.kind === 'sensors' || view?.kind === 'safety' || view?.kind === 'pick'}

@@ -24,6 +24,7 @@ import {
   isValidImageUpload,
   parseImageUploadResponse,
 } from '../services/personPicture';
+import { FUNCTION_RESET_API_TYPES } from '../services/functionResetClient';
 
 type HaPanelPayloadBase = {
   type: string;
@@ -195,6 +196,7 @@ export const HA_PANEL_ALLOWED_API_TYPES = new Set([
   'domusos/house/get_snapshot',
   'domusos/dashboard/get_house_context',
   'domusos/system/get_house_context',
+  ...FUNCTION_RESET_API_TYPES,
   'get_config',
   'domusos/irrigation/save_config',
   'domusos/irrigation/get_state',
@@ -525,6 +527,10 @@ export function isValidSecurityNotificationMessage(message: Record<string, unkno
 export function validatePanelApiMessage(message: unknown): message is Record<string, unknown> {
   if (!isRecord(message) || typeof message.type !== 'string' || !HA_PANEL_ALLOWED_API_TYPES.has(message.type)) {
     return false;
+  }
+  // Start a function again from zero, or bring its copy back: the message carries nothing but its type.
+  if (FUNCTION_RESET_API_TYPES.includes(message.type)) {
+    return hasExactKeys(message, ['type']);
   }
   if (message.type.startsWith('domusos/energy/')) {
     return isValidEnergyMessage(message);

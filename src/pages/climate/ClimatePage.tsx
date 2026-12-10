@@ -13,7 +13,8 @@ import { GlassSkeleton } from '../../components/ui/GlassSkeleton';
 import DeferredGlassLoader from '../../components/ui/DeferredGlassLoader';
 import { useI18n } from '../../i18n/I18nProvider';
 import type { MockEntityStateMap } from '../../types/ha';
-import type { HaEntityRegistryEntry } from '../../services/haRegistryPresentation';
+import type { HaDeviceRegistryEntry, HaEntityRegistryEntry } from '../../services/haRegistryPresentation';
+import type { HaArea } from '../../hooks/useHaLiveConnection';
 import { emptyClimateConfig, type ClimateCallApi } from '../../services/climateConfigClient';
 import { setHouseIntent } from '../../services/climateStateClient';
 import type { ClimateControlMode, ClimateHouseConfig, ClimateOperatingMode } from './climateModel';
@@ -23,9 +24,11 @@ import { useClimateRuntime } from './useClimateRuntime';
 import { ClimateZoneSheet } from './ClimateZoneSheet';
 import { ClimateDayBar, ClimateHours, ClimateLegend } from './ClimateDayBar';
 import './climatePage.css';
+import { FunctionRestoreRow, useCanResetFunctions, useFunctionBackup } from '../../components/functionReset/FunctionResetSection';
 
 const ClimateProgramsPage = React.lazy(() => import('./ClimateProgramsPage'));
 const ClimateSettingsPage = React.lazy(() => import('./ClimateSettingsPage'));
+const ClimateSetupWizard = React.lazy(() => import('./setup/ClimateSetupWizard'));
 
 /** The clock of the page: the bar of today and "Ora Comfort" move with it. */
 const CLOCK_MS = 30_000;
@@ -35,6 +38,9 @@ export type ClimatePageProps = {
   connected: boolean;
   states: MockEntityStateMap;
   registry: readonly HaEntityRegistryEntry[];
+  /** For the guided setup: the rooms of Home Assistant and the room of each device. */
+  devices?: readonly HaDeviceRegistryEntry[];
+  areas?: readonly HaArea[];
   canManage: boolean;
   canControl: boolean;
   onNavigate: (path: string) => void;
@@ -47,7 +53,10 @@ type SubPageId = 'programs' | 'settings' | 'settingsPrograms' | null;
  * the rooms and the program of today. A room opens its sheet; "Tutti" the Programs; the gear the
  * settings. Only what the engine does today: "Tutta la casa", "Via" and the activity come with it.
  */
-export function ClimatePage({ callApi, connected, states, registry, canManage, canControl, onNavigate }: ClimatePageProps) {
+const NO_DEVICES: readonly HaDeviceRegistryEntry[] = [];
+const NO_AREAS: readonly HaArea[] = [];
+
+export function ClimatePage({ callApi, connected, states, registry, devices = NO_DEVICES, areas = NO_AREAS, canManage, canControl, onNavigate }: ClimatePageProps) {
   const c = useClimatePageCopy();
   const { locale } = useI18n();
   const runtime = useClimateRuntime({ callApi, connected, states });
@@ -56,6 +65,12 @@ export function ClimatePage({ callApi, connected, states, registry, canManage, c
   const [zoneOpen, setZoneOpen] = useState<string | null>(null);
   const [modeOpen, setModeOpen] = useState(false);
   const [message, setMessage] = useState('');
+  const [setupOpen, setSetupOpen] = useState(false);
+  const [startAfterSetup, setStartAfterSetup] = useState(false);
+  const setupShown = React.useRef(false);
+  const canResetFunctions = useCanResetFunctions();
+  // The 30-day copy after «Ricomincia da zero»: «Ripristina» where the Climate waits to be configured.
+  const climateBackup = useFunctionBackup('climate', runtime.callApi, canManage && canResetFunctions && runtime.config?.state !== undefined);
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), CLOCK_MS);
@@ -68,6 +83,13 @@ export function ClimatePage({ callApi, connected, states, registry, canManage, c
   }, [message]);
 
   const config: ClimateHouseConfig | null = runtime.config?.state === 'ready' ? runtime.config.config : null;
+  // "Configura" from Casa: a Climate without rooms opens the guided setup once (clima-configurazione.html).
+  const needsSetup = canManage && Boolean(runtime.config) && (runtime.config?.state === 'absent' || (runtime.config?.state === 'ready' && !runtime.config.config?.zones.length));
+  useEffect(() => {
+    if (!needsSetup || setupShown.current) return;
+    setupShown.current = true;
+    setSetupOpen(true);
+  }, [needsSetup]);
   const preview = runtime.state?.preview ?? null;
   const hero = heroView(preview, c, now);
   const attention = config ? attentionItems(config, runtime.state, c) : [];
@@ -87,6 +109,14 @@ export function ClimatePage({ callApi, connected, states, registry, canManage, c
     if (!(await runtime.write((revision) => setHouseIntent(runtime.callApi, operating, control, revision)))) setMessage(c('error.conflict'));
   };
 
+  // After the guided setup the house starts heating on its programs, even if an earlier intent left it off.
+  useEffect(() => {
+    const house = runtime.state?.preview?.house;
+    if (!startAfterSetup || runtime.busy || !house) return;
+    setStartAfterSetup(false);
+    if (house.operatingMode !== 'heating' || house.controlMode !== 'auto') void changeHouse('heating', 'auto');
+  });
+
   const closeSubPage = () => setSubPage(null);
   const settingsConfig: ClimateHouseConfig | null = runtime.config && (runtime.config.state === 'ready' || runtime.config.state === 'absent') ? (runtime.config.config ?? emptyClimateConfig()) : null;
   const subPageNode =
@@ -105,6 +135,14 @@ export function ClimatePage({ callApi, connected, states, registry, canManage, c
           onSave={runtime.save}
           onOpenPrograms={config && config.zones.length ? () => setSubPage('settingsPrograms') : undefined}
           onClose={closeSubPage}
+          onReset={() => {
+            // After «Ricomincia da zero» the guided setup opens only from «Configura ora».
+            setupShown.current = true;
+            setSubPage(null);
+            runtime.reload();
+          }}
+          onRestored={runtime.reload}
+          onConfigure={() => setSetupOpen(true)}
         />
       </React.Suspense>
     ) : null;
@@ -143,18 +181,21 @@ export function ClimatePage({ callApi, connected, states, registry, canManage, c
     );
   } else if (!config || !config.zones.length) {
     body = (
+      <>
       <GlassInvite
         title={c('empty.title')}
         text={c(canManage ? 'empty.text' : 'empty.textUse')}
         icon={<ThermometerSun size={24} strokeWidth={2.2} />}
         trailing={
           canManage ? (
-            <GlassButton variant="pill" onClick={() => setSubPage('settings')}>
+            <GlassButton variant="pill" onClick={() => setSetupOpen(true)}>
               {c('empty.action')}
             </GlassButton>
           ) : undefined
         }
       />
+      {canManage ? <FunctionRestoreRow fn="climate" callApi={runtime.callApi} backup={climateBackup.backup} onRestored={() => { void climateBackup.reload(); runtime.reload(); }} /> : null}
+      </>
     );
   } else {
     body = (
@@ -290,6 +331,22 @@ export function ClimatePage({ callApi, connected, states, registry, canManage, c
           ) : null}
         </div>
       </GlassSheet>
+      {setupOpen && runtime.config ? (
+        <React.Suspense fallback={null}>
+          <ClimateSetupWizard
+            house={{ areas, states, registry, devices }}
+            busy={runtime.busy}
+            onSave={runtime.save}
+            onClose={(started) => {
+              setSetupOpen(false);
+              if (started) {
+                setMessage(c('setup.started'));
+                setStartAfterSetup(true);
+              }
+            }}
+          />
+        </React.Suspense>
+      ) : null}
     </PageFrame>
   );
 }

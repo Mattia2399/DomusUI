@@ -20,6 +20,7 @@ import type { WasteCollectionCallApi, WasteCollectionDocument, WasteException, W
 import type { WasteCollectionState, WasteSaveOutcome } from './useWasteCollection';
 import { wasteLook } from './WasteSheet';
 import { WasteTypeSheet, type WasteTypeDraft } from './WasteTypeSheet';
+import { FunctionResetSection } from '../../../components/functionReset/FunctionResetSection';
 import {
   calendarSources,
   createWasteId,
@@ -367,6 +368,8 @@ export function WasteCalendarPage({ waste, connected, canManage, haStates, callA
           </>
         ) : null}
       </GlassList>
+
+      {canManage ? <FunctionResetSection fn="waste" callApi={callApi} onReset={() => void waste.load()} /> : null}
 
       <WasteTypeSheet
         draft={typeDraft}

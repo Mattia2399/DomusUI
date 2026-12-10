@@ -10,6 +10,7 @@ from homeassistant.core import HomeAssistant
 
 from ..access.instrumentation import register_websocket_commands
 from ..const import DOMAIN
+from ..function_backups import function_backups
 from .manager import DATA_CLIMATE_MANAGER, ClimateManager
 from .models import ClimateError, InvalidFormat, StoreUnavailable
 from .state_manager import DATA_CLIMATE_STATE_MANAGER, ClimateStateManager
@@ -183,8 +184,74 @@ async def websocket_execute_plan(hass: HomeAssistant, connection: websocket_api.
         _error(connection, msg["id"], err)
 
 
+# --- Start again from zero, with a copy kept for 30 days ------------------------------
+
+
+class _ClimateReset:
+    """Configuration and intent go together: after a fresh start the house is off."""
+
+    def __init__(self, hass: HomeAssistant) -> None:
+        self.config = _manager(hass)
+        state = hass.data.get(DOMAIN, {}).get(DATA_CLIMATE_STATE_MANAGER)
+        self.state = state if isinstance(state, ClimateStateManager) else None
+
+    def export(self) -> tuple[dict[str, Any], int]:
+        intent = self.state.export_for_reset() if self.state is not None else None
+        return {"config": self.config.export_for_reset(), "intent": intent}, self.config.revision
+
+    async def async_reset(self, user: Any, revision: int) -> None:
+        await self.config.async_reset(user, revision)
+        if self.state is not None:
+            await self.state.async_replace_intent(None)
+
+    async def async_restore(self, documents: dict[str, Any], user: Any) -> None:
+        if documents.get("config") is None:
+            await self.config.async_reset(user, None)
+        else:
+            await self.config.async_restore(documents["config"], user)
+        if self.state is not None:
+            await self.state.async_replace_intent(documents.get("intent"))
+
+    def summary(self, documents: dict[str, Any]) -> dict[str, int]:
+        config = documents.get("config") or {}
+        return {"rooms": len(config.get("zones", [])), "profiles": len(config.get("profiles", []))}
+
+
+async def _reset_reply(connection: websocket_api.ActiveConnection, msg: dict[str, Any], work: Any) -> None:
+    try:
+        connection.send_result(msg["id"], await work)
+    except Exception as err:  # every manager error carries its own code
+        connection.send_error(msg["id"], getattr(err, "code", "function_reset_error"), str(err))
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{WS_PREFIX}/get_backup"})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def websocket_get_backup(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    await _reset_reply(connection, msg, function_backups(hass).async_info("climate"))
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{WS_PREFIX}/reset_config"})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def websocket_reset_config(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    async def work() -> Any:
+        return await function_backups(hass).async_reset("climate", _ClimateReset(hass), connection.user)
+    await _reset_reply(connection, msg, work())
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{WS_PREFIX}/restore_backup"})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def websocket_restore_backup(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    async def work() -> Any:
+        return await function_backups(hass).async_restore("climate", _ClimateReset(hass), connection.user)
+    await _reset_reply(connection, msg, work())
+
+
 WEBSOCKET_COMMANDS = (websocket_get_config, websocket_save_config, websocket_get_state, websocket_get_house_rooms, websocket_set_house_intent, websocket_set_zone_intent,
-                      websocket_set_zone_override, websocket_clear_zone_override, websocket_execute_plan)
+                      websocket_set_zone_override, websocket_clear_zone_override, websocket_execute_plan, websocket_get_backup, websocket_reset_config, websocket_restore_backup
+)
 
 
 async def async_register_climate_api(hass: HomeAssistant) -> None:

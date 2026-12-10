@@ -1,0 +1,95 @@
+/* «Ricomincia da zero» (docs/design/sezioni/ricomincia-da-zero.html): the sheets after the red row. */
+.function-reset-hero {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  text-align: center;
+}
+
+.function-reset-hero .glass-confirm-mark {
+  width: 56px;
+  height: 56px;
+  margin-bottom: 4px;
+}
+
+.function-reset-hero .glass-confirm-mark.is-success {
+  background: color-mix(in srgb, var(--ui-success) 18%, transparent);
+  color: var(--ui-success);
+}
+
+.function-reset-hero h3 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--ui-text-primary);
+}
+
+.function-reset-hero p {
+  margin: 0;
+  max-width: 36ch;
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--ui-text-secondary);
+}
+
+.function-reset-block {
+  margin-top: 14px;
+  padding: 10px 14px;
+  border-radius: 16px;
+  background: var(--ui-fill-tertiary, var(--ui-fill-secondary));
+}
+
+.function-reset-block h4 {
+  margin: 0 0 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ui-text-secondary);
+}
+
+.function-reset-block ul {
+  margin: 0;
+  padding-left: 18px;
+  list-style: disc;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--ui-text-primary);
+}
+
+.function-reset-block.is-keep ul,
+.function-reset-block.is-first ul {
+  list-style: none;
+  padding-left: 0;
+}
+
+.function-reset-steps {
+  margin-top: 16px;
+}
+
+.function-reset-error {
+  margin: 12px 0 0;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--ui-danger);
+  text-align: center;
+}
+
+.function-reset-buttons {
+  display: grid;
+  gap: 10px;
+}
+
+.function-reset-buttons.is-pair {
+  grid-template-columns: 1fr 1fr;
+}
+
+.function-reset-buttons > .glass-btn {
+  width: 100%;
+}
+
+.function-reset-step-empty {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 2px var(--ui-fill-secondary);
+}
