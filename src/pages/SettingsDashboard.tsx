@@ -960,7 +960,7 @@ export default function SettingsDashboard({
           areas={haAreas}
           canManage={access.can('climate.manage')}
           canControl={access.can('climate.control')}
-          onNavigate={navigateTo}
+          onNavigate={(path, options) => onNavigate?.(path, options)}
         />
       </LazyLoadBoundary>
     );

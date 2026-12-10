@@ -662,6 +662,52 @@ button.rooms-chip {
   outline-offset: -2px;
 }
 
+/* The room and floor sheets: a label over each piece of the app (GlassTextInput, GlassChips…), as in the Climate sheets. */
+.rooms-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rooms-field-label {
+  padding: 0 4px;
+  color: var(--ui-text-secondary);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.rooms-field-note {
+  margin: 0;
+  padding: 0 4px;
+  color: var(--ui-text-secondary);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.rooms-field-error {
+  margin: 0;
+  padding: 0 4px;
+  color: var(--ui-danger);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* The line under GlassTextInput is for a count or a problem: these fields have neither, so it takes no room. */
+.rooms-field .glass-text > p:not([role='alert']) {
+  display: none;
+}
+
+/* The colours under their label, from its left edge. */
+.rooms-field .glass-swatches {
+  justify-content: flex-start;
+}
+
+.rooms-sheet-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
 /* The room sheet of the board. */
 .rooms-room-preview {
   display: flex;
@@ -675,79 +721,6 @@ button.rooms-chip {
   font-size: 22px;
   font-weight: 700;
   letter-spacing: -0.02em;
-}
-
-.rooms-text-input {
-  height: 46px;
-  width: 100%;
-  box-sizing: border-box;
-  border: 1px solid var(--dv-tile-off-border);
-  border-radius: 23px;
-  background: var(--dv-field, var(--dv-tile-off));
-  padding: 0 16px;
-  color: inherit;
-  font: inherit;
-  font-size: 15px;
-}
-
-.rooms-text-input:focus-visible {
-  outline: 2px solid var(--dv-focus);
-  outline-offset: 1px;
-}
-
-.rooms-text-input:disabled {
-  opacity: 0.6;
-}
-
-.rooms-swatch {
-  display: flex;
-  height: 44px;
-  width: 44px;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  padding: 0;
-  cursor: pointer;
-}
-
-.rooms-swatch span {
-  height: 32px;
-  width: 32px;
-  border-radius: 50%;
-  transition: box-shadow 200ms ease;
-}
-
-.rooms-sheet-button {
-  display: inline-flex;
-  min-height: 44px;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  border: 0;
-  border-radius: 22px;
-  background: var(--dv-icon-off);
-  padding: 0 16px;
-  color: inherit;
-  font-size: 15px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.rooms-sheet-button.is-primary {
-  background: var(--dv-pill-on);
-  color: var(--dv-pill-on-ink);
-}
-
-.rooms-sheet-button.is-danger {
-  color: #ff453a;
-}
-
-.rooms-sheet-button:disabled {
-  cursor: default;
-  opacity: 0.4;
 }
 
 /* "Stanze e sezioni": its segmented controls as wide as their choices, as on the board. */
@@ -840,7 +813,7 @@ button.rooms-chip {
 }
 
 .rooms-step.is-danger {
-  color: #ff453a;
+  color: var(--ui-danger);
 }
 
 .rooms-step[aria-disabled='true'] {

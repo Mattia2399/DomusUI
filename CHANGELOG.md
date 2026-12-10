@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.6.2-beta.1 - 2026-12-10
+
+### Irrigation
+
+- "Set up Irrigation" now opens a guided setup, like Climate: the valves Domus found in Home Assistant, one screen per zone with its name, what it waters and its minutes, the first program with its days and time, the rain sensor, and a summary with "Start Irrigation". What is coming later (pump, valve test, flow, soil sensor, season, rain forecast, lawn mower) is shown as "Coming soon".
+- When old Home Assistant automations still open the same valves, the guide offers to switch them off together with the save. They are only switched off, never deleted.
+- An Irrigation without zones opens its guided setup instead of an empty page.
+
+### Changed
+
+- "Set up" in Casa opens the guided setup over Casa; closing it leaves Casa as it was. The page of the function opens only after the setup is started.
+- Starting a function from scratch goes back to Casa when it is done, where "Restore the setup" is also offered.
+- Rooms: the subtitle of a room with no temperature or humidity sensor says "No sensor in this room". The sheets to add and edit rooms and floors use the app's own fields, swatches and buttons.
+- Demo: between 640 and 767 px the Demo label sits at the bottom and no longer covers the pencil and the bell.
+
 ## 1.6.1-beta.10 - 2026-12-10
 
 ### Climate

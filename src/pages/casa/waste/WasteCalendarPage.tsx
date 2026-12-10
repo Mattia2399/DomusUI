@@ -64,6 +64,8 @@ export type WasteCalendarPageProps = {
   haStates: MockEntityStateMap;
   callApi?: WasteCollectionCallApi;
   now?: Date;
+  /** «Ricomincia da zero» is done: back to Casa. */
+  onReset?: () => void;
 };
 
 /**
@@ -71,7 +73,7 @@ export type WasteCalendarPageProps = {
  * the calendars of Home Assistant, the exceptions and the reminder. Every change is saved at once
  * (useWasteCollection); the content of a SubPage of Casa.
  */
-export function WasteCalendarPage({ waste, connected, canManage, haStates, callApi, now = new Date() }: WasteCalendarPageProps) {
+export function WasteCalendarPage({ waste, connected, canManage, haStates, callApi, now = new Date(), onReset }: WasteCalendarPageProps) {
   const { t, locale } = useI18n();
   const peopleCopy = useMemo(() => personRecipientCopy(locale), [locale]);
   const { document, preview, status } = waste;
@@ -369,7 +371,7 @@ export function WasteCalendarPage({ waste, connected, canManage, haStates, callA
         ) : null}
       </GlassList>
 
-      {canManage ? <FunctionResetSection fn="waste" callApi={callApi} onReset={() => void waste.load()} /> : null}
+      {canManage ? <FunctionResetSection fn="waste" callApi={callApi} onReset={() => { void waste.load(); onReset?.(); }} /> : null}
 
       <WasteTypeSheet
         draft={typeDraft}

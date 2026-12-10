@@ -1,3 +1,4 @@
+import GlassButton from '../../components/ui/GlassButton';
 import React from 'react';
 import {
   ChevronDown,
@@ -301,9 +302,9 @@ export function RoomsManagePage({
                     {sectionsRoom ? rt('sectionsCustom', { room: currentRoom.name }) : rt('sectionsShared', { room: currentRoom.name })}
                   </span>
                   {sectionsRoom && canManageRooms ? (
-                    <button type="button" className="dv-option !h-8 !text-[13px]" onClick={onResetRoomSections}>
+                    <GlassButton variant="pill" onClick={onResetRoomSections}>
                       {rt('sectionsReset')}
-                    </button>
+                    </GlassButton>
                   ) : null}
                 </div>
               ) : null}
