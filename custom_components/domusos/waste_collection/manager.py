@@ -166,6 +166,38 @@ class WasteCollectionManager:
         self._notify()
         return self.configuration_for_user(user)
 
+    def export_for_reset(self) -> dict[str, Any]:
+        document = deepcopy(self.document)
+        document["dispatchLedger"] = []
+        return document
+
+    async def _async_replace_document(self, document: dict[str, Any], user: User, expected_revision: int | None) -> None:
+        if user is None or not user.is_admin:
+            raise WasteCollectionPermissionError("Solo Owner e Admin possono ripartire da zero con i rifiuti.")
+        async with self._lock:
+            if expected_revision is not None and expected_revision != self.revision:
+                raise WasteCollectionConflictError("La configurazione \u00e8 stata modificata da un altro dispositivo. Ricarica e riprova.")
+            next_document = deepcopy(document)
+            next_document["revision"] = self.revision + 1
+            next_document["updatedAt"] = utc_now_iso()
+            next_document["updatedByUserId"] = user.id
+            # Reminders already sent stay recorded, so nothing is sent twice.
+            next_document["dispatchLedger"] = deepcopy(self.document.get("dispatchLedger", [])[-MAX_DISPATCH_LEDGER:])
+            self.document = next_document
+            await self.store.async_save(deepcopy(self.document))
+        self._cached_external_events.clear()
+        self._install_reminder_schedule()
+        self._notify()
+
+    async def async_reset(self, user: User, expected_revision: int | None) -> None:
+        """No days and no reminders: the common kinds of waste stay as a starting point."""
+        await self._async_replace_document(default_document(), user, expected_revision)
+
+    async def async_restore(self, document: Any, user: User) -> None:
+        restored = normalize_stored_document(document)
+        self._reject_domus_calendar_sources(restored)
+        await self._async_replace_document(restored, user, None)
+
     def _reject_domus_calendar_sources(self, configuration: dict[str, Any]) -> None:
         registry = er.async_get(self.hass)
         for source in configuration["sources"]:

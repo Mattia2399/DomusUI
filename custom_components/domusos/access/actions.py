@@ -192,6 +192,9 @@ ACTION_CONTRACT_LIST: tuple[ActionContract, ...] = (
     _ws("climate/set_zone_override", "climate.control", enforced=True),
     _ws("climate/clear_zone_override", "climate.control", enforced=True),
     _ws("climate/execute_plan", "climate.control", enforced=True),
+    _ws("climate/get_backup", "climate.manage", _A, enforced=True),
+    _ws("climate/reset_config", "climate.manage", _A, enforced=True),
+    _ws("climate/restore_backup", "climate.manage", _A, enforced=True),
     # --- House Core: read-only, Rooms-scoped projection -------------------------------
     _ws("house/get_topology", "rooms.view", enforced=True),
     _ws("house/get_snapshot", "rooms.view", enforced=True),
@@ -205,6 +208,9 @@ ACTION_CONTRACT_LIST: tuple[ActionContract, ...] = (
     _ws("irrigation/get_state", "irrigation.view", _R),
     _ws("irrigation/subscribe", "irrigation.view", _R),
     _ws("irrigation/save_config", "irrigation.manage", _A),
+    _ws("irrigation/get_backup", "irrigation.manage", _A),
+    _ws("irrigation/reset_config", "irrigation.manage", _A),
+    _ws("irrigation/restore_backup", "irrigation.manage", _A),
     _ws("irrigation/prepare_legacy_removal", "irrigation.manage", _A),
     _ws("irrigation/preview_legacy_migration", "irrigation.manage", _A),
     _ws("irrigation/confirm_legacy_migration", "irrigation.manage", _A),
@@ -239,10 +245,16 @@ ACTION_CONTRACT_LIST: tuple[ActionContract, ...] = (
     _ws("waste_collection/preview", "waste.view"),
     _ws("waste_collection/save_config", "waste.manage", _A),
     _ws("waste_collection/test_notification", "waste.manage", _A),
+    _ws("waste_collection/get_backup", "waste.manage", _A),
+    _ws("waste_collection/reset_config", "waste.manage", _A),
+    _ws("waste_collection/restore_backup", "waste.manage", _A),
     # --- Security alerts (shared house configuration, HA administrators) -------------------
     _ws("security_notifications/get_config", "security.manage", _A, enforced=True),
     _ws("security_notifications/save_config", "security.manage", _A, enforced=True),
     _ws("security_notifications/test_notification", "security.manage", _A, enforced=True),
+    _ws("security_notifications/get_backup", "security.manage", _A, enforced=True),
+    _ws("security_notifications/reset_config", "security.manage", _A, enforced=True),
+    _ws("security_notifications/restore_backup", "security.manage", _A, enforced=True),
 )
 
 ACTION_CONTRACTS: Mapping[str, ActionContract] = {contract.id: contract for contract in ACTION_CONTRACT_LIST}

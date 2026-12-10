@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { FunctionResetSection } from '../../components/functionReset/FunctionResetSection';
 import { Camera, CircleDot, KeyRound, PersonStanding, Search, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { useI18n } from '../../i18n/I18nProvider';
 import type { MockEntityStateMap } from '../../types/ha';
@@ -76,6 +77,8 @@ export function SecuritySettings({
 }) {
   const { t, locale } = useI18n();
   const [sensorSheetOpen, setSensorSheetOpen] = useState(false);
+  // After «Ricomincia da zero» or «Ripristina» the alert settings read the shared configuration again.
+  const [alertsRevision, setAlertsRevision] = useState(0);
   const [sensorSearch, setSensorSearch] = useState('');
   const [sensorFilter, setSensorFilter] = useState<'selected' | 'all'>('selected');
   const [sensorLimit, setSensorLimit] = useState(SENSOR_PAGE_SIZE);
@@ -258,7 +261,8 @@ export function SecuritySettings({
           onPress={() => onNavigate('/security/codes')}
         />
       </GlassList>
-      <SecurityNotificationSettings callApi={onCallApi} online={online} haStates={haStates} />
+      <SecurityNotificationSettings key={alertsRevision} callApi={onCallApi} online={online} haStates={haStates} />
+      {online ? <FunctionResetSection fn="security" callApi={onCallApi} onReset={() => setAlertsRevision((value) => value + 1)} /> : null}
     </>
   );
 }

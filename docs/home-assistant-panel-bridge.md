@@ -84,6 +84,11 @@ const ALLOWED_WS_TYPES = new Set([
   "domusos/access/remove_assignment", "domusos/access/reset_policy",
   "domusos/house/get_topology", "domusos/house/get_snapshot",
   "domusos/dashboard/get_house_context", "domusos/system/get_house_context",
+  // Start a function again from zero and bring its 30-day copy back (admin only, checked by Domus).
+  "domusos/climate/get_backup", "domusos/climate/reset_config", "domusos/climate/restore_backup",
+  "domusos/irrigation/get_backup", "domusos/irrigation/reset_config", "domusos/irrigation/restore_backup",
+  "domusos/waste_collection/get_backup", "domusos/waste_collection/reset_config", "domusos/waste_collection/restore_backup",
+  "domusos/security_notifications/get_backup", "domusos/security_notifications/reset_config", "domusos/security_notifications/restore_backup",
   "get_config",
   "calendar/event/subscribe", "calendar/event/create",
   "calendar/event/update", "calendar/event/delete",
@@ -440,12 +445,21 @@ const isValidClimateMessage = (message) => {
   const keys = CLIMATE_MESSAGE_KEYS[message.type];
   return Array.isArray(keys) && hasExactKeys(message, keys);
 };
+const FUNCTION_RESET_TYPES = new Set([
+  "domusos/climate/get_backup", "domusos/climate/reset_config", "domusos/climate/restore_backup",
+  "domusos/irrigation/get_backup", "domusos/irrigation/reset_config", "domusos/irrigation/restore_backup",
+  "domusos/waste_collection/get_backup", "domusos/waste_collection/reset_config", "domusos/waste_collection/restore_backup",
+  "domusos/security_notifications/get_backup", "domusos/security_notifications/reset_config", "domusos/security_notifications/restore_backup",
+]);
 const isValidWsMessage = (message) => {
   if (!isRecord(message) || typeof message.type !== "string" || !ALLOWED_WS_TYPES.has(message.type)) return false;
   if (message.type === "domusos/house/get_topology" || message.type === "domusos/house/get_snapshot") {
     return hasExactKeys(message, ["type"]);
   }
   if (message.type === "domusos/dashboard/get_house_context" || message.type === "domusos/system/get_house_context") {
+    return hasExactKeys(message, ["type"]);
+  }
+  if (FUNCTION_RESET_TYPES.has(message.type)) {
     return hasExactKeys(message, ["type"]);
   }
   if (message.type.startsWith("domusos/climate/")) {

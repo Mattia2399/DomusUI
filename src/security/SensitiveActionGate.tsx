@@ -9,6 +9,7 @@ export type SensitiveActionKind =
   | 'save_security_codes'
   | 'restore_backup'
   | 'reset_dashboard'
+  | 'reset_function'
   | 'restart_home_assistant';
 
 export type SensitiveActionRequest = {
@@ -17,6 +18,11 @@ export type SensitiveActionRequest = {
   title: string;
   description: string;
   confirmationPhrase?: string;
+  /**
+   * The caller already showed its own confirmation sheet (Ricomincia da zero): ask only for
+   * Face ID or the fingerprint when enrolled, never a second sheet with the same question.
+   */
+  confirmedByCaller?: boolean;
 };
 
 type SensitiveActionGateValue = {
@@ -85,6 +91,10 @@ export function SensitiveActionGateProvider({
       if (pendingRef.current) {
         return false;
       }
+      if (request.confirmedByCaller) {
+        const biometric = await deviceAuth.isBiometricAvailable();
+        return biometric && deviceAuth.isEnrolled ? deviceAuth.authenticate(request.title) : true;
+      }
 
       if (!isCodeSessionAction) {
         return new Promise<boolean>((resolve) => {
@@ -135,6 +145,7 @@ export function SensitiveActionGateProvider({
       {/* A sheet as the others of the app: the summary of what happens, the phrase when it is asked, and Conferma. */}
       <GlassSheet
         layout="auto"
+        host="open"
         isOpen={Boolean(pending)}
         onClose={() => settlePending(false)}
         title={pending?.title ?? t('sensitive.title')}

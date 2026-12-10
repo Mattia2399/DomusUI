@@ -398,6 +398,31 @@ class ClimateStateManager:
         self.state = ClimateStoreState.READY
         return self.get_state()
 
+    def export_for_reset(self) -> dict[str, Any] | None:
+        return deepcopy(self.intent) if self.state is ClimateStoreState.READY else None
+
+    async def async_replace_intent(self, intent: Any | None) -> None:
+        """Used only by a fresh start or a restore: the house goes off, or back to the kept intent."""
+        try:
+            candidate = parse_intent(intent) if intent is not None else None
+        except InvalidConfig:
+            candidate = None
+        if candidate is None:
+            candidate = parse_intent(default_intent({"zones": []}))
+        async with self._lock:
+            if self.state not in (ClimateStoreState.ABSENT, ClimateStoreState.READY):
+                raise StoreUnavailable(f"Climate intent store is {self.state.value}")
+            revision = self.revision + 1
+            try:
+                await self.store.async_save(state_document(revision, candidate))
+            except Exception as err:
+                _LOGGER.exception("Climate intent could not be replaced")
+                raise StoreUnavailable("Climate intent store write failed") from err
+            self.intent = candidate
+            self.revision = revision
+            self.state = ClimateStoreState.READY
+        self.refresh_config()
+
     async def async_set_house_intent(self, operating_mode: Any, control_mode: Any, expected_revision: int, user: Any) -> dict[str, Any]:
         self._require_account(user)
         async with self._lock:

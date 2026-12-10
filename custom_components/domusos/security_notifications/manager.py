@@ -218,6 +218,35 @@ class SecurityNotificationManager:
                 self._sync_doors_for_arming()
         return self.configuration_for_user(user)
 
+    def export_for_reset(self) -> dict[str, Any]:
+        return deepcopy(self.document)
+
+    async def _async_replace_config(self, config: dict[str, Any], user: User, expected_revision: int | None) -> None:
+        if user is None or not user.is_admin:
+            raise SecurityNotificationError("Solo Owner e Admin possono ripartire da zero con gli avvisi Sicurezza.")
+        async with self._lock:
+            if expected_revision is not None and expected_revision != self.document["revision"]:
+                raise RevisionConflictError("La configurazione è cambiata. Ricarica e riprova.")
+            next_document = default_document() | config | {"revision": self.document["revision"] + 1}
+            await self.store.async_save(deepcopy(next_document))
+            self.document = next_document
+            if not next_document["enabled"] or not next_document["doorLeftOpen"]:
+                self._cancel_all_doors()
+            else:
+                self._sync_doors_for_arming()
+
+    async def async_reset(self, user: User, expected_revision: int | None) -> None:
+        """Domus stops sending alerts; the alarm itself is not touched."""
+        await self._async_replace_config({}, user, expected_revision)
+
+    async def async_restore(self, document: Any, user: User) -> None:
+        if not isinstance(document, dict):
+            raise InvalidConfigError("Copia non valida.")
+        config = normalize_configuration({
+            key: document.get(key) for key in ("enabled", "alarmTriggered", "doorLeftOpen", "recipients")
+        } | {"alarmStateChanges": document.get("alarmStateChanges", False)})
+        await self._async_replace_config(config, user, None)
+
     async def async_send_test(self, user: User) -> dict[str, Any]:
         if not user.is_admin:
             raise SecurityNotificationError("Solo Owner e Admin possono inviare una prova.")

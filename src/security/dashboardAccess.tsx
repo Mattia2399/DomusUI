@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useMemo, type ReactNode } from 'react';
 import type { HaConnectionStatus } from '../hooks/useHaLiveConnection';
 import { LEGACY_CAPABILITY_MAP, LOADING_ACCESS, type AccessSnapshot } from './accessControl';
+import { FUNCTION_RESET_API_TYPES } from '../services/functionResetClient';
 
 /*
  * The capabilities the screens used before Domus Access Control. Each one now
@@ -94,6 +95,8 @@ const ADMINISTRATIVE_API_TYPES = new Set([
   'domusos/device_power/save_policy',
   'domusos/device_power/bind_policy',
   'domusos/device_power/delete_policy',
+  // Starting a function again from zero, or restoring its copy, is for administrators.
+  ...FUNCTION_RESET_API_TYPES,
 ]);
 
 export function isDashboardAdministrativeApiMessage(message: Record<string, unknown>) {

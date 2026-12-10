@@ -11,6 +11,7 @@ from homeassistant.core import HomeAssistant
 
 from ..access.instrumentation import register_websocket_commands
 from ..const import DOMAIN
+from ..function_backups import function_backups
 from .manager import WasteCollectionManager
 from .models import WasteCollectionError, WasteCollectionOperationError
 
@@ -116,11 +117,67 @@ async def websocket_test_notification(
         _send_error(connection, msg["id"], err)
 
 
+# --- Start again from zero, with a copy kept for 30 days ------------------------------
+
+
+class _WasteReset:
+    def __init__(self, hass: HomeAssistant) -> None:
+        self.manager = _manager(hass)
+
+    def export(self) -> tuple[dict[str, Any], int]:
+        return {"document": self.manager.export_for_reset()}, self.manager.revision
+
+    async def async_reset(self, user: Any, revision: int) -> None:
+        await self.manager.async_reset(user, revision)
+
+    async def async_restore(self, documents: dict[str, Any], user: Any) -> None:
+        await self.manager.async_restore(documents.get("document"), user)
+
+    def summary(self, documents: dict[str, Any]) -> dict[str, int]:
+        document = documents.get("document") or {}
+        return {"types": len(document.get("wasteTypes", [])), "sources": len(document.get("sources", []))}
+
+
+async def _reset_reply(connection: websocket_api.ActiveConnection, msg: dict[str, Any], work: Any) -> None:
+    try:
+        connection.send_result(msg["id"], await work)
+    except Exception as err:  # every manager error carries its own code
+        connection.send_error(msg["id"], getattr(err, "code", "function_reset_error"), str(err))
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{WS_PREFIX}/get_backup"})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def websocket_get_backup(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    await _reset_reply(connection, msg, function_backups(hass).async_info("waste"))
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{WS_PREFIX}/reset_config"})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def websocket_reset_config(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    async def work() -> Any:
+        return await function_backups(hass).async_reset("waste", _WasteReset(hass), connection.user)
+    await _reset_reply(connection, msg, work())
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{WS_PREFIX}/restore_backup"})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def websocket_restore_backup(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    async def work() -> Any:
+        return await function_backups(hass).async_restore("waste", _WasteReset(hass), connection.user)
+    await _reset_reply(connection, msg, work())
+
+
 WEBSOCKET_COMMANDS = (
     websocket_get_config,
     websocket_save_config,
     websocket_preview,
     websocket_test_notification,
+    websocket_get_backup,
+    websocket_reset_config,
+    websocket_restore_backup,
 )
 
 

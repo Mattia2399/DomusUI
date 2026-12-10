@@ -11,6 +11,7 @@ from homeassistant.core import HomeAssistant, ServiceCall, callback
 
 from ..access.instrumentation import register_service, register_websocket_commands
 from ..const import DOMAIN
+from ..function_backups import function_backups
 from .manager import IrrigationManager
 from .models import IrrigationError, IrrigationOperationError
 
@@ -288,6 +289,59 @@ async def websocket_confirm_legacy_migration(hass, connection, msg):
         _send_error(connection, msg["id"], err)
 
 
+# --- Start again from zero, with a copy kept for 30 days ------------------------------
+
+
+class _IrrigationReset:
+    def __init__(self, hass: HomeAssistant) -> None:
+        self.manager = _manager(hass)
+
+    def export(self) -> tuple[dict[str, Any], int]:
+        return {"document": self.manager.export_for_reset()}, self.manager.revision
+
+    async def async_reset(self, user: Any, revision: int) -> None:
+        await self.manager.async_reset(user, revision)
+
+    async def async_restore(self, documents: dict[str, Any], user: Any) -> None:
+        await self.manager.async_restore(documents.get("document"), user)
+
+    def summary(self, documents: dict[str, Any]) -> dict[str, int]:
+        document = documents.get("document") or {}
+        return {"zones": len(document.get("zones", [])), "programs": len(document.get("programs", []))}
+
+
+async def _reset_reply(connection: websocket_api.ActiveConnection, msg: dict[str, Any], work: Any) -> None:
+    try:
+        connection.send_result(msg["id"], await work)
+    except Exception as err:  # every manager error carries its own code
+        connection.send_error(msg["id"], getattr(err, "code", "function_reset_error"), str(err))
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{WS_PREFIX}/get_backup"})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def websocket_get_backup(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    await _reset_reply(connection, msg, function_backups(hass).async_info("irrigation"))
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{WS_PREFIX}/reset_config"})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def websocket_reset_config(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    async def work() -> Any:
+        return await function_backups(hass).async_reset("irrigation", _IrrigationReset(hass), connection.user)
+    await _reset_reply(connection, msg, work())
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{WS_PREFIX}/restore_backup"})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def websocket_restore_backup(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    async def work() -> Any:
+        return await function_backups(hass).async_restore("irrigation", _IrrigationReset(hass), connection.user)
+    await _reset_reply(connection, msg, work())
+
+
 WEBSOCKET_COMMANDS = (
     websocket_preview_legacy_migration,
     websocket_confirm_legacy_migration,
@@ -304,6 +358,9 @@ WEBSOCKET_COMMANDS = (
     websocket_resume,
     websocket_stop_all,
     websocket_prepare_legacy_removal,
+    websocket_get_backup,
+    websocket_reset_config,
+    websocket_restore_backup,
 )
 
 

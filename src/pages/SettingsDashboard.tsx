@@ -956,6 +956,8 @@ export default function SettingsDashboard({
           connected={isConnected}
           states={haStates}
           registry={haEntityRegistry}
+          devices={haDeviceRegistry}
+          areas={haAreas}
           canManage={access.can('climate.manage')}
           canControl={access.can('climate.control')}
           onNavigate={navigateTo}

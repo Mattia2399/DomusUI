@@ -372,6 +372,48 @@ class IrrigationManager(LegacyMigrationMixin):
         self._notify_subscribers()
         return self.configuration_for_user(user)
 
+    # Kept as they are by a fresh start: they record what Domus did to the old automations.
+    _LEGACY_KEYS = ("legacyAutomations", "legacyMigrationCompleted", "legacyMigration", "legacyRegistryDisables")
+
+    def export_for_reset(self) -> dict[str, Any]:
+        document = deepcopy(self.document)
+        document["sessions"] = []
+        document["programRuns"] = []
+        return document
+
+    async def _async_replace_document(self, document: dict[str, Any], user: User, expected_revision: int | None) -> None:
+        if user is None or not user.is_admin:
+            raise IrrigationPermissionError("Solo Owner e Admin possono ripartire da zero con l’irrigazione.")
+        # Every open valve is closed first; the stop is recorded in the history being replaced.
+        await self.async_stop_all(user, reason="function_reset")
+        async with self._lock:
+            if expected_revision is not None and expected_revision != self.revision:
+                raise IrrigationConflictError("È disponibile una configurazione più recente.")
+            if any(isinstance(item, dict) and item.get("state") in VISIBLE_SESSION_STATES
+                   for item in self.document.get("sessions", [])):
+                raise IrrigationActiveSessionConflictError("Una zona sta ancora annaffiando: riprova fra poco.")
+            next_document = deepcopy(document)
+            for key in self._LEGACY_KEYS:
+                next_document[key] = deepcopy(self.document.get(key, default_document()[key]))
+            next_document["sessions"] = []
+            next_document["programRuns"] = []
+            if next_document.get("mode") == "fault":
+                next_document["mode"] = "stopped"
+            next_document["revision"] = self.revision + 1
+            next_document["updatedAt"] = utc_now_iso()
+            next_document["updatedByUserId"] = user.id
+            await self._async_commit_document(next_document)
+            self._install_runtime_listeners()
+        self._notify_subscribers()
+
+    async def async_reset(self, user: User, expected_revision: int | None) -> None:
+        """Close the valves, then start from an empty, stopped garden."""
+        await self._async_replace_document(default_document(), user, expected_revision)
+
+    async def async_restore(self, document: Any, user: User) -> None:
+        """Put a kept garden back; its valves stay closed until the next program."""
+        await self._async_replace_document(normalize_stored_document(document), user, None)
+
     def _assert_configuration_safe_during_sessions(
         self, normalized: dict[str, Any]
     ) -> None:

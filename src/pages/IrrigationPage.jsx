@@ -28,6 +28,7 @@ import { useInNavigationBar } from '../navigation/useInNavigationBar';
 import { useAmbient } from '../theme/ambient/AmbientProvider';
 import { resolveIrrigationAmbient } from '../components/apps/irrigation/irrigationAmbient';
 import { CloudRain, Droplets, Flower2, Leaf, LeafyGreen, Plus, Sprout, Settings, TreePine, Trees, TriangleAlert, Waves, X } from 'lucide-react';
+import { FunctionResetSection } from '../components/functionReset/FunctionResetSection';
 
 const containerVariants = {
   hidden: {},
@@ -950,6 +951,9 @@ function IrrigationDashboardView({
   const [newProgramRequest, setNewProgramRequest] = React.useState(0);
   // "Modifica la zona" of the panel of a zone: Impostazioni opens with the editor of that zone.
   // Also the old "Gestisci zone" (/zones/manage) and its link in Consumi: Impostazioni with Zone e valvole open.
+  // «Ricomincia da zero» and «Ripristina» change the Core document: read it again.
+  const [coreReload, setCoreReload] = React.useState(0);
+  const reloadIrrigationCore = React.useCallback(() => setCoreReload((value) => value + 1), []);
   const [settingsRequest, setSettingsRequest] = React.useState(() =>
     irrigationRouteOpensZones(navigationRoute ?? (typeof window === 'undefined' ? '' : window.location.href)) ? { kind: 'zones' } : null);
   const clearSettingsRequest = React.useCallback(() => setSettingsRequest(null), []);
@@ -1233,7 +1237,7 @@ function IrrigationDashboardView({
     return () => {
       cancelled = true;
     };
-  }, [appConfigurationsRepository, canConfigureApps, haConnected, onCallApi, runtimeMode]);
+  }, [appConfigurationsRepository, canConfigureApps, haConnected, onCallApi, runtimeMode, coreReload]);
 
   React.useEffect(() => {
     if (
@@ -2184,6 +2188,9 @@ function IrrigationDashboardView({
           }}
           openRequest={settingsRequest}
           onRequestHandled={clearSettingsRequest}
+          resetSection={runtimeMode !== 'demo' && haConnected && canConfigureApps && typeof onCallApi === 'function' ? (
+            <FunctionResetSection fn="irrigation" callApi={onCallApi} onReset={reloadIrrigationCore} />
+          ) : null}
         />
       ) : displaySection === 'overview' ? (
         renderOverview()

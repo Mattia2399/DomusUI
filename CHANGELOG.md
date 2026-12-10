@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.6.1-beta.10 - 2026-12-10
+
+### Climate
+
+- "Set up Climate" now opens a guided setup, full screen on the phone and in the middle on the desktop: the system, the devices it found, the rooms, one screen per room with its sensor and device, the temperatures, a ready-made week, how much Domus may do, and a summary with "Start Climate". Domus suggests almost everything; what is coming later is shown as "Coming soon". Closing halfway keeps the answers for next time.
+
+### Start from scratch
+
+- Climate, Irrigation, Security alerts and Waste can start again from scratch, from the bottom of their settings (administrators only). A sheet says what is deleted, what Domus does first (closing open valves, stopping device control or alerts) and what stays in Home Assistant; then the steps tick by one by one.
+- Domus keeps a copy for 30 days: "Restore the setup from …" puts everything back as it was.
+
+### Changed
+
+- On the desktop, the sheet of a function in Casa and the update sheet open inside the right column instead of over it.
+
 ## 1.6.1-beta.9 - 2026-12-10
 
 ### Fixed

@@ -1,0 +1,503 @@
+/*
+ * Configura of the Climate (docs/design/sezioni/clima-configurazione.html, chosen 2026-12-10):
+ * the whole screen on the phone, a window in the middle with the steps at the left on the desktop.
+ */
+.climate-setup {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  display: flex;
+  color: var(--ui-text-primary);
+  font-family: var(--ui-font-system);
+}
+
+.climate-setup-window {
+  position: relative;
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--ui-bg-grouped, var(--ui-bg-canvas));
+  outline: none;
+}
+
+@media (min-width: 1024px) {
+  .climate-setup {
+    align-items: center;
+    justify-content: center;
+    padding: 32px;
+    background: var(--ui-scrim);
+  }
+
+  .climate-setup-window {
+    width: min(880px, 100%);
+    height: min(680px, 100%);
+    border-radius: 28px;
+    box-shadow: 0 30px 80px -20px rgb(0 0 0 / 0.45), 0 0 0 0.5px var(--ui-sheet-border, rgb(0 0 0 / 0.1));
+  }
+}
+
+/* The steps at the left, desktop only. */
+.climate-setup-rail {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .climate-setup-rail {
+    display: flex;
+    width: 280px;
+    flex: none;
+    flex-direction: column;
+    gap: 2px;
+    padding: 28px 18px;
+    border-right: 0.5px solid var(--ui-sheet-border, rgb(0 0 0 / 0.1));
+  }
+}
+
+.climate-setup-rail h2 {
+  margin: 0 8px 14px;
+  font-family: var(--ui-font-display);
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.climate-setup-rail button {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 10px;
+  border-radius: 12px;
+  padding: 8px;
+  color: var(--ui-text-secondary);
+  font-size: 15px;
+  text-align: left;
+}
+
+.climate-setup-rail button:disabled {
+  cursor: default;
+}
+
+.climate-setup-rail button.is-on {
+  background: var(--dv-card);
+  color: var(--ui-text-primary);
+  font-weight: 600;
+}
+
+.climate-setup-rail-n {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px var(--control-soft-strong);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.climate-setup-rail .is-on .climate-setup-rail-n {
+  background: var(--fn-accent);
+  box-shadow: none;
+  color: var(--fn-on-fill);
+}
+
+.climate-setup-rail .is-done .climate-setup-rail-n {
+  background: var(--glass-ok);
+  box-shadow: none;
+  color: #fff;
+}
+
+.climate-setup-main {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+.climate-setup-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  padding: max(12px, env(safe-area-inset-top, 0px)) 16px 0;
+}
+
+.climate-setup-round {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--control-glass);
+  box-shadow: var(--control-glass-shadow);
+  color: var(--ui-text-primary);
+}
+
+.climate-setup-round.is-empty {
+  background: none;
+  box-shadow: none;
+}
+
+.climate-setup-progress {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.climate-setup-progress small {
+  color: var(--ui-text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.climate-setup-dots {
+  display: flex;
+  width: min(180px, 100%);
+  gap: 4px;
+}
+
+.climate-setup-dots i {
+  height: 4px;
+  flex: 1;
+  border-radius: 2px;
+  background: var(--control-soft-strong);
+}
+
+.climate-setup-dots i.is-on {
+  background: var(--fn-accent);
+}
+
+.climate-setup-body {
+  width: 100%;
+  max-width: 600px;
+  min-height: 0;
+  flex: 1;
+  margin: 0 auto;
+  overflow-y: auto;
+  padding: 6px 20px 24px;
+  scrollbar-width: none;
+}
+
+.climate-setup-title {
+  margin: 16px 0 6px;
+  font-family: var(--ui-font-display);
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.climate-setup-text {
+  margin: 0 0 18px;
+  color: var(--ui-text-secondary);
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.climate-setup-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.climate-setup-note {
+  margin: 0 4px;
+  color: var(--ui-text-secondary);
+  font-size: 13px;
+}
+
+.climate-setup-callout {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0;
+  border-radius: 16px;
+  padding: 12px 14px;
+  background: color-mix(in srgb, var(--fn-accent) 13%, transparent);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.climate-setup-callout svg {
+  flex: none;
+  color: var(--fn-accent);
+}
+
+.climate-setup-found {
+  color: var(--glass-ok);
+  font-weight: 600;
+}
+
+.climate-setup-missing {
+  color: var(--glass-warn);
+  font-weight: 600;
+}
+
+.climate-setup-tag {
+  display: inline-flex;
+  align-self: flex-start;
+  border-radius: 8px;
+  padding: 3px 8px;
+  background: var(--control-soft-strong);
+  color: var(--ui-text-secondary);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.climate-setup-soon .glass-list-row-text,
+.climate-setup-soon .glass-list-row-icon {
+  opacity: 0.5;
+}
+
+/* Step 1: the sources, as tiles. */
+.climate-setup-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (min-width: 1024px) {
+  .climate-setup-tiles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.climate-setup-tile {
+  position: relative;
+  display: flex;
+  min-height: 112px;
+  flex-direction: column;
+  gap: 6px;
+  border-radius: 18px;
+  padding: 14px;
+  background: var(--dv-card);
+  box-shadow: var(--dv-card-shadow), inset 0 0 0 2px transparent;
+  color: var(--ui-text-primary);
+  text-align: left;
+}
+
+.climate-setup-tile.is-on {
+  box-shadow: var(--dv-card-shadow), inset 0 0 0 2px var(--fn-accent);
+}
+
+.climate-setup-tile:focus-visible {
+  outline: 2px solid var(--control-focus, var(--ui-accent));
+  outline-offset: 2px;
+}
+
+.climate-setup-tile b {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.climate-setup-tile > span:last-child:not(.climate-setup-tag) {
+  color: var(--ui-text-secondary);
+  font-size: 13px;
+  line-height: 1.3;
+}
+
+.climate-setup-tile-icon {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--fn-accent) 14%, transparent);
+  color: var(--fn-accent);
+}
+
+.climate-setup-tile-check {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: grid;
+  width: 22px;
+  height: 22px;
+  place-items: center;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px var(--control-soft-strong);
+}
+
+.climate-setup-tile.is-on .climate-setup-tile-check {
+  background: var(--fn-accent);
+  box-shadow: none;
+  color: var(--fn-on-fill);
+}
+
+.climate-setup-tile.is-soon .climate-setup-tile-icon,
+.climate-setup-tile.is-soon b {
+  opacity: 0.42;
+}
+
+/* Step 4: one room at a time. */
+.climate-setup-room {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.climate-setup-room-icon {
+  display: grid;
+  width: 52px;
+  height: 52px;
+  place-items: center;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--fn-accent) 14%, transparent);
+  color: var(--fn-accent);
+}
+
+.climate-setup-room b {
+  display: block;
+  font-size: 22px;
+  letter-spacing: -0.01em;
+}
+
+.climate-setup-room span {
+  color: var(--ui-text-secondary);
+  font-size: 13px;
+}
+
+.climate-setup-pager {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+.climate-setup-pager button {
+  min-height: 32px;
+  border-radius: 16px;
+  padding: 0 12px;
+  background: var(--dv-card);
+  color: var(--ui-text-secondary);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.climate-setup-pager button.is-done {
+  color: var(--glass-ok);
+}
+
+.climate-setup-pager button.is-on {
+  background: var(--control-on);
+  color: var(--control-on-ink);
+}
+
+/* Step 6: the week. */
+.climate-setup-week {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  border-radius: 20px;
+  padding: 14px;
+  background: var(--dv-card);
+  box-shadow: var(--dv-card-shadow);
+}
+
+.climate-setup-day {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.climate-setup-day > span {
+  color: var(--ui-text-secondary);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.climate-setup-day small {
+  color: var(--ui-text-secondary);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.climate-setup-bar {
+  display: flex;
+  height: 22px;
+  gap: 2px;
+  overflow: hidden;
+  border-radius: 7px;
+}
+
+.climate-setup-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  color: var(--ui-text-secondary);
+  font-size: 13px;
+}
+
+.climate-setup-legend span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.climate-setup-legend i {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+.climate-setup-foot {
+  display: flex;
+  width: 100%;
+  max-width: 600px;
+  flex: none;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 auto;
+  padding: 12px 20px max(20px, env(safe-area-inset-bottom, 0px));
+}
+
+.climate-setup-go {
+  width: 100%;
+}
+
+.climate-setup-error {
+  margin: 0;
+  color: var(--ui-danger);
+  font-size: 14px;
+  text-align: center;
+}
+
+.climate-setup-toast {
+  position: absolute;
+  bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+  left: 50%;
+  max-width: calc(100% - 32px);
+  margin: 0;
+  transform: translateX(-50%);
+  border-radius: 22px;
+  padding: 10px 16px;
+  background: var(--control-glass);
+  box-shadow: var(--control-glass-shadow);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Step 5: a small stepper at the right of the row, as in the prototype. */
+.climate-setup-stepper {
+  --control-stepper-button: 36px;
+  --control-stepper-value-size: 20px;
+  width: auto;
+  flex: none;
+  gap: 6px;
+}
+
+.climate-setup-stepper .glass-stepper-value {
+  min-width: 56px;
+  flex: none;
+}
