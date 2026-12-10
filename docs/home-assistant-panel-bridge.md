@@ -61,6 +61,10 @@ const ALLOWED_WS_TYPES = new Set([
   "domusos/irrigation/pause", "domusos/irrigation/resume",
   "domusos/irrigation/stop_all", "domusos/irrigation/prepare_legacy_removal",
   "domusos/irrigation/preview_legacy_migration", "domusos/irrigation/confirm_legacy_migration",
+  "domusos/irrigation/start_program", "domusos/irrigation/skip_next", "domusos/irrigation/cancel_skip",
+  "domusos/climate/get_config", "domusos/climate/get_state", "domusos/climate/get_house_rooms",
+  "domusos/climate/save_config", "domusos/climate/set_house_intent", "domusos/climate/set_zone_intent",
+  "domusos/climate/set_zone_override", "domusos/climate/clear_zone_override", "domusos/climate/execute_plan",
   "domusos/waste_collection/get_config", "domusos/waste_collection/save_config",
   "domusos/waste_collection/preview", "domusos/waste_collection/test_notification",
   "domusos/security_notifications/get_config", "domusos/security_notifications/save_config",
@@ -79,7 +83,7 @@ const ALLOWED_WS_TYPES = new Set([
   "domusos/access/list_accounts", "domusos/access/set_assignment",
   "domusos/access/remove_assignment", "domusos/access/reset_policy",
   "domusos/house/get_topology", "domusos/house/get_snapshot",
-  "domusos/dashboard/get_house_context",
+  "domusos/dashboard/get_house_context", "domusos/system/get_house_context",
   "get_config",
   "calendar/event/subscribe", "calendar/event/create",
   "calendar/event/update", "calendar/event/delete",
@@ -408,13 +412,44 @@ const isValidSecurityNotificationMessage = (message) => {
     Array.isArray(message.config.recipients) && message.config.recipients.length <= 32 &&
     message.config.recipients.every((id) => typeof id === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(id));
 };
+// Climate: closed payload shapes; the Climate backend validates modes, bounds and account rights.
+const CLIMATE_MESSAGE_KEYS = {
+  "domusos/climate/get_config": ["type"],
+  "domusos/climate/get_state": ["type"],
+  "domusos/climate/get_house_rooms": ["type"],
+  "domusos/climate/set_house_intent": ["type", "operating_mode", "control_mode", "expected_revision"],
+  "domusos/climate/set_zone_intent": ["type", "zone_id", "mode", "target_temperature", "expected_revision"],
+  "domusos/climate/clear_zone_override": ["type", "zone_id", "expected_revision"],
+  "domusos/climate/execute_plan": ["type", "zone_id", "expected_plan_token", "expected_config_revision", "expected_state_revision"],
+};
+const isValidClimateMessage = (message) => {
+  if (message.type === "domusos/climate/set_zone_override") {
+    const required = ["type", "zone_id", "target_temperature", "expiry_mode", "expected_revision"];
+    const allowed = [...required, "duration_minutes", "until_time"];
+    return required.every((key) => key in message) && Object.keys(message).every((key) => allowed.includes(key));
+  }
+  if (message.type === "domusos/climate/save_config") {
+    if (!hasExactKeys(message, ["type", "config", "expected_revision"]) || !isRecord(message.config) ||
+        !Number.isInteger(message.expected_revision) || message.expected_revision < 0) return false;
+    try {
+      return JSON.stringify(message.config).length <= 200000;
+    } catch {
+      return false;
+    }
+  }
+  const keys = CLIMATE_MESSAGE_KEYS[message.type];
+  return Array.isArray(keys) && hasExactKeys(message, keys);
+};
 const isValidWsMessage = (message) => {
   if (!isRecord(message) || typeof message.type !== "string" || !ALLOWED_WS_TYPES.has(message.type)) return false;
   if (message.type === "domusos/house/get_topology" || message.type === "domusos/house/get_snapshot") {
     return hasExactKeys(message, ["type"]);
   }
-  if (message.type === "domusos/dashboard/get_house_context") {
+  if (message.type === "domusos/dashboard/get_house_context" || message.type === "domusos/system/get_house_context") {
     return hasExactKeys(message, ["type"]);
+  }
+  if (message.type.startsWith("domusos/climate/")) {
+    return isValidClimateMessage(message);
   }
   // Home Assistant's own config: the app reads only its version and the loaded components (Supervisor).
   if (message.type === "get_config") {

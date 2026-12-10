@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.6.1-beta.9 - 2026-12-10
+
+### Fixed
+
+- Climate: inside Home Assistant the Domus panel refused every Climate request, so Climate could not be read or set up ("Domus cannot read it" in All functions). Home Assistant must restart once after this update; the self-running update does it.
+- Irrigation: starting a program, skipping the next watering and cancelling a skip were refused the same way.
+- Settings: the room of each device is read again from Home Assistant.
+
 ## 1.6.1-beta.8 - 2026-12-10
 
 ### Fixed
