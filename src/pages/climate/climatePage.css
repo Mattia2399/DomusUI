@@ -1,0 +1,640 @@
+/*
+ * Clima (docs/design/app/clima.html, approved 2026-12-02): the card of the house mode, the room
+ * tiles, the bar of the day and the zone sheet. Sizes from the reference; colours from the tokens.
+ */
+
+/* The colours of the page, of its sheets (which open outside it) and of a state chip in a sheet title. */
+.climate-page,
+.climate-sheet,
+.climate-status {
+  /* The colour of the mode: warm when it heats, blue when it cools, grey when off. */
+  --climate-mode: var(--fn-climate);
+  --climate-hot: var(--fn-climate);
+  --climate-cold: var(--fn-water);
+  --climate-ok: var(--glass-ok);
+  --climate-warn: var(--glass-warn);
+  --climate-bad: var(--glass-bad);
+  /* The profiles, in the order of the configuration: Comfort, Eco, Notte, then the others. */
+  --climate-profile-1: var(--fn-climate);
+  --climate-profile-2: var(--glass-ok);
+  --climate-profile-3: var(--fn-casa);
+  --climate-profile-4: var(--fn-water);
+  --climate-profile-5: var(--fn-gas);
+  --climate-profile-6: var(--fn-energy);
+}
+
+.climate-page.is-cool,
+.climate-sheet[data-tone='cool'] {
+  --climate-mode: var(--fn-water);
+}
+
+.climate-page.is-off,
+.climate-sheet[data-tone='off'] {
+  --climate-mode: var(--fn-tool);
+}
+
+.climate-sheet {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.climate-profile-colour {
+  background: var(--climate-profile-colour, var(--fn-tool));
+}
+
+[data-profile='1'] { --climate-profile-colour: var(--climate-profile-1); }
+[data-profile='2'] { --climate-profile-colour: var(--climate-profile-2); }
+[data-profile='3'] { --climate-profile-colour: var(--climate-profile-3); }
+[data-profile='4'] { --climate-profile-colour: var(--climate-profile-4); }
+[data-profile='5'] { --climate-profile-colour: var(--climate-profile-5); }
+[data-profile='6'] { --climate-profile-colour: var(--climate-profile-6); }
+
+/* ---------- The line under the title ---------- */
+
+.climate-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.climate-state::before {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 4px;
+  background: var(--climate-state, var(--glass-ok));
+  content: '';
+}
+
+.climate-state[data-state='warn'] { --climate-state: var(--glass-warn); }
+.climate-state[data-state='off'] { --climate-state: var(--fn-tool); }
+
+/* ---------- The card of the house mode ---------- */
+
+.climate-hero {
+  display: flex;
+  box-sizing: border-box;
+  flex-direction: column;
+  gap: 14px;
+  border-radius: 24px;
+  padding: 16px;
+}
+
+.climate-hero-top {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 14px;
+}
+
+.climate-hero-icon {
+  display: flex;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 13px;
+  background: var(--climate-mode);
+  color: var(--fn-on-fill);
+}
+
+.climate-hero-text {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.climate-hero-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.climate-hero-line {
+  margin: 0;
+  color: var(--ui-text-secondary);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.climate-hero-actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 8px;
+}
+
+.climate-hero-actions > * {
+  flex: 1;
+}
+
+@container page-content (min-width: 760px) {
+  .climate-hero {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .climate-hero-top {
+    flex: 1;
+  }
+
+  .climate-hero-actions > * {
+    flex: none;
+  }
+}
+
+/* ---------- The room tiles ---------- */
+
+.climate-zone {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 150px;
+  box-sizing: border-box;
+  flex-direction: column;
+  gap: 6px;
+  overflow: hidden;
+  border-radius: 24px;
+  padding: 14px;
+  color: var(--ui-text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.climate-zone:focus-visible {
+  outline: 2px solid var(--control-focus);
+  outline-offset: 2px;
+}
+
+.climate-zone-name {
+  overflow: hidden;
+  padding-right: 26px;
+  font-size: 15px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.climate-zone-temp {
+  margin-top: 4px;
+  font-size: 34px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+
+.climate-zone-temp small {
+  margin-left: 2px;
+  color: var(--ui-text-secondary);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.climate-zone[data-off] .climate-zone-temp {
+  color: var(--ui-text-tertiary);
+}
+
+.climate-zone-target,
+.climate-zone-device {
+  color: var(--ui-text-secondary);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.climate-zone-target b {
+  color: var(--ui-text-primary);
+}
+
+.climate-zone-device {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 4px;
+}
+
+.climate-zone-device svg {
+  flex: none;
+}
+
+.climate-zone-device span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.climate-zone-device[data-kind='ok'] svg { color: var(--climate-ok); }
+.climate-zone-device[data-kind='warn'] { color: var(--climate-warn); }
+.climate-zone-device[data-kind='bad'] { color: var(--climate-bad); }
+
+.climate-zone-clock {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: flex;
+  width: 24px;
+  height: 24px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--climate-mode) 18%, transparent);
+  color: var(--climate-mode);
+}
+
+.climate-zone .climate-status {
+  margin-top: auto;
+}
+
+/* The state of a room: a small coloured chip. */
+.climate-status {
+  display: inline-flex;
+  height: 24px;
+  box-sizing: border-box;
+  align-self: flex-start;
+  align-items: center;
+  gap: 5px;
+  border-radius: 12px;
+  padding: 0 9px;
+  background: var(--control-track);
+  color: var(--ui-text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.climate-status[data-status='hot'] { background: color-mix(in srgb, var(--climate-hot) 16%, transparent); color: var(--climate-hot); }
+.climate-status[data-status='cold'] { background: color-mix(in srgb, var(--climate-cold) 16%, transparent); color: var(--climate-cold); }
+.climate-status[data-status='ok'] { background: color-mix(in srgb, var(--climate-ok) 16%, transparent); color: var(--climate-ok); }
+.climate-status[data-status='down'] { background: color-mix(in srgb, var(--climate-bad) 16%, transparent); color: var(--climate-bad); }
+
+/* ---------- The bar of a day ---------- */
+
+.climate-day-card {
+  display: flex;
+  box-sizing: border-box;
+  flex-direction: column;
+  gap: 12px;
+  border-radius: 24px;
+  padding: 16px;
+}
+
+.climate-bar {
+  position: relative;
+  display: flex;
+  height: 30px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--control-track);
+}
+
+.climate-bar.is-small {
+  height: 22px;
+  flex: 1;
+  border-radius: 7px;
+}
+
+.climate-bar > i {
+  height: 100%;
+}
+
+.climate-bar-now {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--ui-text-primary);
+  box-shadow: 0 0 0 2px var(--dv-card);
+}
+
+.climate-hours {
+  display: flex;
+  justify-content: space-between;
+  color: var(--ui-text-tertiary);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.climate-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin: 0;
+  padding: 0;
+  color: var(--ui-text-secondary);
+  font-size: 13px;
+  font-weight: 600;
+  list-style: none;
+}
+
+.climate-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.climate-legend i {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+.climate-note {
+  margin: 0;
+  color: var(--ui-text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+/* The week of the Programs: a day per row, its bar beside the name. */
+.climate-week-row {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+}
+
+.climate-week-row > span {
+  width: 92px;
+  flex: none;
+}
+
+/* ---------- The zone sheet ---------- */
+
+.climate-reads {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.climate-read {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border-radius: 18px;
+  padding: 12px 14px;
+}
+
+.climate-read span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--ui-text-secondary);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.climate-read b {
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.climate-target {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding: 4px 0;
+}
+
+.climate-target-value {
+  display: flex;
+  min-width: 128px;
+  flex-direction: column;
+  align-items: center;
+  font-size: 64px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+
+.climate-target-value small {
+  margin-top: 6px;
+  color: var(--ui-text-secondary);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.climate-step {
+  display: flex;
+  width: 56px;
+  height: 56px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 28px;
+  background: var(--control-glass);
+  box-shadow: var(--control-glass-shadow);
+  color: var(--ui-text-primary);
+  cursor: pointer;
+}
+
+.climate-step:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+
+.climate-step:focus-visible {
+  outline: 2px solid var(--control-focus);
+  outline-offset: 2px;
+}
+
+.climate-temporary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-radius: 20px;
+  padding: 12px 14px;
+  background: color-mix(in srgb, var(--climate-mode) 12%, transparent);
+}
+
+.climate-temporary > div {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.climate-temporary b {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.climate-temporary span {
+  color: var(--ui-text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.climate-sheet-label {
+  margin: 0 4px -8px;
+  color: var(--ui-text-secondary);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.climate-apply {
+  height: 32px;
+  flex: none;
+  border: 0;
+  border-radius: 16px;
+  padding: 0 12px;
+  background: var(--climate-mode);
+  color: var(--fn-on-fill);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.climate-apply:disabled {
+  opacity: 0.5;
+}
+
+/* ---------- The day sheet ---------- */
+
+.climate-event {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px;
+}
+
+.climate-event + .climate-event {
+  border-top: 0.5px solid var(--dv-separator);
+}
+
+.climate-event-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.climate-event-time {
+  height: 36px;
+  flex: none;
+  border: 0;
+  border-radius: 18px;
+  padding: 0 12px;
+  background: var(--control-glass);
+  box-shadow: var(--control-glass-shadow);
+  color: var(--ui-text-primary);
+  font: inherit;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.climate-event-time[aria-expanded='true'] {
+  background: var(--climate-mode);
+  color: var(--fn-on-fill);
+}
+
+.climate-event-top > .glass-chips {
+  min-width: 0;
+  flex: 1;
+}
+
+.climate-event-remove {
+  display: flex;
+  width: 30px;
+  height: 30px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 15px;
+  background: var(--control-track);
+  color: var(--ui-text-secondary);
+  cursor: pointer;
+}
+
+.climate-error {
+  margin: 0;
+  color: var(--state-error);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.climate-chip-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+/* − value + of a room in a profile. */
+.climate-mini-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.climate-mini-step button {
+  display: flex;
+  width: 36px;
+  height: 36px;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 18px;
+  background: var(--control-glass);
+  box-shadow: var(--control-glass-shadow);
+  color: var(--ui-text-primary);
+  cursor: pointer;
+}
+
+.climate-mini-step button:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+
+.climate-mini-step b {
+  min-width: 48px;
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.climate-delete {
+  align-self: stretch;
+  color: var(--ui-danger);
+}
+
+/* Settings: the tools of a backup sensor, the "Avanzate" badge beside a title. */
+.climate-row-tools {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+
+.climate-list-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.climate-badge {
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--control-track);
+  color: var(--ui-text-secondary);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: uppercase;
+}

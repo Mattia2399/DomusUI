@@ -16,8 +16,8 @@ export function newCircuit(): ClimateCircuitConfig {
   return { id: climateId('circuit'), name: '', kind: 'radiators', zoneIds: [], endpointIds: [], controller: null, generatorIds: [] };
 }
 
-export function newGenerator(kind: 'boiler' | 'thermostove'): ClimateGeneratorConfig {
-  return { id: climateId('generator'), name: '', kind, circuitIds: [], services: ['space_heating'], entity: { primaryEntityId: null, relatedControls: [] }, setpointKind: kind === 'thermostove' ? 'generator_water_temperature' : 'none' };
+export function newGenerator(kind: ClimateGeneratorConfig['kind']): ClimateGeneratorConfig {
+  return { id: climateId('generator'), name: '', kind, circuitIds: [], services: kind === 'heat_pump' ? ['space_heating', 'space_cooling'] : ['space_heating'], entity: { primaryEntityId: null, relatedControls: [] }, setpointKind: kind === 'thermostove' ? 'generator_water_temperature' : 'none' };
 }
 
 /** One owner for each link; recompute reciprocal arrays after every draft mutation. */
