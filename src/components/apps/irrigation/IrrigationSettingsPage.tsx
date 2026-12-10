@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ComponentType, type ReactNode } from 'react';
-import { CloudRain, Droplet, Droplets, Gauge, Layers, Plus, ShieldCheck, Sprout, Thermometer, TriangleAlert } from 'lucide-react';
+import { CloudRain, CloudSunRain, Droplet, Droplets, Gauge, Layers, Lock, Plus, ShieldCheck, Sprout, Thermometer, TriangleAlert } from 'lucide-react';
 import { GlassButton } from '../../ui/GlassButton';
 import { GlassChips } from '../../ui/GlassChips';
 import { GlassList } from '../../ui/GlassList';
@@ -9,7 +9,8 @@ import { GlassSegmented } from '../../ui/GlassSegmented';
 import { GlassSheet } from '../../ui/GlassSheet';
 import { GlassStepper } from '../../ui/GlassStepper';
 import { GlassTextInput } from '../../ui/GlassTextInput';
-import { GlassToggleRow } from '../../ui/GlassToggleRow';
+import { GlassNotice } from '../../ui/GlassNotice';
+import { GlassSwitch } from '../../ui/GlassSwitch';
 import { useI18n } from '../../../i18n/I18nProvider';
 import type { TranslationKey } from '../../../i18n/translations';
 import {
@@ -119,12 +120,12 @@ export function IrrigationSettingsPage({
 
   return (
     <div className="irr-settings">
-      {!available ? <p role="status" className="irr-settings-note"><TriangleAlert size={16} aria-hidden="true" />{t('irrigation.settings.unavailable')}</p> : null}
-      {available && !canConfigure ? <p role="status" className="irr-settings-note">{t('irrigation.settings.readOnly')}</p> : null}
+      {!available ? <GlassNotice placement="inline" tone="warning" icon={<TriangleAlert />} title={t('irrigation.settings.unavailable')} /> : null}
+      {available && !canConfigure ? <GlassNotice placement="inline" tone="tool" icon={<Lock />} title={t('irrigation.settings.readOnly')} /> : null}
 
       <section className="irr-editor-section">
-        <span className="irr-cap" id="irr-season">{t('irrigation.settings.season')}</span>
-        <div className="irr-settings-panel liquid-glass-panel">
+        <span className="glass-list-caption" id="irr-season">{t('irrigation.settings.season')}</span>
+        <div className="irr-settings-panel page-glass">
           <GlassSegmented
             ariaLabel={t('irrigation.settings.season')}
             value={season}
@@ -135,19 +136,19 @@ export function IrrigationSettingsPage({
         </div>
       </section>
 
-      <section className="irr-editor-section">
-        <span className="irr-cap">{t('irrigation.settings.weather')}</span>
-        <div className="irr-settings-panel liquid-glass-panel is-list">
-          <GlassToggleRow
-            title={t('irrigation.settings.rainStop')}
-            description={config.rainSensorEntityId ? t('irrigation.settings.rainStopNote') : t('irrigation.settings.rainStopMissing')}
-            checked={config.rainSensorEnabled}
-            disabled={!editable || !config.rainSensorEntityId}
-            pending={busy}
-            onChange={(rainSensorEnabled) => void save({ rainSensorEnabled })}
-          />
-        </div>
-      </section>
+      <GlassList caption={t('irrigation.settings.weather')}>
+        <GlassListRow
+          title={t('irrigation.settings.rainStop')}
+          note={config.rainSensorEntityId ? t('irrigation.settings.rainStopNote') : t('irrigation.settings.rainStopMissing')}
+          icon={<CloudRain size={17} />} iconShape="square" tone="irrigation"
+          trailing={<GlassSwitch label={t('irrigation.settings.rainStop')} checked={config.rainSensorEnabled} busy={busy}
+            disabled={!editable || !config.rainSensorEntityId} onChange={(rainSensorEnabled) => void save({ rainSensorEnabled })} />}
+        />
+        {/* In the prototype (pSet); the Core does not read the forecast yet. */}
+        <GlassListRow title={t('irrigation.settings.forecast')} note={t('irrigation.settings.forecastNote')} muted
+          icon={<CloudSunRain size={17} />} iconShape="square" tone="tool"
+          value={<span className="irr-soon">{t('irrigation.settings.soon')}</span>} />
+      </GlassList>
 
       <GlassList caption={t('irrigation.settings.other')}>
         <GlassListRow title={t('irrigation.settings.zones')} value={zones.length === 1 ? t('irrigation.settings.zonesOne') : t('irrigation.settings.zonesCount', { count: zones.length })} icon={<Sprout size={17} />} iconShape="square" opens onPress={() => setView({ kind: 'zones' })} />
@@ -306,7 +307,7 @@ function IrrigationEntityPick({ field, value, options, entityStates, disabled, l
         : undefined;
   return (
     <section className="irr-editor-section">
-      {caption ? <span className="irr-cap">{caption}</span> : null}
+      {caption ? <span className="glass-list-caption">{caption}</span> : null}
       <GlassSearchField value={query} onChange={setQuery} label={`${label}: ${t('irrigation.settings.pick.search')}`}
         placeholder={t('irrigation.settings.pick.search')} clearLabel={t('irrigation.settings.pick.clear')} />
       <GlassList ariaLabel={label} footer={foot}>
@@ -358,22 +359,23 @@ function IrrigationSafety({ config, editable, zoneCount, onSave }: {
             (maxConcurrentZones) => void onSave({ maxConcurrentZones, ...(maxConcurrentZones === 1 ? { parallelSafetyAcknowledged: false } : {}) }))} />
       </GlassList>
       {config.maxConcurrentZones > 1 ? (
-        <div className="irr-settings-panel liquid-glass-panel is-list">
-          <GlassToggleRow title={t('irrigation.settings.ack')} description={t('irrigation.settings.ackNote')} checked={config.parallelSafetyAcknowledged}
-            disabled={!editable} onChange={(parallelSafetyAcknowledged) => void onSave({ parallelSafetyAcknowledged })} />
-        </div>
+        <GlassList ariaLabel={t('irrigation.settings.ack')}>
+          <GlassListRow title={t('irrigation.settings.ack')} note={t('irrigation.settings.ackNote')}
+            trailing={<GlassSwitch label={t('irrigation.settings.ack')} checked={config.parallelSafetyAcknowledged}
+              disabled={!editable} onChange={(parallelSafetyAcknowledged) => void onSave({ parallelSafetyAcknowledged })} />} />
+        </GlassList>
       ) : null}
       <section className="irr-editor-section">
-        <span className="irr-cap">{t('irrigation.settings.unav')}</span>
-        <div className="irr-settings-panel liquid-glass-panel">
+        <span className="glass-list-caption">{t('irrigation.settings.unav')}</span>
+        <div className="irr-settings-panel page-glass">
           <GlassSegmented ariaLabel={t('irrigation.settings.unav')} value={config.blockOnRainSensorUnavailable ? 'stop' : 'go'}
             onChange={(value) => void onSave({ blockOnRainSensorUnavailable: value === 'stop' })}
             options={[{ value: 'stop', label: t('irrigation.settings.unavStop'), disabled: !editable }, { value: 'go', label: t('irrigation.settings.unavGo'), disabled: !editable }]} />
         </div>
       </section>
       <section className="irr-editor-section">
-        <span className="irr-cap">{t('irrigation.settings.during')}</span>
-        <div className="irr-settings-panel liquid-glass-panel">
+        <span className="glass-list-caption">{t('irrigation.settings.during')}</span>
+        <div className="irr-settings-panel page-glass">
           <GlassSegmented ariaLabel={t('irrigation.settings.during')} value={config.rainDuringCycle}
             onChange={(rainDuringCycle) => void onSave({ rainDuringCycle })}
             options={[{ value: 'stop_immediately' as const, label: t('irrigation.settings.duringStop'), disabled: !editable }, { value: 'finish_active' as const, label: t('irrigation.settings.duringFinish'), disabled: !editable }]} />

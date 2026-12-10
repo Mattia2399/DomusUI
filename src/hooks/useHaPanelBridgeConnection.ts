@@ -304,6 +304,15 @@ export function isValidPersonUpdateMessage(message: Record<string, unknown>) {
   return message.picture === null || (typeof message.picture === 'string' && message.picture.length <= 2048);
 }
 
+/**
+ * The panel sends its context again each time Home Assistant hands it a new `hass`, which happens on
+ * every state or registry change. A live connection stays connected: going back to "connecting" for
+ * a moment would show the loading screens and rebuild the pages, losing what the user chose in a sheet.
+ */
+export function resolvePanelContextStatus(current: HaConnectionStatus): HaConnectionStatus {
+  return current === 'connected' ? current : 'connecting';
+}
+
 export function resolvePanelBridgeHeartbeatStatus(elapsedMs: number): 'connected' | 'reconnecting' | 'offline' {
   if (elapsedMs >= BRIDGE_OFFLINE_AFTER_MS) {
     return 'offline';
@@ -980,7 +989,7 @@ export function useHaPanelBridgeConnection() {
         setLocale(parsePanelLocale(contextPayload.locale));
         setIsManagedByParent(true);
         if (!isPaused) {
-          setStatus('connecting');
+          setStatus(resolvePanelContextStatus);
         }
         setError(null);
         return;

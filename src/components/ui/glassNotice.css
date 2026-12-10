@@ -21,6 +21,11 @@
   pointer-events: auto;
 }
 
+/* On the glass of the navigation bar: the radius of the notice, not the one of the bar. */
+.glass-notice.is-bar {
+  border-radius: 22px;
+}
+
 /* In the flow of a page: as wide as the column it is in. */
 .glass-notice.is-inline {
   max-width: none;

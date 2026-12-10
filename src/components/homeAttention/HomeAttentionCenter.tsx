@@ -339,6 +339,8 @@ export function HomeAttentionCenter({
     <GlassNotice
       // At the top of the Dashboard, in its flow, danger too: fixed over the page it covered the buttons above it.
       placement="inline"
+      // The glass of the navigation bar of the phone: a command at the top of the Dashboard (10/12/2026).
+      surface="bar"
       icon={<AttentionIcon item={first} />}
       tone={SEVERITY_TONE[first.severity]}
       title={first.title}

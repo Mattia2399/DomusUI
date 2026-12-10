@@ -17,6 +17,7 @@ import IrrigationActivityPage from '../components/apps/irrigation/IrrigationActi
 import { IrrigationMigrationSheet } from '../components/apps/irrigation/IrrigationMigrationSheet';
 import { GlassList } from '../components/ui/GlassList';
 import { GlassListRow } from '../components/ui/GlassListRow';
+import { GlassNotice } from '../components/ui/GlassNotice';
 import { buildIrrigationConsumptionSeries, irrigationConsumptionPeriodDays, irrigationConsumptionPeriodStart, waterUnitMultiplier } from '../components/apps/irrigation/irrigationConsumptionModel';
 import { IRRIGATION_ABSOLUTE_MAX_DURATION_MIN, IRRIGATION_MINIMUM_MAX_DURATION_MIN, formatIrrigationEntityStateLabel } from '../components/apps/irrigation/irrigationConfigurationModel';
 import { createHaAppConfigurationsRepository, IRRIGATION_CONFIGURATION_CACHE_KEY, IRRIGATION_DEMO_CONFIGURATION_CACHE_KEY } from '../services/haAppConfigurationsRepository';
@@ -27,7 +28,7 @@ import { useCan } from '../security/AccessControlProvider';
 import { useInNavigationBar } from '../navigation/useInNavigationBar';
 import { useAmbient } from '../theme/ambient/AmbientProvider';
 import { resolveIrrigationAmbient } from '../components/apps/irrigation/irrigationAmbient';
-import { CloudRain, Droplets, Flower2, Leaf, LeafyGreen, Plus, Sprout, Settings, TreePine, Trees, TriangleAlert, Waves, X } from 'lucide-react';
+import { CloudRain, Droplets, Flower2, Leaf, LeafyGreen, Plus, Sprout, Settings, TreePine, Trees, TriangleAlert, Waves } from 'lucide-react';
 import { FunctionResetSection } from '../components/functionReset/FunctionResetSection';
 import { takeIrrigationSetupStarted } from '../components/apps/irrigation/setup/irrigationSetupHandoff';
 
@@ -931,7 +932,6 @@ function IrrigationDashboardView({
   const [migrationBusy, setMigrationBusy] = React.useState(false);
   const migrationPendingRef = React.useRef(false);
   const migrationRequired = Boolean(legacyImportConfiguration || irrigationCoreState?.legacyMigrationRequired);
-  const [irrigationActionFeedback, setIrrigationActionFeedback] = React.useState(null);
   const [persistedConfigurationSignature, setPersistedConfigurationSignature] = React.useState('');
   const [consumptionPeriod, setConsumptionPeriod] = React.useState('7d');
   const [consumptionHistory, setConsumptionHistory] = React.useState({
@@ -944,7 +944,6 @@ function IrrigationDashboardView({
   const consumptionHistoryCacheRef = React.useRef(new Map());
   const manualZoneTimeoutsRef = React.useRef({});
   const programCommandPendingRef = React.useRef(false);
-  const irrigationActionFeedbackTimerRef = React.useRef(null);
   const synchronizedCoreRevisionRef = React.useRef(null);
   const haStatesRef = React.useRef(haStates);
   const [runSheetOpen, setRunSheetOpen] = React.useState(false);
@@ -968,20 +967,11 @@ function IrrigationDashboardView({
     if (takeIrrigationSetupStarted() && typeof onNotify === 'function') onNotify('success', t('irrigation.setup.started'));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // What an action did, in the notice of the app (DESIGN.md §4): one notice, not a second one of the page.
   const publishIrrigationActionFeedback = React.useCallback((type, message) => {
     const normalizedMessage = String(message ?? '').trim();
-    if (!normalizedMessage) return;
-    if (typeof onNotify === 'function') {
-      onNotify(type === 'error' ? 'alert' : type, normalizedMessage);
-    }
-    setIrrigationActionFeedback({ type, message: normalizedMessage, id: Date.now() });
-    if (irrigationActionFeedbackTimerRef.current) {
-      window.clearTimeout(irrigationActionFeedbackTimerRef.current);
-    }
-    irrigationActionFeedbackTimerRef.current = window.setTimeout(() => {
-      setIrrigationActionFeedback(null);
-      irrigationActionFeedbackTimerRef.current = null;
-    }, 5000);
+    if (!normalizedMessage || typeof onNotify !== 'function') return;
+    onNotify(type === 'error' ? 'alert' : type, normalizedMessage);
   }, [onNotify]);
 
   const applyIrrigationCoreState = React.useCallback((state) => {
@@ -1004,11 +994,6 @@ function IrrigationDashboardView({
     setManualNowTs(now);
   }, []);
 
-  React.useEffect(() => () => {
-    if (irrigationActionFeedbackTimerRef.current) {
-      window.clearTimeout(irrigationActionFeedbackTimerRef.current);
-    }
-  }, []);
   const resolveConfiguredZoneName = React.useCallback((zone, index) => {
     const demoKey = runtimeMode === 'demo' ? IRRIGATION_DEMO_ZONE_NAME_KEYS[zone?.id] : null;
     return demoKey ? t(demoKey) : zone?.name?.trim() || t('irrigation.summary.zoneNumber', { count: index + 1 });
@@ -2164,12 +2149,12 @@ function IrrigationDashboardView({
         <IrrigationTodayUpcoming items={today.upcoming} iconOf={zoneIconOf} onOpen={() => handleWorkspaceNavigation('calendar')} />
       </div>
       {runtimeMode !== 'demo' && irrigationCoreState?.legacyAutomations?.length > 0 ? (
-        <div className="md:hidden">
-          <section className="relative rounded-[1.55rem] border border-sky-500/30 bg-sky-500/[0.09] p-4 text-[color:var(--ui-text-secondary)] shadow-[var(--ui-shadow-card)]">
-            <TriangleAlert className="absolute right-4 top-4 h-4 w-4 text-sky-600 dark:text-sky-300" />
-            <div className="min-w-0"><p className="pr-7 text-sm font-semibold text-[color:var(--ui-text-primary)]">{t('irrigation.core.legacyTitle')}</p><p className="mt-1 text-[11px] leading-4">{t('irrigation.core.legacyDescription', { count: irrigationCoreState.legacyAutomations.length })}</p><p className="mt-1 truncate text-[10px] font-medium">{irrigationCoreState.legacyAutomations.join(' · ')}</p><button type="button" onClick={() => setLegacyMigrationGuideOpen(true)} className="liquid-glass-control mt-3 min-h-9 rounded-full px-3 text-xs font-semibold">{t('irrigation.core.guideAction')}</button></div>
-          </section>
-        </div>
+        <GlassList ariaLabel={t('irrigation.core.legacyTitle')}>
+          <GlassListRow title={t('irrigation.core.legacyTitle')}
+            note={t('irrigation.core.legacyDescription', { count: irrigationCoreState.legacyAutomations.length })}
+            icon={<TriangleAlert />} iconShape="square" tone="warning"
+            action={{ label: t('irrigation.core.guideAction'), onPress: () => setLegacyMigrationGuideOpen(true) }} />
+        </GlassList>
       ) : null}
       <IrrigationTodayZones
         zones={zones}
@@ -2262,6 +2247,7 @@ function IrrigationDashboardView({
             isStale={Boolean(consumptionHistory.isStale)}
             updatedAt={consumptionHistory.updatedAt}
             isEstimatedBreakdown={consumptionTotalLiters !== null}
+            iconOf={zoneIconOf}
             onOpenSettings={canConfigureApps ? () => handleWorkspaceNavigation('configuration') : undefined}
             onManageZones={canConfigureApps ? () => {
               setSettingsRequest({ kind: 'zones' });
@@ -2308,6 +2294,22 @@ function IrrigationDashboardView({
       ) : null
     ) : null;
   const closeSubPage = () => handleWorkspaceNavigation('overview');
+  // What stops the Irrigazione, over every subpage: the notices of the app, in the flow of the page.
+  const subPageNotices = runtimeMode === 'demo' ? null : (
+    <>
+      {irrigationCoreStatus === 'unavailable' ? (
+        <GlassNotice placement="inline" tone="warning" icon={<TriangleAlert />} title={t('irrigation.core.updateTitle')} note={t('irrigation.core.updateDescription')} />
+      ) : null}
+      {irrigationCoreState?.mode === 'fault' ? (
+        <GlassNotice placement="inline" tone="danger" icon={<TriangleAlert />} title={t('irrigation.core.faultTitle')} note={t('irrigation.core.faultDescription')} />
+      ) : null}
+      {irrigationCoreState?.legacyAutomations?.length > 0 ? (
+        <GlassNotice placement="inline" tone="warning" icon={<TriangleAlert />} title={t('irrigation.core.legacyTitle')}
+          note={t('irrigation.core.legacyDescription', { count: irrigationCoreState.legacyAutomations.length })}
+          action={{ label: t('irrigation.core.guideAction'), onPress: () => setLegacyMigrationGuideOpen(true) }} />
+      ) : null}
+    </>
+  );
 
   // While the Core is read, the same rings as while the page loads: one wait, not two (REGOLE-app.md §10).
   if (today.hero.state === 'loading' && activeWorkspaceSection === 'overview') {
@@ -2320,6 +2322,7 @@ function IrrigationDashboardView({
       className="irrigation-page"
       subPage={activeWorkspaceSection !== 'overview' ? (
         <SubPage title={sectionTitle} detail={sectionDetail} tools={sectionTools} onClose={closeSubPage}>
+          {subPageNotices}
           {renderSection(activeWorkspaceSection)}
         </SubPage>
       ) : null}
@@ -2389,58 +2392,24 @@ function IrrigationDashboardView({
         onClose={() => setLegacyMigrationGuideOpen(false)}
         title={t('irrigation.core.guideTitle')}
         detail={t('irrigation.core.guideDescription')}
-        footer={<div className="flex w-full gap-2"><button type="button" onClick={() => setLegacyMigrationGuideOpen(false)} className="liquid-glass-control min-h-11 flex-1 rounded-full px-4 text-sm font-semibold">{t('irrigation.core.guideLater')}</button><button type="button" disabled={legacyRemovalPreparing} onClick={handleLegacyRemovalAction} className="min-h-11 flex-1 rounded-full bg-[color:var(--ui-accent)] px-4 text-sm font-semibold text-white disabled:cursor-wait disabled:opacity-60">{legacyRemovalPreparing ? t('irrigation.core.guidePreparing') : irrigationCoreState?.legacyAutomationsManualRecovery?.length ? t('irrigation.core.guideOpenEntities') : irrigationCoreState?.legacyAutomationsReadyForRemoval ? t('irrigation.core.guideOpen') : t('irrigation.core.guidePrepare')}</button></div>}
+        action={{
+          label: legacyRemovalPreparing ? t('irrigation.core.guidePreparing') : irrigationCoreState?.legacyAutomationsManualRecovery?.length ? t('irrigation.core.guideOpenEntities') : irrigationCoreState?.legacyAutomationsReadyForRemoval ? t('irrigation.core.guideOpen') : t('irrigation.core.guidePrepare'),
+          onPress: handleLegacyRemovalAction,
+          disabled: legacyRemovalPreparing,
+        }}
       >
         <ol className="space-y-3 text-sm text-[color:var(--ui-text-secondary)]">
           {[1, 2, 3].map((step) => <li key={step} className="flex gap-3"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[color:var(--ui-fill-tertiary)] text-xs font-semibold text-[color:var(--ui-text-primary)]">{step}</span><span>{t(`irrigation.core.guideStep${step}`)}</span></li>)}
         </ol>
         {irrigationCoreState?.legacyAutomations?.length > 0 ? (
           <div className="mt-4 rounded-[1.1rem] bg-[color:var(--ui-fill-tertiary)] p-3.5">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[color:var(--ui-text-tertiary)]">{t('irrigation.core.guideDetected')}</p>
+            <p className="text-[13px] font-semibold text-[color:var(--ui-text-secondary)]">{t('irrigation.core.guideDetected')}</p>
             <div className="mt-2 space-y-1.5">
               {irrigationCoreState.legacyAutomations.map((entityId) => <code key={entityId} className="block select-all break-all rounded-lg bg-[color:var(--ui-fill-secondary)] px-2.5 py-2 text-[11px] text-[color:var(--ui-text-primary)]">{entityId}</code>)}
             </div>
           </div>
         ) : null}
       </GlassSheet>
-      {irrigationActionFeedback ? (
-        <div className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+5.75rem)] z-[180] flex justify-center px-3 md:bottom-6">
-          <div
-            role={irrigationActionFeedback.type === 'error' ? 'alert' : 'status'}
-            aria-live={irrigationActionFeedback.type === 'error' ? 'assertive' : 'polite'}
-            className={`pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-[1.15rem] border px-4 py-3 text-sm shadow-2xl backdrop-blur-2xl ${irrigationActionFeedback.type === 'error' ? 'border-rose-500/35 bg-rose-950/85 text-rose-50' : 'border-amber-400/35 bg-neutral-950/85 text-white'}`}
-          >
-            <TriangleAlert className={`h-4 w-4 shrink-0 ${irrigationActionFeedback.type === 'error' ? 'text-rose-300' : 'text-amber-300'}`} />
-            <p className="min-w-0 flex-1 font-medium leading-5">{irrigationActionFeedback.message}</p>
-            <button
-              type="button"
-              onClick={() => setIrrigationActionFeedback(null)}
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/10 text-white/75 transition-colors hover:bg-white/15 hover:text-white"
-              aria-label={t('irrigation.notify.dismiss')}
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
-      ) : null}
-      {activeWorkspaceSection !== 'overview' && runtimeMode !== 'demo' && irrigationCoreStatus === 'unavailable' ? (
-        <div className="mx-3 mt-3 hidden items-start gap-3 rounded-[1.25rem] border border-amber-500/25 bg-amber-500/10 p-4 text-sm text-[color:var(--ui-text-secondary)] md:mx-6 md:flex lg:mx-8 xl:mx-10">
-          <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
-          <div><p className="font-semibold text-[color:var(--ui-text-primary)]">{t('irrigation.core.updateTitle')}</p><p className="mt-0.5 text-xs leading-5">{t('irrigation.core.updateDescription')}</p></div>
-        </div>
-      ) : null}
-      {runtimeMode !== 'demo' && irrigationCoreState?.legacyAutomations?.length > 0 ? (
-        <div className="mx-3 mt-3 hidden items-start gap-3 rounded-[1.25rem] border border-sky-500/25 bg-sky-500/10 p-4 text-sm text-[color:var(--ui-text-secondary)] md:mx-6 md:flex lg:mx-8 xl:mx-10">
-          <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-sky-500" />
-          <div className="min-w-0 flex-1"><p className="font-semibold text-[color:var(--ui-text-primary)]">{t('irrigation.core.legacyTitle')}</p><p className="mt-0.5 text-xs leading-5">{t('irrigation.core.legacyDescription', { count: irrigationCoreState.legacyAutomations.length })}</p><p className="mt-1 truncate text-[10px] font-medium">{irrigationCoreState.legacyAutomations.join(' · ')}</p><button type="button" onClick={() => setLegacyMigrationGuideOpen(true)} className="liquid-glass-control mt-3 min-h-9 rounded-full px-3 text-xs font-semibold">{t('irrigation.core.guideAction')}</button></div>
-        </div>
-      ) : null}
-      {activeWorkspaceSection !== 'overview' && runtimeMode !== 'demo' && irrigationCoreState?.mode === 'fault' ? (
-        <div role="alert" className="mx-3 mt-3 hidden items-start gap-3 rounded-[1.25rem] border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-[color:var(--ui-text-secondary)] md:mx-6 md:flex lg:mx-8 xl:mx-10">
-          <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-rose-500" />
-          <div><p className="font-semibold text-[color:var(--ui-text-primary)]">{t('irrigation.core.faultTitle')}</p><p className="mt-0.5 text-xs leading-5">{t('irrigation.core.faultDescription')}</p></div>
-        </div>
-      ) : null}
     </PageFrame>
   );
 }

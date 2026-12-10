@@ -1,0 +1,224 @@
+/*
+ * Consumi of Irrigazione: the measures of docs/design/irrigazione/irrigazione-prototipo.html (pUsage:
+ * .panel, .big, .chart, .zbar). The colour is the one of the function (--fn-accent).
+ */
+.irr-usage {
+  container-type: inline-size;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.irr-usage-period {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.irr-usage-status {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+  color: var(--ui-text-secondary);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.irr-usage-segmented {
+  width: 100%;
+  max-width: 320px;
+}
+
+.irr-usage-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+/* Two panels side by side only where the page is wide, not in the column of a subpage. */
+@container (min-width: 700px) {
+  .irr-usage-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.irr-usage-panel {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 14px;
+  border-radius: 28px;
+  padding: 20px;
+}
+
+.irr-usage-big {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 0;
+}
+
+.irr-usage-big b {
+  color: var(--ui-text-primary);
+  font-size: 48px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.035em;
+  line-height: 1;
+}
+
+.irr-usage-big span {
+  color: var(--ui-text-secondary);
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.irr-usage-line {
+  margin: -6px 0 0;
+  color: var(--ui-text-secondary);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.irr-usage-chart {
+  display: flex;
+  height: 170px;
+  align-items: stretch;
+  gap: 4px;
+}
+
+.irr-usage-bar {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.irr-usage-bar-track {
+  display: flex;
+  width: 56%;
+  min-height: 0;
+  flex: 1;
+  align-items: flex-end;
+}
+
+.irr-usage-bar-track > i {
+  display: block;
+  width: 100%;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--fn-accent) 38%, transparent);
+  transition: height 0.4s ease;
+}
+
+.irr-usage-bar-track > i.is-last {
+  background: var(--fn-accent);
+}
+
+.irr-usage-bar small {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--ui-text-tertiary);
+  font-size: 11px;
+  font-weight: 600;
+  text-overflow: clip;
+  white-space: nowrap;
+}
+
+.irr-usage-chart-wait {
+  min-height: 170px;
+}
+
+.irr-usage-title {
+  margin: 0;
+  color: var(--ui-text-primary);
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.irr-usage-zone {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+}
+
+.irr-usage-zone > svg {
+  color: var(--fn-accent);
+}
+
+.irr-usage-zone-name {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.irr-usage-zone-name b {
+  overflow: hidden;
+  color: var(--ui-text-primary);
+  font-size: 14px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.irr-usage-zone-track {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--ui-fill-tertiary);
+}
+
+.irr-usage-zone-track > i {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--fn-accent);
+}
+
+.irr-usage-zone-value {
+  min-width: 56px;
+  color: var(--ui-text-secondary);
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.irr-usage-foot {
+  margin: 0;
+  color: var(--ui-text-tertiary);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.irr-usage-empty {
+  display: flex;
+  min-height: 170px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 12px;
+  color: var(--ui-text-secondary);
+  text-align: center;
+}
+
+.irr-usage-empty b {
+  color: var(--ui-text-primary);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.irr-usage-empty span {
+  max-width: 340px;
+  font-size: 14px;
+  line-height: 1.4;
+}
