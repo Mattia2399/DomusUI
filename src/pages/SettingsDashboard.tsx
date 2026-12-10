@@ -86,7 +86,7 @@ const SettingsLanguagePage = React.lazy(() => import('../components/settings/Set
 const SettingsPanelPage = React.lazy(() => import('../components/settings/SettingsPanelPage'));
 const SettingsSupportPage = React.lazy(() => import('../components/settings/SettingsSupportPage'));
 const SettingsAboutPage = React.lazy(() => import('../components/settings/SettingsAboutPage'));
-const ClimateSettingsShell = React.lazy(() => import('./climate/ClimateSettingsShell'));
+const ClimatePage = React.lazy(() => import('./climate/ClimatePage'));
 // Built with the pieces of the new pages; it loads only when opened.
 const NavigationBarSettingsPage = React.lazy(() => import('../components/settings/NavigationBarSettingsPage'));
 // The chart library loads only with the CPU trend of Settings › System, never with Settings itself.
@@ -948,16 +948,19 @@ export default function SettingsDashboard({
   }
 
   if (settingsPath === '/settings/climate') {
+    // The page of the function (docs/design/app/clima.html): its settings open from its gear.
     return (
-      <SettingsFullPage
-        title={t('settings.climate.title')}
-        subtitle={t('settings.climate.subtitle')}
-        onBack={() => navigateTo('/settings')}
-      >
-        <LazyLoadBoundary mode="section" fallback={<DeferredGlassLoader fn="climate" />}>
-          <ClimateSettingsShell callApi={onCallApi} connected={isConnected} states={haStates} registry={haEntityRegistry} canManage={access.can('climate.manage')} canControl={access.can('climate.control')} />
-        </LazyLoadBoundary>
-      </SettingsFullPage>
+      <LazyLoadBoundary mode="section" fallback={<DeferredGlassLoader fn="climate" />}>
+        <ClimatePage
+          callApi={onCallApi}
+          connected={isConnected}
+          states={haStates}
+          registry={haEntityRegistry}
+          canManage={access.can('climate.manage')}
+          canControl={access.can('climate.control')}
+          onNavigate={navigateTo}
+        />
+      </LazyLoadBoundary>
     );
   }
 

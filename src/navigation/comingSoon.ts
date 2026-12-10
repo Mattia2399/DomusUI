@@ -5,7 +5,7 @@
  */
 export const COMING_SOON = {
   energy: true,
-  climate: true,
+  climate: false,
   automations: true,
 } as const;
 

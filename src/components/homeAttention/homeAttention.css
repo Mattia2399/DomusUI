@@ -25,6 +25,14 @@
   }
 }
 
+/* A phone: ☰, the pencil and the bell are fixed above the Dashboard and end where it starts;
+   the banner keeps the 14px of the reference under them (centro-attenzione.html .inpage). */
+@media (max-width: 767px) {
+  .attention-banner {
+    padding-top: 14px;
+  }
+}
+
 .attention-banner:empty {
   display: none;
 }

@@ -1,5 +1,30 @@
 # Changelog
 
+## 1.6.1-beta.7 - 2026-12-10
+
+### Climate
+
+- Climate is no longer "Coming soon": with a thermostat, Casa offers
+  "Set up Climate". The new page shows the mode of the house (with
+  "Change" for heating, cooling or off, automatic or manual), what needs a
+  look, a tile per room and the schedule of today.
+- A room opens its sheet: the reading, the target with − and +, a
+  temporary change until the next change, for 1 or 2 hours or until a time,
+  "Back to the schedule", the room on or off and "Apply" for the devices
+  Domus may regulate.
+- Schedules: the week with a bar per day; a day opens its changes (time and
+  profile, add, copy to other days), a profile its temperature per room.
+- Settings are now sheets: rooms with their main and backup sensors, when a
+  sensor counts as broken, humidity and devices; each device with what it
+  is, its entity, what it can do, its circuit and "Domus can regulate it";
+  device control; the system with boilers, stoves, heat pumps and circuits.
+  The first setup starts from the rooms of Home Assistant. Each sheet saves
+  on "Done"; the old settings are gone.
+
+### Attention
+
+- On a phone the attention banner leaves a small gap under the top buttons.
+
 ## 1.6.1-beta.6 - 2026-12-09
 
 ### Updates
