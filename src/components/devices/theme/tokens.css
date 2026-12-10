@@ -126,8 +126,6 @@
   --dv-power: #30d158;
   --dv-power-ink: #04310f;
   --dv-power-glow: rgb(48 209 88 / 0.7);
-  /* The lift of a tile that is on, the same in both themes. */
-  --dv-on-shadow: 0 16px 36px -18px rgb(0 0 0 / 0.55);
   --dv-focus: #0a84ff;
   --dv-select: #0a84ff;
 }

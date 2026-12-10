@@ -23,6 +23,11 @@ export type GlassNoticeProps = {
   onPress?: () => void;
   /** Spoken name of the row with onPress. */
   pressLabel?: string;
+  /**
+   * `card` (default): the full surface of the cards. `bar`: the glass of the navigation bar of the phone
+   * (liquid-glass-navigation), for a notice that stands among the commands at the top (the Centro Attenzione).
+   */
+  surface?: 'card' | 'bar';
 };
 
 /**
@@ -30,9 +35,10 @@ export type GlassNoticeProps = {
  * with one row of a grouped list (icon, title, a line under it, the pill of its action) and the X that
  * hides it. For what concerns the whole app, not a page: "Nuova versione pronta · Ricarica".
  */
-export function GlassNotice({ icon, tone, title, note, action, onDismiss, dismissLabel, placement = 'over', onPress, pressLabel }: GlassNoticeProps) {
+export function GlassNotice({ icon, tone, title, note, action, onDismiss, dismissLabel, placement = 'over', onPress, pressLabel, surface = 'card' }: GlassNoticeProps) {
+  const surfaceClass = surface === 'bar' ? 'is-bar liquid-glass-navigation' : 'page-glass';
   const notice = (
-    <section className={placement === 'inline' ? 'glass-notice is-inline page-glass' : 'glass-notice page-glass'} role="status" aria-live="polite">
+    <section className={`glass-notice ${placement === 'inline' ? 'is-inline ' : ''}${surfaceClass}`} role="status" aria-live="polite">
       {onPress ? (
         <GlassListRow
           title={title}

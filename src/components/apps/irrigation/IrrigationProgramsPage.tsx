@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { CalendarDays, Check, Clock3, Plus, RotateCcw, X } from 'lucide-react';
+import { CalendarDays, Check, Clock3, Plus, RotateCcw, TriangleAlert, X } from 'lucide-react';
 import { GlassButton } from '../../ui/GlassButton';
 import { GlassChips } from '../../ui/GlassChips';
 import { GlassList } from '../../ui/GlassList';
 import { GlassListRow } from '../../ui/GlassListRow';
+import { GlassNotice } from '../../ui/GlassNotice';
 import { GlassSheet } from '../../ui/GlassSheet';
 import { GlassStepper } from '../../ui/GlassStepper';
 import { GlassTextInput } from '../../ui/GlassTextInput';
@@ -99,11 +100,11 @@ export function IrrigationProgramsPage({
 
   return (
     <div className="irr-programs">
-      {legacyPreview ? <p role="status" className="irr-programs-note">{t('irrigation.programs.updateRequired')}</p> : null}
+      {legacyPreview ? <GlassNotice placement="inline" tone="warning" icon={<TriangleAlert />} title={t('irrigation.programs.updateRequired')} /> : null}
 
       <ol className="irr-week" aria-label={t('irrigation.programs.week')}>
         {week.map(({ day, date, isToday, runs }) => (
-          <li key={day} className={isToday ? 'is-today' : 'liquid-glass-panel'} aria-label={`${t(`irrigation.programs.day.${day}`)} ${date.getDate()}: ${runs.length} ${t('irrigation.programs.cycles')}`}>
+          <li key={day} className={isToday ? 'is-today' : 'page-glass'} aria-label={`${t(`irrigation.programs.day.${day}`)} ${date.getDate()}: ${runs.length} ${t('irrigation.programs.cycles')}`}>
             <small>{t(`irrigation.programs.day.${day}`)}</small>
             <b>{date.getDate()}</b>
             <span className="irr-week-marks" aria-hidden="true">
@@ -120,7 +121,7 @@ export function IrrigationProgramsPage({
             const next = nextRuns.find((run) => run.programId === program.id);
             const summary = t('irrigation.programs.at', { time: program.startTime, minutes: minutesOf(program) });
             return (
-              <article key={program.id} className={`irr-program liquid-glass-panel ${program.enabled ? '' : 'is-off'}`} data-next={next?.scheduledAt}>
+              <article key={program.id} className={`irr-program page-glass ${program.enabled ? '' : 'is-off'}`} data-next={next?.scheduledAt}>
                 <div className="irr-program-head">
                   {/* The whole name and time open the editor: the button stretches over them (irr-program-open). */}
                   <div className="irr-program-name">
@@ -165,7 +166,7 @@ export function IrrigationProgramsPage({
           })}
         </div>
       ) : (
-        <div className="irr-programs-empty liquid-glass-panel">
+        <div className="irr-programs-empty page-glass">
           <CalendarDays size={24} aria-hidden="true" />
           <span>{t('irrigation.programs.empty')}</span>
         </div>
@@ -262,7 +263,7 @@ function IrrigationProgramEditor({ draft, isNew, zones, maximumMinutes, minutesO
         />
 
         <section className="irr-editor-section">
-          <span className="irr-cap" id="irr-days">{t('irrigation.programs.days')}</span>
+          <span className="glass-list-caption" id="irr-days">{t('irrigation.programs.days')}</span>
           <GlassWeekdays
             ariaLabelledBy="irr-days"
             value={draft.days}
@@ -273,7 +274,7 @@ function IrrigationProgramEditor({ draft, isNew, zones, maximumMinutes, minutesO
         </section>
 
         <section className="irr-editor-section">
-          <span className="irr-cap">{t('irrigation.programs.time')}</span>
+          <span className="glass-list-caption">{t('irrigation.programs.time')}</span>
           <GlassChips
             ariaLabel={t('irrigation.programs.time')}
             value={otherTime ? '' : draft.startTime}
@@ -300,7 +301,7 @@ function IrrigationProgramEditor({ draft, isNew, zones, maximumMinutes, minutesO
         </section>
 
         <section className="irr-editor-section">
-          <span className="irr-cap">{t('irrigation.programs.zones')}</span>
+          <span className="glass-list-caption">{t('irrigation.programs.zones')}</span>
           <GlassList>
             {steps.map((step, index) => {
               const Icon = iconOf?.(step.zoneId) ?? Clock3;

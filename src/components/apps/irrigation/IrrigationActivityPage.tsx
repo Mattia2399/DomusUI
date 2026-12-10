@@ -1,14 +1,14 @@
-import clsx from 'clsx';
 import {
   Ban,
   Check,
-  ChevronRight,
   CircleAlert,
   History,
   Pause,
   RefreshCw,
   type LucideIcon,
 } from 'lucide-react';
+import { GlassList } from '../../ui/GlassList';
+import { GlassListRow, type GlassListTone } from '../../ui/GlassListRow';
 import { useI18n } from '../../../i18n/I18nProvider';
 
 export type IrrigationActivityItemModel = {
@@ -57,14 +57,15 @@ function getPresentation(item: IrrigationActivityItemModel): ActivityPresentatio
   return { icon: reason.includes('stop') ? Pause : Check, titleKey: 'irrigation.activity.completed', descriptionKey, tone: 'success' };
 }
 
-const toneClasses = {
-  success: 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-300',
-  warning: 'bg-amber-500/14 text-amber-600 dark:text-amber-300',
-  danger: 'bg-rose-500/14 text-rose-600 dark:text-rose-300',
-  neutral: 'bg-[color:var(--ui-fill-secondary)] text-[color:var(--ui-text-secondary)]',
-} as const;
+/* The colour of the icon tells how it went: the function when it watered, orange or red when it did not. */
+const toneOf: Record<ActivityPresentation['tone'], GlassListTone> = {
+  success: 'irrigation',
+  warning: 'warning',
+  danger: 'danger',
+  neutral: 'tool',
+};
 
-function ActivityRow({ item, compact = false }: { item: IrrigationActivityItemModel; compact?: boolean }) {
+function ActivityRow({ item }: { item: IrrigationActivityItemModel }) {
   const { formatDate, t } = useI18n();
   const presentation = getPresentation(item);
   const Icon = presentation.icon;
@@ -74,57 +75,38 @@ function ActivityRow({ item, compact = false }: { item: IrrigationActivityItemMo
     : item.source === 'service'
       ? 'irrigation.activity.source.service'
       : 'irrigation.activity.source.manual';
-
   return (
-    <div className={clsx('flex min-w-0 items-center gap-3', compact ? 'py-2' : 'rounded-[1.15rem] bg-[color:var(--ui-fill-tertiary)] p-3.5')}>
-      <span className={clsx('flex shrink-0 items-center justify-center rounded-full', compact ? 'h-9 w-9' : 'h-10 w-10', toneClasses[presentation.tone])}>
-        <Icon className="h-4 w-4" strokeWidth={1.9} />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="flex min-w-0 items-baseline gap-1.5">
-          <span className="truncate text-xs font-semibold text-[color:var(--ui-text-primary)] sm:text-sm">{item.zoneName}</span>
-          <span className="shrink-0 text-[9px] font-semibold uppercase tracking-[0.1em] text-[color:var(--ui-text-tertiary)]">{t(sourceKey)}</span>
-        </span>
-        <span className="mt-0.5 block truncate text-[10px] text-[color:var(--ui-text-secondary)] sm:text-[11px]">
-          {t(presentation.titleKey)} · {t(presentation.descriptionKey)}
-        </span>
-      </span>
-      <time className="shrink-0 text-right text-[9px] font-medium leading-4 text-[color:var(--ui-text-tertiary)]" dateTime={validDate ? new Date(item.occurredAt).toISOString() : undefined}>
-        {validDate ? formatDate(item.occurredAt, { day: '2-digit', month: 'short' }) : '—'}
-        {validDate ? <span className="block">{formatDate(item.occurredAt, { hour: '2-digit', minute: '2-digit' })}</span> : null}
-      </time>
-    </div>
+    <GlassListRow
+      title={item.zoneName}
+      note={`${t(presentation.titleKey)} · ${t(presentation.descriptionKey)} · ${t(sourceKey)}`}
+      icon={<Icon size={17} strokeWidth={2} />}
+      iconShape="square"
+      tone={toneOf[presentation.tone]}
+      value={validDate ? (
+        <time dateTime={new Date(item.occurredAt).toISOString()}>
+          {formatDate(item.occurredAt, { day: 'numeric', month: 'short' })}, {formatDate(item.occurredAt, { hour: '2-digit', minute: '2-digit' })}
+        </time>
+      ) : '—'}
+    />
   );
 }
 
-export function IrrigationActivitySnapshotCard({ items, onOpen }: { items: IrrigationActivityItemModel[]; onOpen: () => void }) {
-  const { t } = useI18n();
-  const visibleItems = items.slice(0, 3);
-  return (
-    <section className="rounded-[1.65rem] border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-primary)] p-4 text-[color:var(--ui-text-primary)] shadow-[var(--ui-shadow-card)] sm:p-5">
-      <button type="button" onClick={onOpen} className="flex w-full items-center gap-3 text-left" aria-label={t('irrigation.activity.open')}>
-        <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[color:var(--ui-fill-secondary)] text-[color:var(--app-workspace-accent)]"><History className="h-4 w-4" /></span>
-        <span className="min-w-0 flex-1"><span className="block text-[10px] font-semibold uppercase tracking-[0.15em] text-[color:var(--ui-text-tertiary)]">{t('irrigation.activity.eyebrow')}</span><span className="mt-0.5 block text-lg font-semibold tracking-[-0.035em]">{t('irrigation.activity.recent')}</span></span>
-        <ChevronRight className="h-4 w-4 text-[color:var(--ui-text-tertiary)]" />
-      </button>
-      {visibleItems.length ? (
-        <div className="mt-3 grid divide-y divide-[color:var(--ui-separator)] lg:grid-cols-3 lg:gap-3 lg:divide-y-0">{visibleItems.map((item) => <ActivityRow key={item.id} item={item} compact />)}</div>
-      ) : (
-        <p className="mt-3 rounded-[1rem] bg-[color:var(--ui-fill-tertiary)] px-3 py-4 text-xs text-[color:var(--ui-text-secondary)]">{t('irrigation.activity.empty')}</p>
-      )}
-    </section>
-  );
-}
-
+/*
+ * Attività of Irrigazione: what the Core did, newest first, in one grouped list as the Settings and the
+ * Programs (no reference of its own in irrigazione-prototipo.html; DESIGN.md §4, the rows of the app).
+ */
 export default function IrrigationActivityPage({ items }: { items: IrrigationActivityItemModel[] }) {
   const { t } = useI18n();
+  if (!items.length) {
+    return (
+      <GlassList footer={t('irrigation.activity.emptyDescription')}>
+        <GlassListRow title={t('irrigation.activity.empty')} icon={<History size={17} />} iconShape="square" tone="tool" />
+      </GlassList>
+    );
+  }
   return (
-    <section className="rounded-[1.65rem] border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-primary)] p-4 text-[color:var(--ui-text-primary)] shadow-[var(--ui-shadow-card)] sm:p-5 lg:p-6">
-      <div className="flex items-center justify-between gap-3 border-b border-[color:var(--ui-separator)] pb-4">
-        <div><p className="text-sm font-semibold">{t('irrigation.activity.log')}</p><p className="mt-1 text-[11px] text-[color:var(--ui-text-secondary)]">{t('irrigation.activity.retention')}</p></div>
-        <span className="rounded-full bg-[color:var(--ui-fill-tertiary)] px-2.5 py-1 text-[10px] font-semibold text-[color:var(--ui-text-secondary)]">{items.length}</span>
-      </div>
-      {items.length ? <div className="mt-4 grid gap-2.5 lg:grid-cols-2">{items.map((item) => <ActivityRow key={item.id} item={item} />)}</div> : <div className="flex min-h-52 flex-col items-center justify-center text-center"><History className="h-7 w-7 text-[color:var(--ui-text-tertiary)]" /><p className="mt-3 text-sm font-semibold">{t('irrigation.activity.empty')}</p><p className="mt-1 max-w-sm text-xs leading-5 text-[color:var(--ui-text-secondary)]">{t('irrigation.activity.emptyDescription')}</p></div>}
-    </section>
+    <GlassList caption={t('irrigation.activity.log')} footer={t('irrigation.activity.retention')}>
+      {items.map((item) => <ActivityRow key={item.id} item={item} />)}
+    </GlassList>
   );
 }

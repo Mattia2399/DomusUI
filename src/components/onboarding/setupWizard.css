@@ -359,7 +359,7 @@
   border-color: transparent;
   background: var(--dv-tile-on);
   color: var(--dv-tile-on-ink) !important;
-  box-shadow: var(--dv-on-shadow);
+  box-shadow: var(--dv-card-shadow, none);
 }
 
 .sw-pick .sw-ic {

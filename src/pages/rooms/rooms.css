@@ -50,8 +50,9 @@
   display: flex;
   gap: 10px;
   overflow-x: auto;
-  margin: -6px -24px;
-  padding: 6px 24px;
+  /* Room for the glass shadow (0 6px 16px -8px): a scroller clips it, and a cut shadow shows as a band. */
+  margin: -6px -24px -16px;
+  padding: 6px 24px 16px;
   scrollbar-width: none;
 }
 
@@ -61,8 +62,8 @@
 
 @container rooms (max-width: 760px) {
   .rooms-strip {
-    margin: -6px -16px;
-    padding: 6px 16px;
+    margin: -6px -16px -16px;
+    padding: 6px 16px 16px;
   }
 }
 
@@ -86,7 +87,6 @@
   border-color: transparent;
   background: var(--dv-pill-on);
   color: var(--dv-pill-on-ink);
-  box-shadow: 0 12px 30px -14px rgb(0 0 0 / 0.6);
 }
 
 .rooms-floor-menu {

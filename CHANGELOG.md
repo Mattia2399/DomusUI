@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.6.2-beta.2 - 2026-12-10
+
+### Fixed
+
+- Rooms: adding accessories works again, from the "⋯" menu and from inside a section. Every change in Home Assistant made Domus think for a moment that it was connecting again: the page went back to loading, the choices in the sheet were lost and, after adding, the whole page seemed to reload. A live connection now stays connected.
+- Rooms: the room and status chips no longer show a cut shadow band under them.
+- Cards that are on (a stove, a fan, a plug) have the same light shadow as the other cards, without the dark band cut by the edge of the section.
+
+### Changed
+
+- Irrigation: Consumption is redone with the total, the bars of the period and the use of each zone; Activity is a list with one row per watering. Settings, Programs, the notices and the sheet for the old automations use the app's own pieces.
+- The Attention Center banner on the Dashboard has the same glass as the phone's navigation bar.
+
 ## 1.6.2-beta.1 - 2026-12-10
 
 ### Irrigation
