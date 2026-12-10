@@ -80,13 +80,15 @@ export function canSetUp(id: CasaFunctionId, states: MockEntityStateMap): boolea
   }
 }
 
-/** What is known of a function: not yet (loading or not readable), not set up, or set up with its state. */
+/** What is known of a function: not yet (being read), not readable, not set up, or set up with its state. */
 export type CasaFunctionStatus =
   | { kind: 'unknown' }
+  | { kind: 'error' }
   | { kind: 'absent' }
   | { kind: 'ready'; text: string; warn: boolean; attention: string[] };
 
 const UNKNOWN: CasaFunctionStatus = { kind: 'unknown' };
+const ERROR: CasaFunctionStatus = { kind: 'error' };
 const ABSENT: CasaFunctionStatus = { kind: 'absent' };
 
 /* ---------- Security, from the states of Home Assistant ---------- */
@@ -161,7 +163,8 @@ export function securityStatus(states: MockEntityStateMap, alarmEntityId: string
 
 /** Not used while Clima is "In arrivo" (CASA_FUNCTIONS_SOON): it comes back with the engine of Clima. */
 export function climateStatus(response: ClimateConfigResponse | null | undefined, t: Translate): CasaFunctionStatus {
-  if (!response) return UNKNOWN;
+  if (response === undefined) return UNKNOWN;
+  if (response === null) return ERROR;
   const zones = response.state === 'ready' && response.config ? response.config.zones.length : 0;
   if (zones === 0) return ABSENT;
   return { kind: 'ready', text: zones === 1 ? t('casa.status.climateOne') : t('casa.status.climateMany', { count: zones }), warn: false, attention: [] };
@@ -184,7 +187,8 @@ export function irrigationStatus(
   state: IrrigationCoreState | null | undefined,
   t: Translate,
 ): CasaFunctionStatus {
-  if (!config) return UNKNOWN;
+  if (config === undefined) return UNKNOWN;
+  if (config === null) return ERROR;
   const configured = config.zones.some((zone) => zone.entityId.trim().length > 0);
   if (!configured) return ABSENT;
   const mode = state?.mode ?? config.mode;

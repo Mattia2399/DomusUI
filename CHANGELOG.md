@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.6.1-beta.8 - 2026-12-10
+
+### Fixed
+
+- Home: a function Domus cannot read is no longer hidden. It appears under "To check" in All functions, with Try again.
+- Home: a function the devices do not allow yet appears under "To add" with what it needs (for Climate: a thermostat, or a temperature sensor and a plug or valve), instead of disappearing.
+
 ## 1.6.1-beta.7 - 2026-12-10
 
 ### Climate

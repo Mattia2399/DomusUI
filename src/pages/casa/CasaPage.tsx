@@ -143,7 +143,11 @@ export function CasaPage({ haConnected, haStates, onCallApi, onNavigate, navigat
   const active = CASA_FUNCTIONS.filter((fn) => !isSoon(fn.id) && statuses[fn.id].kind === 'ready');
   // Only what the devices allow and the role may set up; and, "In arrivo", what the role may open.
   const addable = CASA_FUNCTIONS.filter((fn) => statuses[fn.id].kind === 'absent' && canConfigure(fn.id) && canSetUp(fn.id, haStates));
-  const toAdd = CASA_FUNCTIONS.filter((fn) => addable.includes(fn) || (isSoon(fn.id) && allowed(fn.route)));
+  // Those the role may set up but the devices do not allow yet: shown with what they need, never hidden.
+  const needsDevices = CASA_FUNCTIONS.filter((fn) => statuses[fn.id].kind === 'absent' && canConfigure(fn.id) && !canSetUp(fn.id, haStates));
+  const toAdd = CASA_FUNCTIONS.filter((fn) => addable.includes(fn) || needsDevices.includes(fn) || (isSoon(fn.id) && allowed(fn.route)));
+  // Those Domus Core did not answer for: said, with "Riprova", instead of hidden.
+  const unreadable = CASA_FUNCTIONS.filter((fn) => statuses[fn.id].kind === 'error');
   const attention = collectAttention(active.map((fn) => statuses[fn.id]));
   const tools = [
     { id: 'automations', route: '/automations', title: t('casa.tool.automations'), note: isComingSoon('automations') ? t('casa.all.soon') : t('casa.tool.note'), icon: <Rocket size={17} strokeWidth={2.2} /> },
@@ -209,6 +213,21 @@ export function CasaPage({ haConnected, haStates, onCallApi, onNavigate, navigat
             })}
           </GlassList>
         ) : null}
+        {unreadable.length ? (
+          <GlassList caption={t('casa.all.check')} ariaLabel={t('casa.all.check')}>
+            {unreadable.map((fn) => (
+              <GlassListRow
+                key={fn.id}
+                title={t(fn.nameKey)}
+                note={t('casa.all.unreadable')}
+                icon={functionIcon(fn.id, 17)}
+                iconShape="square"
+                tone={FUNCTION_TONES[fn.id]}
+                action={{ label: t('casa.all.retry'), ariaLabel: t('casa.all.retryName', { name: t(fn.nameKey) }), onPress: core.retry }}
+              />
+            ))}
+          </GlassList>
+        ) : null}
         {toAdd.length ? (
           <GlassList caption={t('casa.all.toAdd')} ariaLabel={t('casa.all.toAdd')} footer={t('casa.all.toAddNote')}>
             {toAdd.map((fn) =>
@@ -223,6 +242,16 @@ export function CasaPage({ haConnected, haStates, onCallApi, onNavigate, navigat
                   tone={FUNCTION_TONES[fn.id]}
                   opens
                   onPress={() => open(fn.route)}
+                />
+              ) : needsDevices.includes(fn) ? (
+                // Nothing to set up with: what it needs, and no "Configura".
+                <GlassListRow
+                  key={fn.id}
+                  title={t(fn.nameKey)}
+                  note={t(`casa.need.${fn.id}` as TranslationKey)}
+                  icon={functionIcon(fn.id, 17)}
+                  iconShape="square"
+                  tone={FUNCTION_TONES[fn.id]}
                 />
               ) : (
                 <GlassListRow
