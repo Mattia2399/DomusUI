@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ClimateConfigResponse } from '../../services/climateConfigClient';
 import type { EnergyState } from '../../services/energyCoreClient';
 import type { IrrigationCoreDocument, IrrigationCoreState } from '../../services/irrigationCoreClient';
@@ -6,7 +6,7 @@ import type { IrrigationCoreDocument, IrrigationCoreState } from '../../services
 /*
  * The clients of Domus Core load only when Casa asks them something, each for the functions the
  * account may open: they are not part of the page. One that cannot load counts as one that cannot be
- * read (`settle`): its function stays unknown.
+ * read (`settle`): its function says so, and `retry` asks again.
  */
 const climateClient = () => import('../../services/climateConfigClient');
 const energyClient = () => import('../../services/energyCoreClient');
@@ -44,34 +44,40 @@ const settle = async <T,>(read: () => Promise<T | null>): Promise<T | null> => {
  * its own hook (waste/useWasteCollection), because its sheet and its page change it. Nothing is
  * asked without a connection; what cannot be read stays unknown, and is neither shown nor offered.
  */
-export function useCasaData(callApi: CasaCallApi, connected: boolean, access: CasaDataAccess): CasaCoreData {
+export function useCasaData(callApi: CasaCallApi, connected: boolean, access: CasaDataAccess): CasaCoreData & { retry: () => void } {
   const [data, setData] = useState<CasaCoreData>({});
+  const [attempt, setAttempt] = useState(0);
+  const retry = useCallback(() => setAttempt((value) => value + 1), []);
+  const asked = useRef(attempt);
   const { climate, energy, irrigation } = access;
 
   useEffect(() => {
+    // Without a connection nothing is asked: every function stays unknown, never "not readable".
     if (!connected) {
-      setData({ climate: null, energy: null, irrigationConfig: null, irrigationState: null });
+      setData({});
       return undefined;
     }
     let alive = true;
     const put = (patch: CasaCoreData) => {
       if (alive) setData((current) => ({ ...current, ...patch }));
     };
-    setData({});
+    // "Riprova" keeps what was read while it asks again: the tiles do not blink.
+    if (asked.current === attempt) setData({});
+    asked.current = attempt;
     if (climate) void settle(async () => (await climateClient()).getClimateConfig(callApi)).then((value) => put({ climate: value }));
-    else put({ climate: null });
+    else put({ climate: undefined });
     if (energy) void settle(async () => (await energyClient()).getEnergyState(callApi)).then((value) => put({ energy: value }));
-    else put({ energy: null });
+    else put({ energy: undefined });
     if (irrigation) {
       void settle(async () => (await irrigationClient()).getIrrigationCoreConfig(callApi)).then((value) => put({ irrigationConfig: value }));
       void settle(async () => (await irrigationClient()).getIrrigationCoreState(callApi)).then((value) => put({ irrigationState: value }));
-    } else put({ irrigationConfig: null, irrigationState: null });
+    } else put({ irrigationConfig: undefined, irrigationState: undefined });
     return () => {
       alive = false;
     };
     // The access is read through its three flags: a new object with the same answers asks nothing again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [callApi, connected, climate, energy, irrigation]);
+  }, [callApi, connected, climate, energy, irrigation, attempt]);
 
-  return data;
+  return { ...data, retry };
 }
