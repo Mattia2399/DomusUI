@@ -29,6 +29,7 @@ import { useAmbient } from '../theme/ambient/AmbientProvider';
 import { resolveIrrigationAmbient } from '../components/apps/irrigation/irrigationAmbient';
 import { CloudRain, Droplets, Flower2, Leaf, LeafyGreen, Plus, Sprout, Settings, TreePine, Trees, TriangleAlert, Waves, X } from 'lucide-react';
 import { FunctionResetSection } from '../components/functionReset/FunctionResetSection';
+import { takeIrrigationSetupStarted } from '../components/apps/irrigation/setup/irrigationSetupHandoff';
 
 const containerVariants = {
   hidden: {},
@@ -960,6 +961,13 @@ function IrrigationDashboardView({
   const configuredConsumptionEntityId = normalizeEntityId(irrigationConfig.waterUsageEntityId);
   const configuredConsumptionEntity = configuredConsumptionEntityId ? haStates[configuredConsumptionEntityId] : null;
   const configuredConsumptionUnit = getEntityAttributes(configuredConsumptionEntity).unit_of_measurement ?? '';
+  const navigateRef = React.useRef(onNavigate);
+  navigateRef.current = onNavigate;
+  React.useEffect(() => {
+    // Once, when the page opens after «Avvia l'Irrigazione».
+    if (takeIrrigationSetupStarted() && typeof onNotify === 'function') onNotify('success', t('irrigation.setup.started'));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const publishIrrigationActionFeedback = React.useCallback((type, message) => {
     const normalizedMessage = String(message ?? '').trim();
     if (!normalizedMessage) return;
@@ -1200,6 +1208,8 @@ function IrrigationDashboardView({
     setConfigurationStatus('loading');
     setIrrigationCoreStatus('loading');
     const loadCoreConfiguration = async () => {
+      // The settings of an older Domus are imported here, on the page, not by the guided setup.
+      let appLegacyFound = false;
       try {
         const coreDocument = await getIrrigationCoreConfig(onCallApi);
         if (!cancelled && canConfigureApps && coreDocument.legacyMigrationProposal) {
@@ -1213,6 +1223,7 @@ function IrrigationDashboardView({
             ? legacyResult.document.apps.irrigation
             : null;
           if (legacyConfig && typeof legacyConfig === 'object' && !isUntouchedIrrigationDemoConfig(legacyConfig)) {
+            appLegacyFound = true;
             if (!cancelled) setLegacyImportConfiguration(prepareLegacyIrrigationConfigForCore(legacyConfig));
           }
         }
@@ -1226,6 +1237,10 @@ function IrrigationDashboardView({
         setMasterControlState(coreDocument.mode === 'enabled' ? 'running' : coreDocument.mode);
         setIrrigationCoreStatus('ready');
         setConfigurationStatus('ready');
+        // An Irrigation without zones has no page yet: its guided setup opens over Casa (DESIGN.md §5).
+        if (canConfigureApps && !appLegacyFound && !coreDocument.zones.some((zone) => String(zone.entityId ?? '').trim())) {
+          navigateRef.current('/casa?configure=irrigation', { replace: true });
+        }
       } catch (error) {
         if (cancelled) return;
         console.warn('[Domus Core Irrigation] Backend unavailable', error);
@@ -2189,7 +2204,7 @@ function IrrigationDashboardView({
           openRequest={settingsRequest}
           onRequestHandled={clearSettingsRequest}
           resetSection={runtimeMode !== 'demo' && haConnected && canConfigureApps && typeof onCallApi === 'function' ? (
-            <FunctionResetSection fn="irrigation" callApi={onCallApi} onReset={reloadIrrigationCore} />
+            <FunctionResetSection fn="irrigation" callApi={onCallApi} onReset={() => { reloadIrrigationCore(); onNavigate('/casa'); }} />
           ) : null}
         />
       ) : displaySection === 'overview' ? (

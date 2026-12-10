@@ -24,11 +24,10 @@ import { useClimateRuntime } from './useClimateRuntime';
 import { ClimateZoneSheet } from './ClimateZoneSheet';
 import { ClimateDayBar, ClimateHours, ClimateLegend } from './ClimateDayBar';
 import './climatePage.css';
-import { FunctionRestoreRow, useCanResetFunctions, useFunctionBackup } from '../../components/functionReset/FunctionResetSection';
+import { takeClimateSetupStarted } from './setup/climateSetupHandoff';
 
 const ClimateProgramsPage = React.lazy(() => import('./ClimateProgramsPage'));
 const ClimateSettingsPage = React.lazy(() => import('./ClimateSettingsPage'));
-const ClimateSetupWizard = React.lazy(() => import('./setup/ClimateSetupWizard'));
 
 /** The clock of the page: the bar of today and "Ora Comfort" move with it. */
 const CLOCK_MS = 30_000;
@@ -43,7 +42,7 @@ export type ClimatePageProps = {
   areas?: readonly HaArea[];
   canManage: boolean;
   canControl: boolean;
-  onNavigate: (path: string) => void;
+  onNavigate: (path: string, options?: { replace?: boolean }) => void;
 };
 
 type SubPageId = 'programs' | 'settings' | 'settingsPrograms' | null;
@@ -65,12 +64,8 @@ export function ClimatePage({ callApi, connected, states, registry, devices = NO
   const [zoneOpen, setZoneOpen] = useState<string | null>(null);
   const [modeOpen, setModeOpen] = useState(false);
   const [message, setMessage] = useState('');
-  const [setupOpen, setSetupOpen] = useState(false);
-  const [startAfterSetup, setStartAfterSetup] = useState(false);
-  const setupShown = React.useRef(false);
-  const canResetFunctions = useCanResetFunctions();
-  // The 30-day copy after «Ricomincia da zero»: «Ripristina» where the Climate waits to be configured.
-  const climateBackup = useFunctionBackup('climate', runtime.callApi, canManage && canResetFunctions && runtime.config?.state !== undefined);
+  // «Avvia il Clima» of the guided setup, opened over Casa: the page says it and turns the house on.
+  const [startAfterSetup, setStartAfterSetup] = useState(takeClimateSetupStarted);
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), CLOCK_MS);
@@ -83,13 +78,18 @@ export function ClimatePage({ callApi, connected, states, registry, devices = NO
   }, [message]);
 
   const config: ClimateHouseConfig | null = runtime.config?.state === 'ready' ? runtime.config.config : null;
-  // "Configura" from Casa: a Climate without rooms opens the guided setup once (clima-configurazione.html).
+  // A Climate without rooms has no page yet: its guided setup opens over Casa (DESIGN.md §5).
   const needsSetup = canManage && Boolean(runtime.config) && (runtime.config?.state === 'absent' || (runtime.config?.state === 'ready' && !runtime.config.config?.zones.length));
   useEffect(() => {
-    if (!needsSetup || setupShown.current) return;
-    setupShown.current = true;
-    setSetupOpen(true);
+    if (needsSetup) onNavigate('/casa?configure=climate', { replace: true });
+    // Once the configuration says it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [needsSetup]);
+  useEffect(() => {
+    if (startAfterSetup) setMessage(c('setup.started'));
+    // Once, when the page opens after «Avvia il Clima».
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const preview = runtime.state?.preview ?? null;
   const hero = heroView(preview, c, now);
   const attention = config ? attentionItems(config, runtime.state, c) : [];
@@ -135,14 +135,8 @@ export function ClimatePage({ callApi, connected, states, registry, devices = NO
           onSave={runtime.save}
           onOpenPrograms={config && config.zones.length ? () => setSubPage('settingsPrograms') : undefined}
           onClose={closeSubPage}
-          onReset={() => {
-            // After «Ricomincia da zero» the guided setup opens only from «Configura ora».
-            setupShown.current = true;
-            setSubPage(null);
-            runtime.reload();
-          }}
+          onReset={() => onNavigate('/casa')}
           onRestored={runtime.reload}
-          onConfigure={() => setSetupOpen(true)}
         />
       </React.Suspense>
     ) : null;
@@ -159,7 +153,7 @@ export function ClimatePage({ callApi, connected, states, registry, devices = NO
       }
       onBack={() => onNavigate('/casa')}
       backLabel={c('back')}
-      tools={canManage ? <PageHeaderButton label={c('settings.open')} icon={<SettingsIcon size={20} strokeWidth={2.4} />} onClick={() => setSubPage('settings')} /> : undefined}
+      tools={canManage && config?.zones.length ? <PageHeaderButton label={c('settings.open')} icon={<SettingsIcon size={20} strokeWidth={2.4} />} onClick={() => setSubPage('settings')} /> : undefined}
     />
   );
 
@@ -181,21 +175,18 @@ export function ClimatePage({ callApi, connected, states, registry, devices = NO
     );
   } else if (!config || !config.zones.length) {
     body = (
-      <>
       <GlassInvite
         title={c('empty.title')}
         text={c(canManage ? 'empty.text' : 'empty.textUse')}
         icon={<ThermometerSun size={24} strokeWidth={2.2} />}
         trailing={
           canManage ? (
-            <GlassButton variant="pill" onClick={() => setSetupOpen(true)}>
+            <GlassButton variant="pill" onClick={() => onNavigate('/casa?configure=climate', { replace: true })}>
               {c('empty.action')}
             </GlassButton>
           ) : undefined
         }
       />
-      {canManage ? <FunctionRestoreRow fn="climate" callApi={runtime.callApi} backup={climateBackup.backup} onRestored={() => { void climateBackup.reload(); runtime.reload(); }} /> : null}
-      </>
     );
   } else {
     body = (
@@ -331,22 +322,6 @@ export function ClimatePage({ callApi, connected, states, registry, devices = NO
           ) : null}
         </div>
       </GlassSheet>
-      {setupOpen && runtime.config ? (
-        <React.Suspense fallback={null}>
-          <ClimateSetupWizard
-            house={{ areas, states, registry, devices }}
-            busy={runtime.busy}
-            onSave={runtime.save}
-            onClose={(started) => {
-              setSetupOpen(false);
-              if (started) {
-                setMessage(c('setup.started'));
-                setStartAfterSetup(true);
-              }
-            }}
-          />
-        </React.Suspense>
-      ) : null}
     </PageFrame>
   );
 }

@@ -28,6 +28,8 @@ export type GlassIntroSheetProps = {
   /** Nothing to set up yet (the engine of the function does not exist): the button is drawn, and off. */
   configureDisabled?: boolean;
   laterLabel: ReactNode;
+  /** Under the points: what else can be done (for example «Ripristina» after «Ricomincia da zero»). */
+  children?: ReactNode;
 };
 
 /**
@@ -35,7 +37,7 @@ export type GlassIntroSheetProps = {
  * three points, then "Configura" and "Non ora". docs/design/app/casa.html ("Funzioni: Clima e Rifiuti da
  * configurare", introSheet), REGOLE-app.md §6.
  */
-export function GlassIntroSheet({ isOpen, onClose, fn, icon, title, text, points, configureLabel, onConfigure, configureDisabled = false, laterLabel }: GlassIntroSheetProps) {
+export function GlassIntroSheet({ isOpen, onClose, fn, icon, title, text, points, configureLabel, onConfigure, configureDisabled = false, laterLabel, children }: GlassIntroSheetProps) {
   return (
     <GlassSheet
       isOpen={isOpen}
@@ -71,6 +73,7 @@ export function GlassIntroSheet({ isOpen, onClose, fn, icon, title, text, points
             </li>
           ))}
         </ul>
+        {children}
       </div>
     </GlassSheet>
   );

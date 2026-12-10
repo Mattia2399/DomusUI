@@ -915,14 +915,21 @@ function RoomsPageView({
     sceneItems.length === 0 &&
     securityItems.length === 0 &&
     roomPlayers.length === 0;
-  const subtitle = [
-    typeof readings.temperature === 'number' ? formatDegrees(readings.temperature, locale) : null,
-    typeof readings.humidity === 'number' ? dt('humidityPct', { pct: Math.round(readings.humidity) }) : null,
-    // "Tutto spento" says nothing in a room with nothing to switch on.
-    roomIsEmpty ? null : activeCount === 0 ? dt('activeNone') : activeCount === 1 ? dt('activeOne') : dt('activeMany', { count: activeCount }),
-  ]
-    .filter(Boolean)
-    .join(' · ');
+  const hasReadings = typeof readings.temperature === 'number' || typeof readings.humidity === 'number';
+  // "Tutto spento" says nothing in a room with nothing to switch on.
+  const activeLine = roomIsEmpty ? null : activeCount === 0 ? dt('activeNone') : activeCount === 1 ? dt('activeOne') : dt('activeMany', { count: activeCount });
+  // No temperature and no humidity: the line says so instead of leaving the room without them.
+  const subtitle = hasReadings
+    ? [
+        typeof readings.temperature === 'number' ? formatDegrees(readings.temperature, locale) : null,
+        typeof readings.humidity === 'number' ? dt('humidityPct', { pct: Math.round(readings.humidity) }) : null,
+        activeLine,
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    : activeLine
+      ? `${dt('noSensor')} · ${activeLine}`
+      : dt('noSensorRoom');
 
   const climate = climateGlance(buckets, states);
   const litCount = roomItems.filter((item) => item.model.available && item.model.on).length;
@@ -1452,17 +1459,17 @@ function RoomsPageView({
             </h1>
             {registry.status === 'ready' || demo ? <p className="mt-2 max-w-md text-sm text-[color:var(--ui-text-secondary)]">{rt('noRoomsDescription')}</p> : null}
             {haConnected && (registry.status === 'unavailable' || registry.status === 'unauthorized') ? (
-              <button type="button" className="rooms-sheet-button mt-6" onClick={() => void registry.refresh()}>{t('settings.rooms.retry')}</button>
+              <GlassButton variant="soft" className="mt-6" onClick={() => void registry.refresh()}>{t('settings.rooms.retry')}</GlassButton>
             ) : null}
             {!isLoading && (registry.status === 'ready' || demo || !haConnected) && management.canManage ? (
               <div className="mt-6 flex flex-wrap justify-center gap-2">
-                <button type="button" className="rooms-sheet-button is-primary !px-5" onClick={() => newRoom()}>
+                <GlassButton variant="filled" onClick={() => newRoom()}>
                   <Plus size={16} strokeWidth={2.4} aria-hidden="true" />
                   {rt('newRoom')}
-                </button>
-                <button type="button" className="rooms-sheet-button !px-5" onClick={openManage}>
+                </GlassButton>
+                <GlassButton variant="soft" onClick={openManage}>
                   {rt('roomsAndSections')}
-                </button>
+                </GlassButton>
               </div>
             ) : null}
           </section>

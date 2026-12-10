@@ -53,6 +53,7 @@ import {
   type CasaFunctionId,
   type CasaFunctionStatus,
 } from './casaModel';
+import type { IrrigationEntityState } from '../../components/apps/irrigation/irrigationConfigurationModel';
 import { useCasaData, type CasaCallApi } from './useCasaData';
 import { isComingSoon } from '../../navigation/comingSoon';
 import { useWasteCollection } from './waste/useWasteCollection';
@@ -60,6 +61,13 @@ import { WasteSheet } from './waste/WasteSheet';
 
 // The configuration of Rifiuti loads only when it is opened.
 const WasteCalendarPage = React.lazy(() => import('./waste/WasteCalendarPage'));
+// The guided setup of the Climate opens over Casa (DESIGN.md §5), loaded only then.
+const ClimateSetupFromCasa = React.lazy(() => import('../climate/setup/ClimateSetupFromCasa'));
+const IrrigationSetupFromCasa = React.lazy(() => import('../../components/apps/irrigation/setup/IrrigationSetupFromCasa'));
+// «Ripristina» after «Ricomincia da zero», in the sheet that presents the function.
+const FunctionIntroRestore = React.lazy(() =>
+  import('../../components/functionReset/FunctionResetSection').then((module) => ({ default: module.FunctionIntroRestore })),
+);
 
 export type CasaPageProps = {
   runtimeMode: DashboardRuntimeMode;
@@ -125,6 +133,8 @@ export function CasaPage({ haConnected, haStates, onCallApi, onNavigate, navigat
   const [sub, setSub] = React.useState<CasaSub>(null);
   const [wasteOpen, setWasteOpen] = React.useState(false);
   const [intro, setIntro] = React.useState<CasaFunctionId | null>(null);
+  const [climateSetup, setClimateSetup] = React.useState(false);
+  const [irrigationSetup, setIrrigationSetup] = React.useState(false);
   // The last one presented stays drawn while its sheet closes.
   const [shownIntro, setShownIntro] = React.useState<CasaFunctionId | null>(null);
   const present = (id: CasaFunctionId) => {
@@ -154,7 +164,18 @@ export function CasaPage({ haConnected, haStates, onCallApi, onNavigate, navigat
   ].filter((tool) => allowed(tool.route));
 
   // An address that opens the sheet or the configuration of Rifiuti (WASTE_ROUTES, the old Impostazioni page).
-  const wanted = new URLSearchParams(navigationRoute?.split('?')[1]?.split('#')[0] ?? '').get('waste');
+  const query = new URLSearchParams(navigationRoute?.split('?')[1]?.split('#')[0] ?? '');
+  const wanted = query.get('waste');
+  // The page of a Climate without rooms sends here: its guided setup opens over Casa.
+  const wantedSetup = query.get('configure');
+  React.useEffect(() => {
+    if (wantedSetup !== 'climate' && wantedSetup !== 'irrigation') return;
+    if (wantedSetup === 'climate' && canConfigure('climate')) setClimateSetup(true);
+    if (wantedSetup === 'irrigation' && canConfigure('irrigation')) setIrrigationSetup(true);
+    onNavigate('/casa', { replace: true });
+    // Once for each address that asks it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wantedSetup]);
   React.useEffect(() => {
     if (wanted !== 'sheet' && wanted !== 'calendar') return;
     if (wanted === 'calendar' && canManageWaste) setSub('waste');
@@ -187,7 +208,10 @@ export function CasaPage({ haConnected, haStates, onCallApi, onNavigate, navigat
   /** "Configura" of the sheet that presents a function. */
   const configure = (id: CasaFunctionId) => {
     setIntro(null);
-    if (id === 'waste') setSub('waste');
+    // The guided setup opens over Casa: no page under it, and closed it leaves Casa as it was.
+    if (id === 'climate') setClimateSetup(true);
+    else if (id === 'irrigation') setIrrigationSetup(true);
+    else if (id === 'waste') setSub('waste');
     else open(CASA_FUNCTIONS.find((fn) => fn.id === id)!.setupRoute);
   };
 
@@ -305,13 +329,28 @@ export function CasaPage({ haConnected, haStates, onCallApi, onNavigate, navigat
             configureLabel={t('casa.intro.configure')}
             onConfigure={() => configure(introFn.id)}
             laterLabel={t('casa.intro.later')}
-          />
+          >
+            {introFn.id !== 'energy' ? (
+              <React.Suspense fallback={null}>
+                <FunctionIntroRestore
+                  key={introFn.id}
+                  fn={introFn.id}
+                  callApi={onCallApi}
+                  onRestored={() => {
+                    setIntro(null);
+                    core.retry();
+                    void waste.load();
+                  }}
+                />
+              </React.Suspense>
+            ) : null}
+          </GlassIntroSheet>
         ) : null}
       </SubPage>
     ) : sub === 'waste' ? (
       <SubPage key="casa-waste" fn="waste" title={t('waste.edit.title')} detail={t('waste.edit.detail')} onClose={() => setSub(null)} className="casa-waste">
         <React.Suspense fallback={<DeferredGlassLoader fn="waste" />}>
-          <WasteCalendarPage waste={waste} connected={haConnected} canManage={canManageWaste} haStates={haStates} callApi={onCallApi} now={now} />
+          <WasteCalendarPage waste={waste} connected={haConnected} canManage={canManageWaste} haStates={haStates} callApi={onCallApi} now={now} onReset={() => setSub(null)} />
         </React.Suspense>
       </SubPage>
     ) : null;
@@ -390,6 +429,33 @@ export function CasaPage({ haConnected, haStates, onCallApi, onNavigate, navigat
         />
       ) : null}
 
+      {climateSetup ? (
+        <React.Suspense fallback={null}>
+          <ClimateSetupFromCasa
+            callApi={onCallApi}
+            connected={haConnected}
+            states={haStates}
+            onClose={() => setClimateSetup(false)}
+            onStarted={() => {
+              setClimateSetup(false);
+              open(CASA_FUNCTIONS.find((fn) => fn.id === 'climate')!.route);
+            }}
+          />
+        </React.Suspense>
+      ) : null}
+      {irrigationSetup ? (
+        <React.Suspense fallback={null}>
+          <IrrigationSetupFromCasa
+            callApi={onCallApi}
+            states={haStates as unknown as Record<string, IrrigationEntityState>}
+            onClose={() => setIrrigationSetup(false)}
+            onStarted={() => {
+              setIrrigationSetup(false);
+              open(CASA_FUNCTIONS.find((fn) => fn.id === 'irrigation')!.route);
+            }}
+          />
+        </React.Suspense>
+      ) : null}
     </PageFrame>
   );
 }

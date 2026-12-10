@@ -93,3 +93,12 @@
   border-radius: 50%;
   box-shadow: inset 0 0 0 2px var(--ui-fill-secondary);
 }
+
+/* «Ripristina» under the points of the sheet that presents a function. */
+.function-intro-restore {
+  margin-top: 20px;
+  text-align: start;
+}
+.function-intro-restore:empty {
+  display: none;
+}

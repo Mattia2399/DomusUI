@@ -2,8 +2,12 @@ import { GlassLoader } from '../../components/ui/GlassLoader';
 import React from 'react';
 import { Trash2, X } from 'lucide-react';
 import { clsx } from 'clsx';
+import GlassButton from '../../components/ui/GlassButton';
+import GlassChips from '../../components/ui/GlassChips';
 import GlassDropdown, { type GlassDropdownOption } from '../../components/ui/GlassDropdown';
-import GlassSwitch from '../../components/ui/GlassSwitch';
+import GlassSwatches from '../../components/ui/GlassSwatches';
+import GlassTextInput from '../../components/ui/GlassTextInput';
+import GlassToggleRow from '../../components/ui/GlassToggleRow';
 import type { RoomTab } from '../../components/rooms/roomsDirectory';
 import type { HaArea } from '../../hooks/useHaLiveConnection';
 import { useRoomsTranslations, type RoomsTranslationKey } from '../../i18n/roomsTranslations';
@@ -43,21 +47,32 @@ export type RoomSheetResult = { draft: RoomDraft; look: Pick<RoomLook, 'glow' | 
 
 export const glowCss = ([a, b]: [string, string]) => `linear-gradient(145deg, ${a}, ${b})`;
 
-/** A field as the name of the room: its label above, the field across the sheet, a note below. */
-export function TextField({ label, value, placeholder, note, onChange }: { label: string; value: string; placeholder?: string; note?: string; onChange: (value: string) => void }) {
+/** A field as the name of the room: its label above, the field of the app across the sheet, a note below. */
+export function TextField({ label, value, placeholder, note, disabled, numeric, onChange }: { label: string; value: string; placeholder?: string; note?: string; disabled?: boolean; numeric?: boolean; onChange: (value: string) => void }) {
+  const rt = useRoomsTranslations();
   return (
-    <label className="flex flex-col gap-1.5">
-      <span className="dv-t2 text-[13px] font-bold">{label}</span>
-      <input className="rooms-text-input" aria-label={label} value={value} placeholder={placeholder} onChange={(event) => onChange(event.target.value)} />
-      {note ? <span className="dv-t2 text-xs leading-[1.4]">{note}</span> : null}
-    </label>
+    <div className="rooms-field">
+      <span className="rooms-field-label" aria-hidden="true">{label}</span>
+      <GlassTextInput
+        label={label}
+        value={value}
+        placeholder={placeholder}
+        disabled={disabled}
+        clearLabel={rt('clearText')}
+        describeProblem={() => ''}
+        className={numeric ? 'rooms-field-numeric' : undefined}
+        onInput={onChange}
+        onCommit={onChange}
+      />
+      {note ? <span className="rooms-field-note">{note}</span> : null}
+    </div>
   );
 }
 
 function SelectField({ label, options, value, onChange }: { label: string; options: GlassDropdownOption[]; value: string; onChange: (id: string) => void }) {
   return (
-    <div className="flex flex-col gap-1.5">
-      <span className="dv-t2 text-[13px] font-bold" aria-hidden="true">
+    <div className="rooms-field">
+      <span className="rooms-field-label" aria-hidden="true">
         {label}
       </span>
       <GlassDropdown
@@ -144,21 +159,17 @@ export function RoomEditPanel({
         <span className="truncate">{draft.name.trim() || rt('newRoom')}</span>
       </div>
 
-      <label className="flex flex-col gap-1.5">
-        <span className="dv-t2 text-[13px] font-bold">{rt('nameLabel')}</span>
-        <input
-          className="rooms-text-input"
-          value={draft.name}
-          placeholder={rt('roomNamePlaceholder')}
-          disabled={nameLocked}
-          autoFocus={!room}
-          onChange={(event) => set({ name: event.target.value })}
-        />
-        {nameLocked ? <span className="dv-t2 text-xs">{rt('demoRoomName')}</span> : null}
-      </label>
+      <TextField
+        label={rt('nameLabel')}
+        value={draft.name}
+        placeholder={rt('roomNamePlaceholder')}
+        disabled={nameLocked}
+        note={nameLocked ? rt('demoRoomName') : undefined}
+        onChange={(name) => set({ name })}
+      />
 
-      <div className="flex flex-col gap-2">
-        <span className="dv-t2 text-[13px] font-bold">{rt('icon')}</span>
+      <div className="rooms-field">
+        <span className="rooms-field-label">{rt('icon')}</span>
         <div className="rooms-icon-grid" role="radiogroup" aria-label={rt('icon')}>
           {ROOM_ICON_CHOICES.map(([kind, icon]) => {
             const Icon = ROOM_ICONS[kind];
@@ -181,55 +192,29 @@ export function RoomEditPanel({
       </div>
 
       {floorChoices.length > 1 ? (
-        <div className="flex flex-col gap-2">
-          <span className="dv-t2 text-[13px] font-bold">{rt('floor')}</span>
-          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={rt('floor')}>
-            {floorChoices.map((floor) => (
-              <button
-                key={floor.id || 'none'}
-                type="button"
-                role="radio"
-                aria-checked={draft.floorId === floor.id}
-                className={clsx('dv-option', draft.floorId === floor.id && 'is-on')}
-                onClick={() => set({ floorId: floor.id })}
-              >
-                {floor.name}
-              </button>
-            ))}
-          </div>
+        <div className="rooms-field">
+          <span className="rooms-field-label" aria-hidden="true">{rt('floor')}</span>
+          <GlassChips
+            ariaLabel={rt('floor')}
+            options={floorChoices.map((floor) => ({ value: floor.id, label: floor.name }))}
+            value={draft.floorId}
+            onChange={(floorId) => set({ floorId })}
+          />
         </div>
       ) : null}
 
-      <div className="flex flex-col gap-2">
-        <span className="dv-t2 text-[13px] font-bold">{rt('glowLabel')}</span>
-        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={rt('glowLabel')}>
-          {ROOM_GLOWS.map((colours, index) => (
-            <button
-              key={colours.join()}
-              type="button"
-              role="radio"
-              aria-checked={glow === index}
-              aria-label={rt('glowAria', { n: index + 1 })}
-              className="rooms-swatch"
-              onClick={() => setGlow(glow === index ? undefined : index)}
-            >
-              <span style={{ background: glowCss(colours), boxShadow: glow === index ? `0 0 0 2px var(--dv-sheet-ring), 0 0 0 4px ${colours[0]}` : 'none' }} />
-            </button>
-          ))}
-        </div>
+      <div className="rooms-field">
+        <span className="rooms-field-label" aria-hidden="true">{rt('glowLabel')}</span>
+        <GlassSwatches
+          ariaLabel={rt('glowLabel')}
+          swatches={ROOM_GLOWS.map((colours, index) => ({ value: String(index), color: glowCss(colours), label: rt('glowAria', { n: index + 1 }) }))}
+          value={glow === undefined ? null : String(glow)}
+          // The chosen colour again goes back to the one of the room.
+          onChange={(value) => setGlow(glow === Number(value) ? undefined : Number(value))}
+        />
       </div>
 
-      {canHide ? (
-        <div className="dv-card !py-1">
-          <div className="flex min-h-14 items-center gap-3">
-            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span className="text-[15px] font-semibold">{rt('hideFromBar')}</span>
-              <span className="dv-t2 text-[13px] font-medium">{rt('hideFromBarNote')}</span>
-            </span>
-            <GlassSwitch checked={hidden} label={rt('hideFromBar')} onChange={setHidden} />
-          </div>
-        </div>
-      ) : null}
+      {canHide ? <GlassToggleRow checked={hidden} onChange={setHidden} title={rt('hideFromBar')} description={rt('hideFromBarNote')} /> : null}
 
       {haFields ? (
         <>
@@ -256,18 +241,18 @@ export function RoomEditPanel({
         </>
       ) : null}
 
-      {!room && !haFields ? <p className="dv-t2 m-0 px-1 text-[13px] leading-[1.45]">{rt('roomSavedOffline')}</p> : null}
+      {!room && !haFields ? <p className="rooms-field-note px-1">{rt('roomSavedOffline')}</p> : null}
       {error ? (
-        <p role="alert" className="m-0 px-1 text-[13px] font-semibold text-[color:var(--dv-red)]">
+        <p role="alert" className="rooms-field-error">
           {error}
         </p>
       ) : null}
 
-      <div className="flex flex-wrap gap-2.5">
+      <div className="rooms-sheet-actions">
         {canDelete ? (
-          <button
-            type="button"
-            className="rooms-sheet-button is-danger basis-full"
+          <GlassButton
+            variant="destructive"
+            className="basis-full"
             disabled={busy}
             onClick={() => {
               if (!askingDelete) {
@@ -279,19 +264,20 @@ export function RoomEditPanel({
           >
             <Trash2 size={16} strokeWidth={2.2} aria-hidden="true" />
             {askingDelete ? rt('deleteRoomAgain') : rt('deleteRoom')}
-          </button>
+          </GlassButton>
         ) : null}
-        <button type="button" className="rooms-sheet-button flex-1" onClick={onClose}>
+        <GlassButton variant="soft" className="flex-1" onClick={onClose}>
           {rt('cancel')}
-        </button>
-        <button
-          type="button"
-          className="rooms-sheet-button is-primary flex-[2]"
-          disabled={busy || !valid}
+        </GlassButton>
+        <GlassButton
+          variant="filled"
+          className="flex-[2]"
+          pending={busy}
+          disabled={!valid}
           onClick={() => void onSave({ draft, look: { glow, hidden } }).then((done) => done && onClose())}
         >
           {busy ? <><GlassLoader size="sm" />{rt('saving')}</> : room ? rt('save') : rt('createRoom')}
-        </button>
+        </GlassButton>
       </div>
     </div>
   );

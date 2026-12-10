@@ -23,6 +23,8 @@ import './functionReset.css';
 type Stage = 'confirm' | 'running' | 'done';
 
 const STEP_MS = 700;
+/** How long the end stays in view before Domus goes back to Casa. */
+const DONE_MS = 1600;
 
 function stepsOf(copy: FunctionResetCopy, fn: ResettableFunction): string[] {
   const stop = fn === 'waste' ? [] : [copy(`step.stop.${fn}` as FunctionResetCopyKey)];
@@ -119,19 +121,35 @@ export function FunctionRestoreRow({ fn, callApi, backup, onRestored }: {
 }
 
 /**
+ * «Ripristina» in the sheet that presents a function in Casa: after «Ricomincia da zero» Domus goes back to
+ * Casa, and the copy is found where the function waits to be configured again. Nothing without a copy.
+ */
+export function FunctionIntroRestore({ fn, callApi, onRestored }: {
+  fn: ResettableFunction;
+  callApi: FunctionResetCall;
+  onRestored: () => void;
+}) {
+  const canReset = useCanResetFunctions();
+  const { backup } = useFunctionBackup(fn, callApi, canReset);
+  return (
+    <div className="function-intro-restore">
+      <FunctionRestoreRow fn={fn} callApi={callApi} backup={backup} onRestored={onRestored} />
+    </div>
+  );
+}
+
+/**
  * «Ricomincia da zero», at the bottom of the settings of a function (decisione 10/12/2026, varianti A e A):
  * the red row, the sheet that says what goes and what stays, the administrator check, the steps, the end.
  * When a copy exists, its blue row «Ripristina» comes first.
  */
-export function FunctionResetSection({ fn, callApi, onReset, onRestored = onReset, onConfigure }: {
+export function FunctionResetSection({ fn, callApi, onReset, onRestored = onReset }: {
   fn: ResettableFunction;
   callApi: FunctionResetCall | undefined;
-  /** After the reset, when its sheet closes: the page reads its configuration again. */
+  /** After the reset, once its end has been seen: Domus goes back to Casa. */
   onReset: () => void;
   /** After «Ripristina»: the page reads its configuration again (the reset one by default). */
   onRestored?: () => void;
-  /** «Configura ora»: the guided setup of the function, when it has one. */
-  onConfigure?: () => void;
 }) {
   const copy = useFunctionResetCopy();
   const gate = useSensitiveActionGate();
@@ -142,8 +160,22 @@ export function FunctionResetSection({ fn, callApi, onReset, onRestored = onRese
   const [failed, setFailed] = useState(false);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
   const steps = stepsOf(copy, fn);
+  const finished = useRef(false);
 
   useEffect(() => () => { if (timer.current) clearInterval(timer.current); }, []);
+
+  // The end says what happened, then Domus goes back to Casa by itself (decisione 10/12/2026).
+  const finish = useCallback(() => {
+    if (finished.current) return;
+    finished.current = true;
+    setStage(null);
+    onReset();
+  }, [onReset]);
+  useEffect(() => {
+    if (stage !== 'done') return undefined;
+    const wait = window.setTimeout(finish, DONE_MS);
+    return () => window.clearTimeout(wait);
+  }, [stage, finish]);
 
   if (!canReset || !callApi) return null;
 
@@ -160,6 +192,7 @@ export function FunctionResetSection({ fn, callApi, onReset, onRestored = onRese
       confirmedByCaller: true,
     });
     if (!allowed) return;
+    finished.current = false;
     setStep(0);
     setStage('running');
     timer.current = setInterval(() => setStep((current) => Math.min(current + 1, steps.length - 1)), STEP_MS);
@@ -176,15 +209,9 @@ export function FunctionResetSection({ fn, callApi, onReset, onRestored = onRese
     }
   };
 
-  const finish = (configure: boolean) => {
-    setStage(null);
-    onReset();
-    if (configure) onConfigure?.();
-  };
-
   const close = () => {
     if (stage === 'running') return;
-    if (stage === 'done') { finish(false); return; }
+    if (stage === 'done') { finish(); return; }
     setStage(null);
   };
 
@@ -201,17 +228,6 @@ export function FunctionResetSection({ fn, callApi, onReset, onRestored = onRese
       <GlassButton variant="destructive" onClick={() => { void start(); }}>{copy('confirm')}</GlassButton>
       <GlassButton variant="soft" onClick={close}>{copy('cancel')}</GlassButton>
     </div>
-  ) : stage === 'done' ? (
-    onConfigure ? (
-      <div className="function-reset-buttons is-pair">
-        <GlassButton variant="soft" onClick={() => finish(false)}>{copy('later')}</GlassButton>
-        <GlassButton variant="filled" onClick={() => finish(true)}>{copy('configure')}</GlassButton>
-      </div>
-    ) : (
-      <div className="function-reset-buttons">
-        <GlassButton variant="filled" onClick={() => finish(false)}>{copy('ok')}</GlassButton>
-      </div>
-    )
   ) : undefined;
 
   return (
@@ -275,7 +291,7 @@ export function FunctionResetSection({ fn, callApi, onReset, onRestored = onRese
           </>
         ) : null}
         {stage === 'done'
-          ? hero('success', <Check size={28} strokeWidth={2.6} />, copy(`done.${fn}` as FunctionResetCopyKey), onConfigure ? copy('done.detail') : copy('done.detailPlain'))
+          ? hero('success', <Check size={28} strokeWidth={2.6} />, copy(`done.${fn}` as FunctionResetCopyKey), copy('done.home'))
           : null}
       </GlassSheet>
     </>

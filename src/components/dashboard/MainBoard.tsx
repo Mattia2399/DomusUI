@@ -11694,7 +11694,7 @@ export function MainBoard() {
         <button
           type="button"
           onClick={() => navigateWithinDashboard('/setup')}
-          className="demo-connect-badge liquid-glass-control fixed bottom-[calc(env(safe-area-inset-bottom)+6.5rem)] right-3 top-auto z-[210] inline-flex items-center gap-[7px] rounded-full px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-[color:var(--ui-warning)] transition hover:brightness-105 sm:bottom-auto sm:top-3"
+          className="demo-connect-badge liquid-glass-control fixed bottom-[calc(env(safe-area-inset-bottom)+6.5rem)] right-3 top-auto z-[210] inline-flex items-center gap-[7px] rounded-full px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-[color:var(--ui-warning)] transition hover:brightness-105 md:bottom-auto md:top-3"
         >
           <span aria-hidden="true" className="h-[7px] w-[7px] flex-none rounded-full bg-[color:var(--ui-warning)]" />
           {t('dashboard.demo.connect')}

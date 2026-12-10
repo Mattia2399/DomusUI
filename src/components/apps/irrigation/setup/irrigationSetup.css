@@ -1,0 +1,55 @@
+/* The guided Irrigation setup lives in the frame of the Climate's (climateSetup.css): only its own pieces here. */
+
+.irrigation-setup-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.irrigation-setup-days button {
+  display: grid;
+  aspect-ratio: 1;
+  max-height: 48px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--dv-card);
+  box-shadow: var(--dv-card-shadow);
+  color: var(--ui-text-primary);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.irrigation-setup-days button[aria-pressed='true'] {
+  background: var(--fn-accent);
+  color: var(--fn-on-fill);
+}
+
+.irrigation-setup-days button:focus-visible {
+  outline: 2px solid var(--control-focus, var(--ui-accent));
+  outline-offset: 2px;
+}
+
+.irrigation-setup-label {
+  margin: 0 4px -8px;
+  color: var(--ui-text-secondary);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.irrigation-setup-kinds {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.irrigation-setup-kinds .climate-setup-tile {
+  min-height: 0;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 6px;
+  text-align: center;
+}
+
+.irrigation-setup-kinds .climate-setup-tile b {
+  font-size: 13px;
+}

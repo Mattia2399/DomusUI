@@ -103,12 +103,10 @@ export type ClimateSettingsPageProps = {
   /** Absent while there are no rooms: the Programs need them. */
   onOpenPrograms?: () => void;
   onClose: () => void;
-  /** «Ricomincia da zero» is done: the Climate reads its configuration again. */
+  /** «Ricomincia da zero» is done: Domus goes back to Casa. */
   onReset?: () => void;
   /** «Ripristina» is done. */
   onRestored?: () => void;
-  /** «Configura ora» after the reset: the guided setup. */
-  onConfigure?: () => void;
 };
 
 /**
@@ -117,7 +115,7 @@ export type ClimateSettingsPageProps = {
  * sheet that changes a copy; "Fatto" saves it all, the X throws the copy away. The sheets of a sheet
  * (a sensor, a device) open over it and come back to it.
  */
-export function ClimateSettingsPage({ config, callApi, states, registry, busy, onSave, onOpenPrograms, onClose, onReset, onRestored, onConfigure }: ClimateSettingsPageProps) {
+export function ClimateSettingsPage({ config, callApi, states, registry, busy, onSave, onOpenPrograms, onClose, onReset, onRestored }: ClimateSettingsPageProps) {
   const s = useClimateSettingsCopy();
   const { locale, t } = useI18n();
   const [stack, setStack] = useState<Sheet[]>([]);
@@ -780,7 +778,7 @@ export function ClimateSettingsPage({ config, callApi, states, registry, busy, o
         {sheet?.body}
       </GlassSheet>
 
-      {onReset ? <FunctionResetSection fn="climate" callApi={callApi} onReset={onReset} onRestored={onRestored} onConfigure={onConfigure} /> : null}
+      {onReset ? <FunctionResetSection fn="climate" callApi={callApi} onReset={onReset} onRestored={onRestored} /> : null}
 
       <GlassConfirmDialog
         isOpen={Boolean(removal)}

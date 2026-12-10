@@ -4,6 +4,7 @@ import { useRoomsTranslations } from '../../i18n/roomsTranslations';
 import { useI18n } from '../../i18n/I18nProvider';
 import { TextField, type FloorChoice, type FloorDraft } from './RoomManageSheets';
 import { GlassLoader } from '../../components/ui/GlassLoader';
+import GlassButton from '../../components/ui/GlassButton';
 
 export function FloorEditPanel({ floor, haFields, roomCount, busy, error, onSave, onDelete, onClose, headless = false }: {
   floor: FloorChoice | null;
@@ -50,32 +51,28 @@ export function FloorEditPanel({ floor, haFields, roomCount, busy, error, onSave
       <TextField label={rt('nameLabel')} value={name} onChange={setName} />
       {haFields ? (
         <>
-          <label className="flex flex-col gap-1.5">
-            <span className="dv-t2 text-[13px] font-bold">{t('settings.rooms.level')}</span>
-            <input className="rooms-text-input" aria-label={t('settings.rooms.level')} inputMode="numeric" value={level} onChange={(event) => setLevel(event.target.value)} />
-            <span className="dv-t2 text-xs leading-[1.4]">{t('settings.rooms.levelHint')}</span>
-          </label>
+          <TextField label={t('settings.rooms.level')} value={level} note={t('settings.rooms.levelHint')} numeric onChange={setLevel} />
           <TextField label={t('settings.rooms.aliases')} value={aliases} note={t('settings.rooms.aliasesHint')} onChange={setAliases} />
         </>
       ) : null}
-      {floor && roomCount > 0 ? <p className="dv-t2 m-0 px-1 text-[13px]">{t('settings.rooms.deleteFloorBody')}</p> : null}
-      {error ? <p role="alert" className="m-0 px-1 text-[13px] font-semibold text-[color:var(--dv-red)]">{error}</p> : null}
-      <div className="flex flex-wrap gap-2.5">
+      {floor && roomCount > 0 ? <p className="rooms-field-note px-1">{t('settings.rooms.deleteFloorBody')}</p> : null}
+      {error ? <p role="alert" className="rooms-field-error">{error}</p> : null}
+      <div className="rooms-sheet-actions">
         {floor ? (
-          <button type="button" className="rooms-sheet-button is-danger basis-full" disabled={busy}
+          <GlassButton variant="destructive" className="basis-full" disabled={busy}
             onClick={() => {
               if (!confirmDelete) { setConfirmDelete(true); return; }
               void onDelete().then((done) => done && onClose());
             }}>
             <Trash2 size={16} strokeWidth={2.2} aria-hidden="true" />
             {confirmDelete ? t('settings.rooms.deleteTitle', { name: floor.name }) : t('settings.rooms.deleteFloor')}
-          </button>
+          </GlassButton>
         ) : null}
-        <button type="button" className="rooms-sheet-button flex-1" onClick={onClose}>{rt('cancel')}</button>
-        <button type="button" className="rooms-sheet-button is-primary flex-[2]" disabled={busy || !valid}
+        <GlassButton variant="soft" className="flex-1" onClick={onClose}>{rt('cancel')}</GlassButton>
+        <GlassButton variant="filled" className="flex-[2]" pending={busy} disabled={!valid}
           onClick={() => void onSave(draft).then((done) => done && onClose())}>
           {busy ? <><GlassLoader size="sm" />{rt('saving')}</> : floor ? rt('save') : rt('create')}
-        </button>
+        </GlassButton>
       </div>
     </div>
   );
