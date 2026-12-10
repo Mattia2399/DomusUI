@@ -184,6 +184,7 @@ export const HA_PANEL_ALLOWED_API_TYPES = new Set([
   'domusos/irrigation/get_config',
   'domusos/climate/get_config',
   'domusos/climate/get_state',
+  'domusos/climate/get_house_rooms',
   'domusos/climate/save_config',
   'domusos/climate/set_house_intent',
   'domusos/climate/set_zone_intent',
@@ -193,6 +194,7 @@ export const HA_PANEL_ALLOWED_API_TYPES = new Set([
   'domusos/house/get_topology',
   'domusos/house/get_snapshot',
   'domusos/dashboard/get_house_context',
+  'domusos/system/get_house_context',
   'get_config',
   'domusos/irrigation/save_config',
   'domusos/irrigation/get_state',
@@ -539,7 +541,8 @@ export function validatePanelApiMessage(message: unknown): message is Record<str
   if (message.type.startsWith('domusos/device_timers/')) {
     return isValidDeviceTimerMessage(message);
   }
-  if (message.type === 'domusos/climate/get_config' || message.type === 'domusos/climate/get_state') {
+  if (message.type === 'domusos/climate/get_config' || message.type === 'domusos/climate/get_state' ||
+      message.type === 'domusos/climate/get_house_rooms' || message.type === 'domusos/system/get_house_context') {
     return hasExactKeys(message, ['type']);
   }
   if (message.type === 'domusos/house/get_topology' || message.type === 'domusos/house/get_snapshot') {
