@@ -143,6 +143,7 @@ Si apre dalla card account in cima a Impostazioni (`/settings/profile`).
 | I miei dispositivi | `/settings/profile/devices` | Store integrazione `domusos.profiles.v1` | Comprende le notifiche personali; raggiungibile anche dalla riga sotto la card account |
 | Schermata iniziale | — (in pagina) | Dati utente HA (`core.defaultPanel`) | Visibile solo con Home Assistant collegato |
 | Accesso e sicurezza | `/settings/profile/security` | Browser | Conferma con passkey: è della persona ma, per natura (WebAuthn), resta su questo dispositivo |
+| Avvisi e attenzione | `/settings/attention` | Store `domusos.profiles.v1`, `preferences.home_attention` | Voce in La casa; permesso `profile.manage` |
 | Supporto e feedback | `/support` | — | Aiuto, non un'impostazione |
 
 ### Impostazioni › Casa — HOUSE
@@ -186,7 +187,6 @@ l'unica autorità, dentro l'app.
 | Lingua | `/settings/device/language` | `domusui.language.v1` | tutti |
 | Usare come pannello: Screensaver e Modalità Kiosk | `/settings/device/panel` | `domusui.screensaver.v1`, `domusui.kiosk.v1` | tutti |
 | Usare come pannello: Alimentazione e ricarica | `/settings/device/panel` | `domusui.client_id.v1` (solo il riferimento del dispositivo); la configurazione è nello Store `domusos.device_power.v1` | amministratori HA |
-| Avvisi e attenzione | `/settings/attention` | `ha.dashboard.homeAttention.v1` | `edit_dashboard` |
 | Informazioni: gruppo Avanzate | `/settings/about` | `ha.dashboard.developerMode.v2`, `ha.dashboard.cardSizingEngine` | `developer_mode` |
 
 `/settings/device` apre la pagina Impostazioni sul gruppo Questo dispositivo.
@@ -209,12 +209,20 @@ Sono DEVICE di fatto e oggi si cambiano dove si usano:
 | Avviso Consumi chiuso | `ha.dashboard.consumi.noticeDismissed.v1` | Consumi |
 | Codici locali delle card | `ha.dashboard.secrets.widgetCodes.v2` | Card allarme e serratura |
 
+## Preferenze degli avvisi per utente (6b)
+
+**Avvisi e attenzione**: scope PROFILE, owner CORE. La voce resta in
+Impostazioni › La casa, come nel riferimento approvato; lo scope identifica
+il proprietario dei valori, non la posizione della pagina. Attivazione,
+categorie e soglie si salvano nel profilo dell’utente autenticato e si
+rileggono all’accesso, al ritorno nell’app e ogni 30 secondi mentre è visibile.
+La Demo resta separata nel browser. Le vecchie preferenze locali si importano
+soltanto premendo «Importa», mai al primo accesso. I rinvii degli avvisi
+restano locali al dispositivo, ma hanno una chiave separata per utente;
+i rinvii legacy senza proprietario non vengono applicati.
+
 ## Debiti noti
 
-- **Avvisi e attenzione**: la pagina la presenta come configurazione condivisa
-  e la riserva agli amministratori, ma i valori sono nel browser. Per questo è
-  in Questo dispositivo. Diventerà HOUSE solo spostandola nel documento della
-  casa, con una migrazione dedicata.
 - **Connessioni**: in un browser autonomo indirizzo e token di Home Assistant
   sono salvati nel browser; dentro Home Assistant la connessione arriva dal
   pannello. Resta in Sistema perché descrive l'installazione.

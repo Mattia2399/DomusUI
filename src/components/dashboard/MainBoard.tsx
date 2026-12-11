@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '../../i18n/I18nProvider';
+import { HomeAttentionPreferencesProvider } from '../homeAttention/HomeAttentionPreferencesProvider';
 import type { ActiveDevice, SensorConnectionState } from '../settings/types';
 import type { LockActivityEntry, LockActivityKind } from '../settings/lockPanelTypes';
 import { useLocation, useNavigate } from 'react-router';
@@ -278,6 +279,7 @@ import type {
 } from './gridEngine2/gridEngineSaveValidation';
 import {
   appendGridV2SectionToRoot,
+  appendGridV2WidgetToRoot,
   createGridV2NewWidgetOverrides,
   gridV2WeatherSizeOf,
   gridV2WeatherSizeSpan,
@@ -10309,6 +10311,10 @@ export function MainBoard() {
   };
 
   const handleOpenHomeAttentionItem = (item: HomeAttentionItem) => {
+    if (item.route) {
+      navigateWithinDashboard(item.route);
+      return;
+    }
     const opensDeviceDiagnostics =
       item.deviceId &&
       (item.category === 'availability' ||
@@ -10393,7 +10399,10 @@ export function MainBoard() {
         : widgetBaseHeight;
     const defaultEntityId = choice?.entityId ?? entityOptions[kind][0] ?? '';
     const isVacuumDemo = effectiveRuntimeMode === 'demo' && kind === 'vacuum' && isDemoVacuumEntity(defaultEntityId);
+    const addsToGridV2Root = isGridEngine2HomeActive && gridMetricsVersion === 'v2' && !targetSection;
+    // The starter light slot belongs to the old grid: on a v2 Home the card goes at the bottom.
     const shouldUseStarterLightSlot =
+      !addsToGridV2Root &&
       kind === 'light' &&
       destination.type === 'canvas' &&
       !widgets.some((widget) => widget.kind === 'light') &&
@@ -10518,6 +10527,9 @@ export function MainBoard() {
         }),
       });
       setWidgetLayoutOverrides((current) => ({ ...current, [id]: v2Overrides }));
+      if (addsToGridV2Root) {
+        setResponsiveLayouts((current) => ({ ...current, root: appendGridV2WidgetToRoot(current.root, id, v2Overrides) }));
+      }
     }
     setSelectedWidgetId(id);
     if (shouldUseStarterLightSlot) {
@@ -11645,6 +11657,7 @@ export function MainBoard() {
     <AccessControlProvider access={access} refresh={refreshAccess}>
     <AmbientProvider enabled={background === 'dynamic'} resolveAssetUrl={(value) => resolveRelativeHaUrl(value, haUrl)}>
     <DashboardSecurityProvider value={dashboardSecurity}>
+    <HomeAttentionPreferencesProvider runtimeMode={effectiveRuntimeMode} identity={haCurrentUser} connected={isHaConnected} callApi={callHaApi}>
     <SensitiveActionGateProvider user={deviceAuthUser}>
     <div
       className={`apple-bg-main relative h-[100dvh] min-h-screen font-sans overflow-hidden flex ${
@@ -12056,6 +12069,8 @@ export function MainBoard() {
               />
             ) : (
               <HomeAttentionCenter
+                onCallApi={callHaApi}
+                onSubscribeApi={subscribeHaApi}
                 runtimeMode={effectiveRuntimeMode}
                 connected={isHaConnected}
                 states={haStates}
@@ -12064,6 +12079,7 @@ export function MainBoard() {
                 areas={haAreas}
                 houseContext={dashboardHouseContext}
                 widgets={widgets}
+                energy={energyPageContext}
                 onOpenItem={handleOpenHomeAttentionItem}
               />
             )}
@@ -13022,6 +13038,7 @@ export function MainBoard() {
       />
     </div>
     </SensitiveActionGateProvider>
+    </HomeAttentionPreferencesProvider>
     </DashboardSecurityProvider>
     </AmbientProvider>
     </AccessControlProvider>

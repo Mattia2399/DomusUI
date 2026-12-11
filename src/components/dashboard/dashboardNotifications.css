@@ -1,0 +1,74 @@
+/* Notifications use the grouped rows and sheet of centro-attenzione.html. */
+.notifications-content {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.notifications-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.notifications-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.notification-row {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  padding-right: 12px;
+}
+
+.notification-row:not(:last-child)::after {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 56px;
+  height: 1px;
+  background: var(--ui-separator);
+  content: '';
+}
+
+.notification-row .notification-row-main {
+  min-width: 0;
+  flex: 1;
+  border-radius: 0;
+  background: none;
+}
+
+.notification-row-main::after {
+  display: none;
+}
+
+.notification-row-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.notification-row-main .glass-list-row-text > span {
+  overflow-wrap: anywhere;
+}
+
+.notification-alert {
+  color: var(--ui-danger);
+  font-size: 12px;
+}
+
+.notification-unread {
+  width: 7px;
+  height: 7px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--ui-accent);
+}

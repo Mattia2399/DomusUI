@@ -69,7 +69,7 @@ const ALLOWED_WS_TYPES = new Set([
   "domusos/waste_collection/preview", "domusos/waste_collection/test_notification",
   "domusos/security_notifications/get_config", "domusos/security_notifications/save_config",
   "domusos/security_notifications/test_notification",
-  "domusos/energy/get_state", "domusos/energy/get_history", "domusos/energy/discover",
+  "domusos/energy/get_state", "domusos/energy/get_history", "domusos/energy/get_appliances", "domusos/energy/discover",
   "domusos/energy/get_profile", "domusos/energy/save_profile",
   "domusos/profile/get_self", "domusos/profile/save_self",
   "domusos/profile/discover_devices", "domusos/profile/add_device",
@@ -89,6 +89,7 @@ const ALLOWED_WS_TYPES = new Set([
   "domusos/irrigation/get_backup", "domusos/irrigation/reset_config", "domusos/irrigation/restore_backup",
   "domusos/waste_collection/get_backup", "domusos/waste_collection/reset_config", "domusos/waste_collection/restore_backup",
   "domusos/security_notifications/get_backup", "domusos/security_notifications/reset_config", "domusos/security_notifications/restore_backup",
+  "domusos/energy/get_backup", "domusos/energy/reset_config", "domusos/energy/restore_backup",
   "get_config",
   "calendar/event/subscribe", "calendar/event/create",
   "calendar/event/update", "calendar/event/delete",
@@ -257,6 +258,9 @@ const isValidEnergyMessage = (message) => {
       (!("include_devices" in message) || typeof message.include_devices === "boolean") &&
       (!("compare" in message) || message.compare === "previous");
   }
+  if (message.type === "domusos/energy/get_appliances") {
+    return hasExactKeys(message, ["type", "days"]) && (message.days === 7 || message.days === 30);
+  }
   if (message.type !== "domusos/energy/save_profile") {
     return Object.keys(message).every((key) => key === "type");
   }
@@ -312,9 +316,9 @@ const isValidProfileMessage = (message) => {
   const { profile, expected_revision: revision } = message;
   if (!hasExactKeys(message, ["type", "expected_revision", "profile"]) ||
       !Number.isInteger(revision) || revision < 0 ||
-      !isRecord(profile) || !Object.keys(profile).every((key) => PROFILE_SELF_KEYS.includes(key)) ||
-      !isRecord(profile.notifications) || !hasExactKeys(profile.notifications, ["enabled"]) ||
-      typeof profile.notifications.enabled !== "boolean" ||
+      !isRecord(profile) || !Object.keys(profile).length || !Object.keys(profile).every((key) => PROFILE_SELF_KEYS.includes(key)) ||
+      ("notifications" in profile && (!isRecord(profile.notifications) ||
+        !hasExactKeys(profile.notifications, ["enabled"]) || typeof profile.notifications.enabled !== "boolean")) ||
       ("preferences" in profile && !isRecord(profile.preferences)) ||
       ("personal_devices" in profile && !Array.isArray(profile.personal_devices))) return false;
   try {
@@ -450,6 +454,7 @@ const FUNCTION_RESET_TYPES = new Set([
   "domusos/irrigation/get_backup", "domusos/irrigation/reset_config", "domusos/irrigation/restore_backup",
   "domusos/waste_collection/get_backup", "domusos/waste_collection/reset_config", "domusos/waste_collection/restore_backup",
   "domusos/security_notifications/get_backup", "domusos/security_notifications/reset_config", "domusos/security_notifications/restore_backup",
+  "domusos/energy/get_backup", "domusos/energy/reset_config", "domusos/energy/restore_backup",
 ]);
 const isValidWsMessage = (message) => {
   if (!isRecord(message) || typeof message.type !== "string" || !ALLOWED_WS_TYPES.has(message.type)) return false;
@@ -1001,7 +1006,7 @@ customElements.define("ha-dashboard-builder-panel", HaDashboardBuilderPanel);
 
 `ha-panel-upload-image` (capability `person_picture`) carica la foto di una persona con `/api/image/upload`, come il frontend Home Assistant. Il bridge accetta solo immagini JPEG, PNG o WebP fino a 5 MB e solo per un amministratore; restituisce l'id dell'immagine, che Domus salva nella persona come `/api/image/serve/<id>/512x512`.
 
-`domusos/profile/get_self` e `domusos/profile/save_self` (capability `profile_core_v1`) leggono e salvano il Domus Profile dell'utente collegato, ricavato da Home Assistant dalla connessione. Il bridge rifiuta qualsiasi id di utente, persona o proprietario: `get_self` accetta solo `type`, `save_self` solo `expected_revision` (intero, mai `null`) e un `profile` con `notifications: { enabled }` più, invariati, `preferences` e `personal_devices`. Home Assistant e il Profile Core ripetono gli stessi controlli.
+`domusos/profile/get_self` e `domusos/profile/save_self` (capability `profile_core_v1`) leggono e salvano il Domus Profile dell'utente collegato, ricavato da Home Assistant dalla connessione. Il bridge rifiuta qualsiasi id di utente, persona o proprietario: `get_self` accetta solo `type`, `save_self` solo `expected_revision` (intero, mai `null`) e un `profile` parziale con `notifications: { enabled }` e/o `preferences: { home_attention }`. Le preferenze di Avvisi hanno `enabled`, le sei categorie booleane (`safety`, `security`, `opening`, `availability`, `battery`, `configuration`), `batteryWarningThreshold` (10/15/20/25/30) e `openingWarningMinutes` (5/10/15/30/60). Campi omessi, altre preferenze e dispositivi personali restano invariati; altre preferenze possono essere rinviate soltanto senza modificarle. `personal_devices`, se presente, deve essere invariato. Ogni salvataggio usa la revisione del profilo; in caso di conflitto il client rilegge senza ripetere automaticamente la modifica. Per compatibilità con i vecchi bridge, il frontend invia anche il valore corrente di `notifications.enabled`, protetto dalla stessa revisione. Home Assistant e il Profile Core ripetono gli stessi controlli.
 
 L'elenco dei destinatari (capability `profile_recipients_v1`) è `domusos/profile/list_recipients`, solo per amministratori e senza parametri: per ogni persona restituisce id interno, entità, stato di prontezza e se è selezionabile, mai account, dispositivi, preferenze o target. Home Assistant rifiuta la richiesta a chi non è amministratore.
 

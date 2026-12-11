@@ -1982,6 +1982,12 @@ button:not(:disabled):active,
   box-shadow: none;
 }
 
+/* The same for the sections and the older cards: their grey ring followed the box of the section,
+   square on the greeting and the scenes, and showed next to the blue one. */
+.is-grid-engine-2-editing .selection-corners::after {
+  content: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .grid-editor-item,
   .grid-editor-resize svg {

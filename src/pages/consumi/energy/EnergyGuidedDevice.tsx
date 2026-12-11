@@ -36,16 +36,10 @@ import {
   type GuideStatus,
 } from './energyGuide';
 import {
-  MAX_DEVICES_PER_MODULE,
   METER_ROLES,
   deviceLabel,
-  emptyPower,
   meterLines,
-  removeDevice,
-  setTotal,
-  updateDevice,
   type Confirmation,
-  type PlantDraft,
   type PlantDraftDevice,
   type PlantDraftSources,
   type PlantIssue,
@@ -776,117 +770,5 @@ export function TotalCard({
         </div>
       ) : null}
     </div>
-  );
-}
-
-/**
- * One module in the settings: its devices as cards opening on the guided
- * detail (with history) or the advanced editor, its total, removal and restore.
- */
-export function PlantModuleSection({
-  module,
-  draft,
-  issues,
-  open,
-  onOpen,
-  onDraft,
-  offline = false,
-  takenFor,
-  recommend,
-  haStates,
-  discovery,
-  meters,
-}: {
-  module: EnergyModuleId;
-  draft: PlantDraft;
-  issues: PlantIssue[];
-  open: string | null;
-  onOpen: (key: string | null) => void;
-  onDraft: (update: (current: PlantDraft) => PlantDraft) => void;
-  offline?: boolean;
-  /** Sensors taken by anything but this holder. */
-  takenFor: (holder: string) => Record<string, string>;
-  recommend: (module: EnergyModuleId, role: string) => string | null;
-  haStates: MockEntityStateMap;
-  discovery: EnergyDiscovery | null;
-  meters: Record<string, EnergyMeterInfo>;
-}) {
-  const { c, cl, locale } = useConsumptionCopy();
-  const plan = draft[module];
-  if (!plan) return null;
-  const kept = plan.devices.filter((device) => !device.removed).length;
-  const context = { states: haStates, discovery, meters };
-  return (
-    <section aria-label={c(MODULE_META[module].label)} className="space-y-3 border-t border-[color:var(--ui-separator)] px-4 py-4 first:border-t-0 sm:px-5">
-      <div className="flex items-center gap-3">
-        <ModuleIcon module={module} />
-        <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold text-[color:var(--ui-text-primary)]">
-            {c(MODULE_META[module].label)}
-            {offline ? <span className="ml-2 text-[10px] font-semibold text-amber-500">{c('Offline')}</span> : null}
-          </p>
-          <p className={UI.muted}>{plan.devices.length === 1 ? c('1 dispositivo') : c('{count} dispositivi', { count: plan.devices.length })}</p>
-        </div>
-        {!plan.total && kept >= 2 ? (
-          <button
-            type="button"
-            onClick={() => { onDraft((current) => setTotal(current, module, { power: { ...emptyPower(), present: true }, meters: {} })); onOpen(`${module}:total`); }}
-            className={UI.chip}
-          >
-            {c('Aggiungi un sensore totale')}
-          </button>
-        ) : null}
-      </div>
-      {plan.total ? (
-        <TotalCard
-          {...context}
-          module={module}
-          total={plan.total}
-          open={open === `${module}:total`}
-          onToggle={() => onOpen(open === `${module}:total` ? null : `${module}:total`)}
-          taken={takenFor(`${c(MODULE_META[module].label)} · ${c('Sensore totale').toLocaleLowerCase(locale)}`)}
-          issues={issues}
-          onChange={(total) => onDraft((current) => setTotal(current, module, total))}
-        />
-      ) : null}
-      <ul className="space-y-2">
-        {plan.devices.map((device, index) => {
-          const label = deviceLabel(module, device, index, locale);
-          const deviceIssues = issues.filter((issue) => issue.deviceId === device.id);
-          return (
-            <DeviceCard
-              key={device.id}
-              module={module}
-              device={device}
-              index={index}
-              states={haStates}
-              status={deviceStatus(deviceIssues, false)}
-              open={open === device.id}
-              onToggle={() => onOpen(open === device.id ? null : device.id)}
-              onRemove={() => { onDraft((current) => removeDevice(current, module, device.id)); onOpen(null); }}
-              onRestore={() => onDraft((current) => updateDevice(current, module, { ...device, removed: false }))}
-              hint={deviceIssues.length && open !== device.id ? deviceIssues[0].message : null}
-              hintTone="danger"
-            >
-              <DeviceDetail
-                {...context}
-                module={module}
-                device={device}
-                index={index}
-                taken={takenFor(label)}
-                issues={deviceIssues}
-                recommend={(role) => recommend(module, role)}
-                withHistory
-                onChange={(next) => onDraft((current) => updateDevice(current, module, next))}
-              />
-            </DeviceCard>
-          );
-        })}
-      </ul>
-      {issues.filter((issue) => !issue.deviceId && issue.field !== 'total').map((issue) => (
-        <p key={issue.message} className={ERROR_TEXT}>{cl(issue.message)}</p>
-      ))}
-      {plan.devices.length >= MAX_DEVICES_PER_MODULE ? <p className={UI.muted}>{c('Al massimo {count} dispositivi per modulo.', { count: MAX_DEVICES_PER_MODULE })}</p> : null}
-    </section>
   );
 }

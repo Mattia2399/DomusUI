@@ -4,17 +4,18 @@
  * Solo chi amministra Home Assistant può farlo; Domus lo ricontrolla.
  */
 
-export type ResettableFunction = 'climate' | 'irrigation' | 'security' | 'waste';
+export type ResettableFunction = 'climate' | 'irrigation' | 'security' | 'waste' | 'energy';
 
 const PREFIX: Record<ResettableFunction, string> = {
   climate: 'domusos/climate',
   irrigation: 'domusos/irrigation',
   security: 'domusos/security_notifications',
   waste: 'domusos/waste_collection',
+  energy: 'domusos/energy',
 };
 
-/** The twelve messages, also allowed by the panel bridge (it loads at startup: kept short). */
-export const FUNCTION_RESET_API_TYPES: readonly string[] = ['climate', 'irrigation', 'waste_collection', 'security_notifications']
+/** The fifteen messages, also allowed by the panel bridge (it loads at startup: kept short). */
+export const FUNCTION_RESET_API_TYPES: readonly string[] = ['climate', 'irrigation', 'waste_collection', 'security_notifications', 'energy']
   .flatMap((fn) => ['get_backup', 'reset_config', 'restore_backup'].map((command) => `domusos/${fn}/${command}`));
 
 export interface FunctionBackupInfo {

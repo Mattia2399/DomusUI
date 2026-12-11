@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.6.2-beta.3 - 2026-12-11
+
+### Energy
+
+- The Energy page now shows live power flows, today's import/export and costs, and seven- and thirty-day history.
+- Guided setup helps connect the meter, solar generation, battery and vehicle. Plant, tariff, meter and appliance settings open in the app's shared sheets.
+- Choose the appliances to track, compare their energy use and see the rest of the home. Energy can start again from scratch with a recoverable configuration backup.
+- The Attention Center warns when grid power approaches or exceeds the configured meter limit; opening the warning leads to Energy.
+
+### Attention Center
+
+- Alert categories and thresholds are saved in the signed-in user's Domus profile and synchronized across that user's devices. Existing browser preferences are imported only by an explicit choice.
+- Snoozes survive page reloads and reconnections while entity states load. One hour starts at the click; deadlines refresh immediately while the app is active and when returning to it. After 20:00 the evening option says "Tomorrow evening".
+- Irrigation Core faults and unavailable configured valves appear with the same explanations as Irrigation. Mower entities report real error and unavailable states without treating normal activities as faults.
+- Snoozes remain local to each device and separate for each user. Reading an alert never operates a valve or a mower.
+
+### Shared interface
+
+- Notifications use the shared responsive sheet, grouped rows and filters. Consumption details use the shared page header, with consistent focus and close behavior.
+- Shared controls and status text follow the app's current themes and translations.
+
 ## 1.6.2-beta.2 - 2026-12-10
 
 ### Fixed

@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertCircle, CalendarDays, Clock3, CloudOff, Droplets, Gauge, MapPin, Sun, Sunrise, Thermometer, Umbrella, Wind, type LucideIcon } from 'lucide-react';
+import { AlertCircle, CalendarDays, Clock3, CloudOff, Droplets, Gauge, MapPin, Sun, Sunrise, Sunset, Thermometer, Umbrella, Wind, type LucideIcon } from 'lucide-react';
 import type { DashboardStateShape } from '../../../../hooks/useDashboardState';
 import { extractForecastPayloadFromWeatherApiResponse, parseForecastEntries } from '../../../../utils/weatherForecastEntries';
 import type { MockWeatherForecastEntry } from '../../../../types/ha';
@@ -154,6 +154,68 @@ function demoForecasts(weather: Weather) {
 
 const MIN_CHANCE = 20;
 
+/** Hours since local midnight, or undefined. Only the time of day counts: next_rising can be tomorrow. */
+function hoursOf(value: unknown) {
+  if ((typeof value !== 'string' && typeof value !== 'number') || value === '') return undefined;
+  const date = new Date(typeof value === 'number' && value < 1e12 ? value * 1000 : value);
+  return Number.isNaN(date.getTime()) ? undefined : date.getHours() + date.getMinutes() / 60;
+}
+
+/*
+ * The day of the sun over 24 hours: a curve that crosses the horizon at sunrise and sunset, warm above it
+ * and quiet below it, with the sun where it is now. Its height is cos(2π(t − noon)/24) − cos(2π·half/24),
+ * so it is zero exactly at the two times.
+ */
+function SunPath({ rise, set, now, riseTime, setTime, riseLabel, setLabel, title, daylight }: { rise: number; set: number; now: number; riseTime: string; setTime: string; riseLabel: string; setLabel: string; title: string; daylight: string }) {
+  const noon = (rise + set) / 2;
+  const half = (set - rise) / 2;
+  const height = (t: number) => Math.cos((2 * Math.PI * (t - noon)) / 24) - Math.cos((2 * Math.PI * half) / 24);
+  const top = height(noon);
+  const bottom = height(noon + 12);
+  const W = 240;
+  const H = 72;
+  const pad = 6;
+  const horizon = pad + ((top - 0) / (top - bottom)) * (H - 2 * pad);
+  const y = (t: number) => pad + ((top - height(t)) / (top - bottom)) * (H - 2 * pad);
+  const x = (t: number) => (t / 24) * W;
+  const points = Array.from({ length: 97 }, (_, i) => i / 4);
+  const path = points.map((t, i) => `${i === 0 ? 'M' : 'L'}${x(t).toFixed(2)} ${y(t).toFixed(2)}`).join(' ');
+  const up = height(now) > 0;
+  const id = React.useId().replace(/:/g, '');
+  return (
+    <section className="panel-weather-card panel-weather-sun" aria-label={title}>
+      <h3>
+        <Sunrise size={14} strokeWidth={2.2} aria-hidden="true" />
+        {title}
+        <span className="panel-weather-sun-light">{daylight}</span>
+      </h3>
+      <div className="panel-weather-sun-plot">
+        <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
+          <defs>
+            <clipPath id={`${id}-above`}><rect x="0" y="0" width={W} height={horizon} /></clipPath>
+            <clipPath id={`${id}-below`}><rect x="0" y={horizon} width={W} height={H - horizon} /></clipPath>
+          </defs>
+          <rect className="panel-weather-sun-day" x="0" y="0" width={W} height={horizon} />
+          <line className="panel-weather-sun-horizon" x1="0" x2={W} y1={horizon} y2={horizon} vectorEffect="non-scaling-stroke" />
+          <path className="panel-weather-sun-night" d={path} clipPath={`url(#${id}-below)`} vectorEffect="non-scaling-stroke" />
+          <path className="panel-weather-sun-arc" d={path} clipPath={`url(#${id}-above)`} vectorEffect="non-scaling-stroke" />
+        </svg>
+        <i className={up ? 'panel-weather-sun-now is-up' : 'panel-weather-sun-now'} style={{ left: `${((now / 24) * 100).toFixed(2)}%`, top: `${((y(now) / H) * 100).toFixed(2)}%` }} />
+      </div>
+      <div className="panel-weather-sun-times">
+        <span style={{ left: `${((rise / 24) * 100).toFixed(2)}%` }} aria-label={riseLabel}>
+          <Sunrise size={18} strokeWidth={2} aria-hidden="true" />
+          <b aria-hidden="true">{riseTime}</b>
+        </span>
+        <span style={{ left: `${((set / 24) * 100).toFixed(2)}%` }} aria-label={setLabel}>
+          <Sunset size={18} strokeWidth={2} aria-hidden="true" />
+          <b aria-hidden="true">{setTime}</b>
+        </span>
+      </div>
+    </section>
+  );
+}
+
 function useWeatherSpec({ weather, entityId, isNight = false, updatedAt, unit = 'C', forecastDays, forecastType = 'daily', conditionOverride, showWind = true }: WeatherPanelInput): PanelSpec {
   const { t, locale } = useI18n();
   const sp = usePanelSpecTranslations();
@@ -208,6 +270,9 @@ function useWeatherSpec({ weather, entityId, isNight = false, updatedAt, unit = 
   const pressure = firstNumber(attrs, ['pressure']) ?? hourly[0]?.pressure ?? (isMock ? weather.pressure : undefined);
   const sunrise = clock(weather.sunrise ?? attrs?.sunrise ?? attrs?.next_rising);
   const sunset = clock(weather.sunset ?? attrs?.sunset ?? attrs?.next_setting);
+  const riseAt = hoursOf(weather.sunrise ?? attrs?.sunrise ?? attrs?.next_rising);
+  const setAt = hoursOf(weather.sunset ?? attrs?.sunset ?? attrs?.next_setting);
+  const sunDay = sunrise && sunset && riseAt !== undefined && setAt !== undefined && setAt > riseAt ? { rise: riseAt, set: setAt } : null;
   const rainToday = today?.precipitationAmount;
   const alert = readAlert(attrs);
 
@@ -234,7 +299,6 @@ function useWeatherSpec({ weather, entityId, isNight = false, updatedAt, unit = 
     tiles.push({ key: 'wind', Icon: Wind, title: t('controls.weather.module.wind'), value: `${Math.round(windSpeed)} ${weather.windSpeedUnit ?? 'km/h'}`, note: [from ? sp.t('weatherWindFrom', { from: /^\d/.test(from) ? `${Math.round(Number(from))}°` : from }) : null, windGust !== undefined ? sp.t('weatherGusts', { value: Math.round(windGust) }) : null].filter(Boolean).join(' · ') || undefined });
   }
   if (uv !== undefined) tiles.push({ key: 'uv', Icon: Sun, title: t('controls.weather.module.uv'), value: String(Math.round(uv)), note: uvWord, bar: Math.min(100, (Math.max(0, uv) / 11) * 100) });
-  if (sunrise && sunset) tiles.push({ key: 'sun', Icon: Sunrise, title: t('controls.weather.module.sun'), value: isNight ? sunrise : sunset, note: isNight ? sp.t('weatherSunset', { time: sunset }) : sp.t('weatherSunrise', { time: sunrise }) });
   if (typeof rainToday === 'number') tiles.push({ key: 'rain', Icon: Umbrella, title: sp.t('weatherRain'), value: `${Math.round(rainToday * 10) / 10} ${weather.precipitationUnit ?? 'mm'}`, note: sp.t('weatherRainToday') });
   if (pressure !== undefined) tiles.push({ key: 'pressure', Icon: Gauge, title: t('controls.weather.module.pressure'), value: `${Math.round(pressure)} ${weather.pressureUnit ?? 'hPa'}`, note: t(pressure < 1005 ? 'controls.weather.pressure.low' : pressure > 1025 ? 'controls.weather.pressure.high' : 'controls.weather.pressure.stable') });
 
@@ -333,6 +397,22 @@ function useWeatherSpec({ weather, entityId, isNight = false, updatedAt, unit = 
                 </section>
               ))}
             </div>
+          ) : null}
+          {sunDay && sunrise && sunset ? (
+            <SunPath
+              rise={sunDay.rise}
+              set={sunDay.set}
+              now={new Date(nowAt).getHours() + new Date(nowAt).getMinutes() / 60}
+              riseTime={sunrise}
+              setTime={sunset}
+              riseLabel={sp.t('weatherSunrise', { time: sunrise })}
+              setLabel={sp.t('weatherSunset', { time: sunset })}
+              title={t('controls.weather.module.sun')}
+              daylight={(() => {
+                const minutes = Math.round((sunDay.set - sunDay.rise) * 60);
+                return sp.t('weatherDaylight', { hours: Math.floor(minutes / 60), minutes: minutes % 60 });
+              })()}
+            />
           ) : null}
         </div>
       </div>

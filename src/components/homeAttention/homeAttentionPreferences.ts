@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useSyncExternalStore } from 'react';
 import type { DashboardRuntimeMode } from '../../security/dashboardAccess';
 import type { HomeAttentionCategory } from './homeAttentionEngine';
 
@@ -21,6 +21,7 @@ export const DEFAULT_HOME_ATTENTION_PREFERENCES: HomeAttentionPreferences = {
     availability: true,
     battery: true,
     configuration: true,
+    energy: true,
   },
   batteryWarningThreshold: 20,
   openingWarningMinutes: 10,
@@ -28,6 +29,8 @@ export const DEFAULT_HOME_ATTENTION_PREFERENCES: HomeAttentionPreferences = {
 
 const BATTERY_THRESHOLDS = new Set([10, 15, 20, 25, 30]);
 const OPENING_THRESHOLDS = new Set([5, 10, 15, 30, 60]);
+/** Added later: a profile saved before it leaves it out, and it reads as on. */
+const OPTIONAL_CATEGORY_KEYS = new Set<HomeAttentionCategory>(['energy']);
 const CATEGORY_KEYS: HomeAttentionCategory[] = [
   'safety',
   'security',
@@ -35,6 +38,7 @@ const CATEGORY_KEYS: HomeAttentionCategory[] = [
   'availability',
   'battery',
   'configuration',
+  'energy',
 ];
 
 export function getHomeAttentionStorageKey(runtimeMode: DashboardRuntimeMode) {
@@ -43,7 +47,7 @@ export function getHomeAttentionStorageKey(runtimeMode: DashboardRuntimeMode) {
     : REAL_HOME_ATTENTION_STORAGE_KEY;
 }
 
-function normalizePreferences(value: unknown): HomeAttentionPreferences {
+export function normalizePreferences(value: unknown): HomeAttentionPreferences {
   if (!value || typeof value !== 'object') {
     return {
       ...DEFAULT_HOME_ATTENTION_PREFERENCES,
@@ -105,47 +109,66 @@ export function saveHomeAttentionPreferences(
 ) {
   const normalized = normalizePreferences(preferences);
   storage?.setItem(getHomeAttentionStorageKey(runtimeMode), JSON.stringify(normalized));
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event('domus:attention-demo'));
   return normalized;
 }
 
-export function useHomeAttentionPreferences(runtimeMode: DashboardRuntimeMode) {
-  const [preferences, setPreferencesState] = useState(() =>
-    readHomeAttentionPreferences(runtimeMode),
-  );
+export type AttentionPreferencesUpdate = HomeAttentionPreferences | ((current: HomeAttentionPreferences) => HomeAttentionPreferences);
+export type AttentionPreferencesState = {
+  userId: string | null;
+  preferences: HomeAttentionPreferences;
+  status: 'loading' | 'ready' | 'saving' | 'error';
+  error: string | null;
+  legacyAvailable: boolean;
+  setPreferences: (next: AttentionPreferencesUpdate) => void;
+  resetPreferences: () => void;
+  reload: () => void;
+  importLegacy: () => void;
+};
+const noop = () => undefined;
+export const HomeAttentionPreferencesContext = createContext<AttentionPreferencesState>({
+  userId: null, preferences: DEFAULT_HOME_ATTENTION_PREFERENCES, status: 'loading', error: null,
+  legacyAvailable: false, setPreferences: noop, resetPreferences: noop, reload: noop, importLegacy: noop,
+});
 
-  useEffect(() => {
-    setPreferencesState(readHomeAttentionPreferences(runtimeMode));
-  }, [runtimeMode]);
+/** Strict wire validation: missing settings use defaults, malformed settings fail visibly. */
+export function isHomeAttentionPreferences(value: unknown): value is HomeAttentionPreferences {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const candidate = value as HomeAttentionPreferences;
+  return Object.keys(candidate).sort().join() === 'batteryWarningThreshold,categories,enabled,openingWarningMinutes'
+    && typeof candidate.enabled === 'boolean'
+    && Boolean(candidate.categories) && typeof candidate.categories === 'object'
+    && [[...CATEGORY_KEYS], CATEGORY_KEYS.filter((key) => !OPTIONAL_CATEGORY_KEYS.has(key))]
+      .some((keys) => Object.keys(candidate.categories).sort().join() === keys.sort().join())
+    && Object.values(candidate.categories).every((flag) => typeof flag === 'boolean')
+    && BATTERY_THRESHOLDS.has(candidate.batteryWarningThreshold)
+    && OPENING_THRESHOLDS.has(candidate.openingWarningMinutes);
+}
 
-  useEffect(() => {
-    if (typeof window === 'undefined') return undefined;
-    const storageKey = getHomeAttentionStorageKey(runtimeMode);
-    const handleStorage = (event: StorageEvent) => {
-      if (event.storageArea === window.localStorage && event.key === storageKey) {
-        setPreferencesState(readHomeAttentionPreferences(runtimeMode));
-      }
-    };
-    window.addEventListener('storage', handleStorage);
-    return () => window.removeEventListener('storage', handleStorage);
-  }, [runtimeMode]);
-
-  const setPreferences = useCallback(
-    (
-      next:
-        | HomeAttentionPreferences
-        | ((current: HomeAttentionPreferences) => HomeAttentionPreferences),
-    ) => {
-      setPreferencesState((current) => {
-        const resolved = typeof next === 'function' ? next(current) : next;
-        return saveHomeAttentionPreferences(runtimeMode, resolved);
-      });
-    },
-    [runtimeMode],
-  );
-
-  const resetPreferences = useCallback(() => {
-    setPreferences(DEFAULT_HOME_ATTENTION_PREFERENCES);
-  }, [setPreferences]);
-
-  return { preferences, setPreferences, resetPreferences };
+function subscribeDemo(notify: () => void) {
+  window.addEventListener('storage', notify);
+  window.addEventListener('domus:attention-demo', notify);
+  return () => {
+    window.removeEventListener('storage', notify);
+    window.removeEventListener('domus:attention-demo', notify);
+  };
+}
+function demoSnapshot() {
+  try { return window.localStorage.getItem(DEMO_HOME_ATTENTION_STORAGE_KEY); } catch { return null; }
+}
+export function useHomeAttentionPreferences(runtimeMode: DashboardRuntimeMode): AttentionPreferencesState {
+  const real = useContext(HomeAttentionPreferencesContext);
+  // Subscribe only in Demo. The real path never reads the unowned browser settings.
+  useSyncExternalStore(runtimeMode === 'demo' ? subscribeDemo : () => noop, demoSnapshot, () => null);
+  const setPreferences = useCallback((next: AttentionPreferencesUpdate) => {
+    if (runtimeMode !== 'demo') return real.setPreferences(next);
+    const current = readHomeAttentionPreferences('demo');
+    saveHomeAttentionPreferences('demo', typeof next === 'function' ? next(current) : next);
+  }, [real, runtimeMode]);
+  if (runtimeMode !== 'demo') return real;
+  return {
+    userId: null, preferences: readHomeAttentionPreferences('demo'), status: 'ready', error: null,
+    legacyAvailable: false, setPreferences,
+    resetPreferences: () => setPreferences(DEFAULT_HOME_ATTENTION_PREFERENCES), reload: noop, importLegacy: noop,
+  };
 }

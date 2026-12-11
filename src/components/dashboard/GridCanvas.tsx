@@ -15,6 +15,8 @@ import { StackGrid } from './StackGrid';
 import type { DashboardStateShape } from '../../hooks/useDashboardState';
 import type { MockEntityStateMap } from '../../types/ha';
 import { useI18n } from '../../i18n/I18nProvider';
+import { GlassNotice } from '../ui/GlassNotice';
+import { TriangleAlert } from 'lucide-react';
 import type { TranslationKey } from '../../i18n/translations';
 import type {
   DashboardSection,
@@ -1368,6 +1370,11 @@ export function GridCanvas({
   // Libera (manual) or Compatta (automatic): chosen on this device with the chip under "Modifica".
   const gridEngine2EditorMode: GridLayoutMode = useDashboardArrangementLayoutMode();
   const [gridEngine2EditorError, setGridEngine2EditorError] = useState<string | null>(null);
+  // The person reads a plain sentence; the technical reason stays in the console for us.
+  const reportGridEngine2EditorError = useCallback((key: TranslationKey, detail?: unknown) => {
+    if (detail !== undefined) console.warn('[grid-engine-2]', detail);
+    setGridEngine2EditorError(t(key));
+  }, [t]);
   const gridEngine2EditorRequested = isEditMode && (
     gridEngine2Active || GRID_ENGINE_2_STANDARD_EDITOR_ENABLED
   );
@@ -2860,9 +2867,7 @@ export function GridCanvas({
           intent: { type: 'COMPACT' },
         });
       } catch (error) {
-        setGridEngine2EditorError(
-          error instanceof Error ? error.message : 'Compattazione Grid Engine 2.0 non valida.',
-        );
+        reportGridEngine2EditorError('dashboard.edit.error.compact', error);
         return;
       }
     }
@@ -2871,7 +2876,7 @@ export function GridCanvas({
       cols: gridEngineActiveCols,
     });
     if (validation.status === 'invalid') {
-      setGridEngine2EditorError('La geometria proposta non supera la validazione strutturale.');
+      reportGridEngine2EditorError('dashboard.edit.error.fit', validation);
       return;
     }
     const committed = validation.layout.map((item) => ({ ...item }));
@@ -2977,9 +2982,7 @@ export function GridCanvas({
     onActivate: () => setGridEngine2EditorError(null),
     onCommit: commitGridEngine2EditorPreview,
     onCancel: () => setGridEngine2EditorError(null),
-    onError: (error) => setGridEngine2EditorError(
-      error instanceof Error ? error.message : 'Gesture Grid Engine 2.0 non valida.',
-    ),
+    onError: (error) => reportGridEngine2EditorError('dashboard.edit.error.move', error),
   });
   useEffect(() => {
     gridEngine2EditorGesture.cancel();
@@ -3009,9 +3012,7 @@ export function GridCanvas({
         mode: 'automatic',
       });
     } catch (error) {
-      setGridEngine2EditorError(
-        error instanceof Error ? error.message : 'Compattazione Grid Engine 2.0 non valida.',
-      );
+      reportGridEngine2EditorError('dashboard.edit.error.compact', error);
     }
     // Only a change of the arrangement starts it; the rest is read as it is at that moment.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -3465,9 +3466,7 @@ export function GridCanvas({
                 : `${itemLabel}: posizione colonna ${resolved.x + 1}, riga ${resolved.y + 1}.`,
             );
           } catch (error) {
-            setGridEngine2EditorError(
-              error instanceof Error ? error.message : 'Modifica da tastiera Grid Engine 2.0 non valida.',
-            );
+            reportGridEngine2EditorError('dashboard.edit.error.keyboard', error);
           }
           return;
         }
@@ -4019,12 +4018,16 @@ export function GridCanvas({
             </div>
           ) : null}
           {gridEngine2EditorError ? (
-            <p
-              role="alert"
-              className="absolute left-3 top-14 z-50 max-w-[min(34rem,calc(100%-1.5rem))] rounded-xl border border-rose-300/25 bg-[#2a0d14]/92 px-3 py-2 text-xs text-rose-50 shadow-xl backdrop-blur-xl"
-            >
-              {gridEngine2EditorError}
-            </p>
+            <div role="alert" className="absolute left-3 right-3 top-14 z-50 max-w-[34rem]">
+              <GlassNotice
+                placement="inline"
+                tone="warning"
+                icon={<TriangleAlert aria-hidden />}
+                title={gridEngine2EditorError}
+                onDismiss={() => setGridEngine2EditorError(null)}
+                dismissLabel={t('dashboard.edit.error.dismiss')}
+              />
+            </div>
           ) : null}
           {isEditMode ? (
             <div className="pointer-events-none absolute inset-0 rounded-[2rem] dashboard-edit-overlay" />

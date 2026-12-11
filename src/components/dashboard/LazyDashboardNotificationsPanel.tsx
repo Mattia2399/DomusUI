@@ -1,6 +1,7 @@
 import React from 'react';
-import DashboardSidePanel from '../ui/DashboardSidePanel';
+import { GlassSheet } from '../ui/GlassSheet';
 import { GlassSkeleton } from '../ui/GlassSkeleton';
+import { useResponsiveSheetLayout } from '../ui/useResponsiveSheetLayout';
 import { useI18n } from '../../i18n/I18nProvider';
 
 /*
@@ -13,14 +14,15 @@ const DashboardNotificationsPanel = React.lazy(() => import('./DashboardNotifica
 
 export function LazyDashboardNotificationsPanel({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
   const { t } = useI18n();
+  const layout = useResponsiveSheetLayout();
   const [wanted, setWanted] = React.useState(isOpen);
   if (isOpen && !wanted) setWanted(true);
   if (!wanted) return null;
   return (
     <React.Suspense fallback={isOpen ? (
-      <DashboardSidePanel isOpen onClose={onClose} title={t('notifications.title')} zIndex={220}>
+      <GlassSheet isOpen onClose={onClose} title={t('notifications.title')} closeLabel={t('notifications.close')} layout={layout} zIndex={220}>
         <GlassSkeleton shape="rows" />
-      </DashboardSidePanel>
+      </GlassSheet>
     ) : null}>
       <DashboardNotificationsPanel isOpen={isOpen} onClose={onClose} />
     </React.Suspense>

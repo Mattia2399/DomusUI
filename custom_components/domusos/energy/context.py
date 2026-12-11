@@ -16,6 +16,7 @@ from ..core._values import utc_now
 from .adapter import derive_home_consumption
 from .manager import EnergyProfileManager
 from .models import EnergyModule, ModuleStatus
+from .contract import contract_state
 from .tariff import tariff_state
 
 # The A0 module fields, then the additive device detail.
@@ -72,7 +73,11 @@ async def async_energy_state(manager: EnergyProfileManager) -> dict[str, Any]:
             "home_consumption": None,
             "tariff": tariff,
         }
-    return {"configured": True, "load_error": manager.load_error, "tariff": tariff, **_thaw(context)}
+    thawed = _thaw(context)
+    # Present only with a contract power: the state of every other plant stays as it was.
+    contract = contract_state(manager.profile_v2.contract, thawed["modules"].get(EnergyModule.GRID.value))
+    extra = {"contract": contract} if contract is not None else {}
+    return {"configured": True, "load_error": manager.load_error, "tariff": tariff, **extra, **thawed}
 
 
 def _thaw(value: Any) -> Any:

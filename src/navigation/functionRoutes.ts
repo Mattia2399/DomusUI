@@ -20,7 +20,7 @@ export const WASTE_ROUTES = {
 export const FUNCTION_ROUTES: Readonly<Record<CasaFunctionId, string>> = {
   security: '/security',
   climate: '/settings/climate',
-  energy: '/consumi',
+  energy: '/consumi/energia',
   irrigation: '/irrigation',
   waste: WASTE_ROUTES.sheet,
 };
