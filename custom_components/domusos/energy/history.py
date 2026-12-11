@@ -58,8 +58,10 @@ from .meters import (
     _recorder_instance,
     energy_meter_plan,
 )
+from .cost import estimate_cost
 from .models import EnergyError, EnergyModule
 from .profile_v2 import EnergyProfileV2
+from .tariff import TariffScheme
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -570,8 +572,8 @@ class EnergyHistoryService:
             "devices": self._devices(profile, history, plan, report, changes) if include_devices else {},
             "summary": summary,
             "kpis": period_kpis(summary),
-            # A historical cost needs the tariff valid at each moment, which is not stored.
-            "cost": None,
+            # Estimated with today's tariff: the tariff of each past moment is not stored.
+            "cost": await self._cost(profile, history, series, series_parts, readable, instance, tz),
             "previous": (
                 self._previous(profile, history, previous, series, summary, series_parts, report, changes)
                 if previous is not None
@@ -579,6 +581,60 @@ class EnergyHistoryService:
             ),
             "generated_at": utc_now().isoformat(),
         }
+
+    async def _cost(
+        self,
+        profile: EnergyProfileV2,
+        history: HistoryRange,
+        series: Mapping[str, Mapping[str, Any]],
+        series_parts: Mapping[str, Mapping[str, Any] | None],
+        readable: set[str],
+        instance: Any,
+        tz: tzinfo,
+    ) -> dict[str, Any] | None:
+        """The estimated cost of the period, or None when it cannot be told."""
+        tariff = profile.tariff
+        if tariff is None or "grid_import" not in series:
+            return None
+        exports = series["grid_export"]["points"] if "grid_export" in series else None
+        hourly = history.bucket is Bucket.HOUR
+        if hourly or tariff.scheme is TariffScheme.SINGLE:
+            return estimate_cost(tariff, series["grid_import"]["points"], exports, hourly=hourly)
+        # Bands need hours: up to a month is read again hour by hour.
+        if _ts(history.end) - _ts(history.start) > (MAX_SPAN[Bucket.HOUR][1] * 24 + 1) * 3600:
+            return None
+        imports_plan = series_parts.get("grid_import") or {}
+        exports_plan = series_parts.get("grid_export") or {}
+        import_ids = [part for part in imports_plan.get("statistic_ids", ()) if part in readable]
+        export_ids = [part for part in exports_plan.get("statistic_ids", ()) if part in readable]
+        if not import_ids:
+            return None
+        try:
+            hours = resolve_range(
+                {"start": history.start.isoformat(), "end": history.end.isoformat(), "bucket": Bucket.HOUR.value},
+                dt_util.now(),
+                tz,
+                history.timezone,
+            )
+            rows = await instance.async_add_executor_job(
+                _read_statistics,
+                self.hass,
+                hours.start.astimezone(UTC),
+                (hours.end - timedelta(microseconds=1)).astimezone(UTC),
+                set(import_ids) | set(export_ids),
+                Bucket.HOUR.value,
+            )
+        except Exception:  # noqa: BLE001 - the cost is an extra: the history stands without it
+            _LOGGER.debug("Hourly energy for the cost could not be read", exc_info=True)
+            return None
+        changes = _changes(rows)
+        import_points = meter_points(hours, import_ids, changes, covered=imports_plan.get("complete", True))
+        export_points = (
+            meter_points(hours, export_ids, changes, covered=exports_plan.get("complete", True))
+            if exports is not None and export_ids
+            else None
+        )
+        return estimate_cost(tariff, import_points, export_points, hourly=True)
 
     def _collect(
         self,

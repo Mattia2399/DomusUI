@@ -20,6 +20,15 @@
   container: wx-card / size;
 }
 
+/* The section that holds it is the card itself: the corners of the cards (24 px) and no frame of its own,
+   or a light crescent shows at each corner between the sky and the ring. */
+:has(> .wx-card) {
+  border-color: transparent !important;
+  border-width: 0 !important;
+  border-radius: 24px !important;
+  background: transparent !important;
+}
+
 .wx-card[data-sky='day'] { background: var(--wx-sky-day); }
 .wx-card[data-sky='rain'] { background: var(--wx-sky-rain); }
 .wx-card[data-sky='night'] { background: var(--wx-sky-night); }

@@ -4,6 +4,7 @@ import type { Widget } from '../../types/dashboardModels';
 import { buildDeviceHealthSnapshots } from '../settings/deviceHealthModel';
 import { dashboardHouseLookups, type DashboardHouseContext } from '../../services/dashboardHouseContext';
 import { translateForLocale, type AppLocale } from '../../i18n/I18nProvider';
+import { buildIrrigationAttention, type IrrigationAttentionSnapshot } from './irrigationAttention';
 
 export type HomeAttentionSeverity = 'critical' | 'warning' | 'info';
 
@@ -13,7 +14,8 @@ export type HomeAttentionCategory =
   | 'opening'
   | 'availability'
   | 'battery'
-  | 'configuration';
+  | 'configuration'
+  | 'energy';
 
 export type HomeAttentionSource = 'ha' | 'demo';
 
@@ -31,6 +33,9 @@ export type HomeAttentionItem = {
   areaName?: string;
   activeSince?: number;
   value?: number;
+  feature?: 'irrigation' | 'mower';
+  /** Where «Vedi» goes when the item is not a device or an entity: the page of its function. */
+  route?: '/irrigation' | '/consumi/energia';
 };
 
 export type HomeAttentionArea = {
@@ -51,6 +56,7 @@ export type BuildHomeAttentionItemsOptions = {
   batteryWarningThreshold?: number;
   openingWarningMinutes?: number;
   locale?: AppLocale;
+  irrigation?: IrrigationAttentionSnapshot | null;
 };
 
 const SAFETY_DEVICE_CLASSES = new Set([
@@ -79,6 +85,7 @@ const CATEGORY_ORDER: Record<HomeAttentionCategory, number> = {
   availability: 3,
   battery: 4,
   configuration: 5,
+  energy: 6,
 };
 
 function normalize(value: unknown) {
@@ -212,6 +219,7 @@ export function buildHomeAttentionItems({
   batteryWarningThreshold = 20,
   openingWarningMinutes = 10,
   locale = 'it',
+  irrigation,
 }: BuildHomeAttentionItemsOptions): HomeAttentionItem[] {
   const t = (key: Parameters<typeof translateForLocale>[1], parameters?: Parameters<typeof translateForLocale>[2]) =>
     translateForLocale(locale, key, parameters);
@@ -243,6 +251,12 @@ export function buildHomeAttentionItems({
     emittedKeys.add(key);
     items.push(item);
   };
+  buildIrrigationAttention(irrigation, states, locale).forEach((item) => {
+    const context = item.entityId
+      ? resolveContext(item.entityId, registryByEntityId, deviceById, areaById, houseContext, house) : undefined;
+    emit({ deviceId: context?.deviceId, deviceName: context?.deviceName,
+      areaId: context?.areaId, areaName: context?.areaName, ...item });
+  });
   const deviceHealth = buildDeviceHealthSnapshots({
     connected,
     states,
@@ -336,6 +350,15 @@ export function buildHomeAttentionItems({
       areaName: context.areaName,
       activeSince,
     };
+
+    // Standard HA lawn_mower error; paused, idle and returning are normal activities.
+    if (domain === 'lawn_mower' && state === 'error') {
+      emit(createItem({ ...base, feature: 'mower', severity: 'warning', category: 'configuration',
+        title: t('attention.mowerErrorTitle', { name }), description: t('attention.mowerErrorDescription') }));
+    } else if (domain === 'lawn_mower' && state === 'unavailable') {
+      emit(createItem({ ...base, feature: 'mower', severity: 'warning', category: 'availability',
+        title: t('attention.unreachableTitle', { name }), description: t('attention.unavailableDescription') }));
+    }
 
     if (domain === 'binary_sensor' && SAFETY_DEVICE_CLASSES.has(deviceClass) && ACTIVE_BINARY_STATES.has(state)) {
       const safetyLabel =

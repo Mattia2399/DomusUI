@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { BatteryLow, BellRing, DoorOpen, EyeOff, LockKeyhole, ShieldAlert, WifiOff, Wrench } from 'lucide-react';
+import { BatteryLow, BellRing, DoorOpen, EyeOff, Gauge, LockKeyhole, ShieldAlert, WifiOff, Wrench } from 'lucide-react';
 import { GlassList } from '../ui/GlassList';
 import { GlassListRow, type GlassListTone } from '../ui/GlassListRow';
 import { GlassSheet } from '../ui/GlassSheet';
@@ -7,11 +7,12 @@ import { GlassSwitch } from '../ui/GlassSwitch';
 import { useI18n } from '../../i18n/I18nProvider';
 import type { HomeAttentionCategory } from '../homeAttention/homeAttentionEngine';
 import type { HomeAttentionPreferences } from '../homeAttention/homeAttentionPreferences';
+import type { DashboardRuntimeMode } from '../../security/dashboardAccess';
 
 /*
  * Impostazioni › Avvisi (impostazioni.html, "attention"): what the Centro attenzione shows at the top of the
  * Dashboard. Only the kinds of alert and the thresholds that exist (homeAttentionPreferences); they are
- * kept in this browser, so the page says it (the shared version is a point of the roadmap).
+ * saved in the signed-in user's Profile Core; Demo stays in this browser.
  */
 
 const BATTERY_VALUES = [10, 15, 20, 25, 30] as const;
@@ -28,13 +29,22 @@ export type SettingsHouseAttentionPageProps = {
   onReset: () => void;
   suppressedCount?: number;
   onClearSuppressions?: () => void;
+  runtimeMode?: DashboardRuntimeMode;
+  status?: 'loading' | 'ready' | 'saving' | 'error';
+  error?: string | null;
+  onRetry?: () => void;
+  legacyAvailable?: boolean;
+  onImportLegacy?: () => void;
 };
 
-export function SettingsHouseAttentionPage({ preferences, onChange, onReset, suppressedCount = 0, onClearSuppressions }: SettingsHouseAttentionPageProps) {
+export function SettingsHouseAttentionPage({ preferences, onChange, onReset, suppressedCount = 0, onClearSuppressions,
+  runtimeMode = 'real', status = 'ready', error, onRetry, legacyAvailable = false, onImportLegacy,
+}: SettingsHouseAttentionPageProps) {
   const { t } = useI18n();
   const [sheet, setSheet] = useState<'battery' | 'opening' | null>(null);
   const on = preferences.enabled;
-  const device = t('settings.house.attention.thisDevice');
+  const device = t(runtimeMode === 'demo' ? 'attention.preferences.demo' : 'attention.preferences.account');
+  const disabled = status !== 'ready';
 
   const rows: Array<{ id: HomeAttentionCategory; title: string; note: string; icon: ReactNode; tone?: GlassListTone }> = [
     { id: 'security', title: t('settings.house.attention.security'), note: t('settings.attention.category.security.description'), icon: <LockKeyhole size={17} />, tone: 'security' },
@@ -54,6 +64,7 @@ export function SettingsHouseAttentionPage({ preferences, onChange, onReset, sup
       tone: 'energy',
     },
     { id: 'availability', title: t('settings.house.attention.availability'), note: t('settings.attention.category.availability.description'), icon: <WifiOff size={17} /> },
+    { id: 'energy', title: t('settings.house.attention.energy'), note: t('settings.house.attention.energyNote'), icon: <Gauge size={17} />, tone: 'energy' },
     { id: 'configuration', title: t('settings.attention.category.configuration.title'), note: t('settings.attention.category.configuration.description'), icon: <Wrench size={17} />, tone: 'tool' },
   ];
 
@@ -70,13 +81,30 @@ export function SettingsHouseAttentionPage({ preferences, onChange, onReset, sup
 
   return (
     <div className="flex flex-col gap-[22px]" data-testid="settings-attention">
+      {status !== 'ready' || error ? (
+        <div role={error ? 'alert' : 'status'}>
+          <GlassList ariaLabel={t('attention.preferences.sync')}>
+            <GlassListRow
+              title={t(status === 'saving' ? 'attention.preferences.saving' : error ? 'attention.preferences.failed' : 'attention.preferences.loading')}
+              note={error ? t(error === 'revision_conflict' ? 'attention.preferences.conflict' : 'attention.preferences.retryNote') : undefined}
+              action={error && onRetry ? { label: t('attention.preferences.retry'), onPress: onRetry } : undefined}
+            />
+          </GlassList>
+        </div>
+      ) : null}
+      {legacyAvailable && onImportLegacy ? (
+        <GlassList ariaLabel={t('attention.preferences.import')}>
+          <GlassListRow title={t('attention.preferences.import')} note={t('attention.preferences.importNote')}
+            disabled={disabled} action={{ label: t('attention.preferences.importAction'), onPress: onImportLegacy }} />
+        </GlassList>
+      ) : null}
       <GlassList ariaLabel={t('settings.attention.show')} footer={on ? t('settings.attention.showDescription') : t('settings.attention.disabledDescription')}>
         <GlassListRow
           title={t('settings.attention.show')}
           icon={<BellRing size={17} />}
           iconShape="square"
           tone="accent"
-          value={<GlassSwitch checked={on} label={t('settings.attention.show')} onChange={(enabled) => onChange((current) => ({ ...current, enabled }))} />}
+          value={<GlassSwitch disabled={disabled} checked={on} label={t('settings.attention.show')} onChange={(enabled) => onChange((current) => ({ ...current, enabled }))} />}
         />
       </GlassList>
 
@@ -97,7 +125,7 @@ export function SettingsHouseAttentionPage({ preferences, onChange, onReset, sup
               <GlassSwitch
                 checked={preferences.categories[row.id]}
                 label={row.title}
-                disabled={!on}
+                disabled={disabled || !on}
                 onChange={(checked) => setCategory(row.id, checked)}
               />
             }
@@ -113,7 +141,7 @@ export function SettingsHouseAttentionPage({ preferences, onChange, onReset, sup
           tone="energy"
           value={percentLabel(preferences.batteryWarningThreshold, t)}
           opens
-          disabled={!on || !preferences.categories.battery}
+          disabled={disabled || !on || !preferences.categories.battery}
           onPress={() => setSheet('battery')}
         />
         <GlassListRow
@@ -123,7 +151,7 @@ export function SettingsHouseAttentionPage({ preferences, onChange, onReset, sup
           tone="warning"
           value={minutesLabel(preferences.openingWarningMinutes, t)}
           opens
-          disabled={!on || !preferences.categories.opening}
+          disabled={disabled || !on || !preferences.categories.opening}
           onPress={() => setSheet('opening')}
         />
       </GlassList>
@@ -132,13 +160,13 @@ export function SettingsHouseAttentionPage({ preferences, onChange, onReset, sup
         {suppressedCount > 0 && onClearSuppressions ? (
           <GlassListRow
             title={t('settings.attention.snoozed')}
-            note={suppressedCount === 1 ? t('settings.attention.snoozedOne') : t('settings.attention.snoozedMany', { count: suppressedCount })}
+            note={`${suppressedCount === 1 ? t('settings.attention.snoozedOne') : t('settings.attention.snoozedMany', { count: suppressedCount })} ${t('attention.preferences.snoozeLocal')}`}
             icon={<EyeOff size={17} />}
             iconShape="square"
             action={{ label: t('settings.attention.showAgain'), onPress: onClearSuppressions }}
           />
         ) : null}
-        <GlassListRow command title={t('settings.attention.restoreRecommended')} onPress={onReset} />
+        <GlassListRow disabled={disabled} command title={t('settings.attention.restoreRecommended')} onPress={onReset} />
       </GlassList>
 
       <GlassSheet
@@ -148,7 +176,7 @@ export function SettingsHouseAttentionPage({ preferences, onChange, onReset, sup
       >
         <GlassList ariaLabel={sheet === 'battery' ? t('settings.house.attention.batteryThreshold') : t('settings.house.attention.openingThreshold')} footer={device}>
           {sheetChoices.map((choice) => (
-            <GlassListRow key={choice.value} role="radio" title={choice.label} selected={choice.selected} onPress={() => choose(choice.value)} />
+            <GlassListRow disabled={disabled} key={choice.value} role="radio" title={choice.label} selected={choice.selected} onPress={() => choose(choice.value)} />
           ))}
         </GlassList>
       </GlassSheet>

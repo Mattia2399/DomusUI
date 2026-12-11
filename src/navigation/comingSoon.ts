@@ -4,7 +4,7 @@
  * set up or run. When an engine arrives, its entry turns false here and its pages come back.
  */
 export const COMING_SOON = {
-  energy: true,
+  energy: false,
   climate: false,
   automations: true,
 } as const;

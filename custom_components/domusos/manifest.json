@@ -1,14 +1,24 @@
 {
   "domain": "domusos",
   "name": "Domus UI",
-  "after_dependencies": ["energy", "recorder"],
-  "codeowners": ["@Mattia2399"],
+  "after_dependencies": [
+    "energy",
+    "recorder"
+  ],
+  "codeowners": [
+    "@Mattia2399"
+  ],
   "config_flow": true,
-  "dependencies": ["calendar", "frontend", "http", "panel_custom"],
+  "dependencies": [
+    "calendar",
+    "frontend",
+    "http",
+    "panel_custom"
+  ],
   "documentation": "https://github.com/Mattia2399/DomusUI",
   "integration_type": "service",
   "iot_class": "local_push",
   "issue_tracker": "https://github.com/Mattia2399/DomusUI/issues",
   "single_config_entry": true,
-  "version": "1.6.2-beta.2"
+  "version": "1.6.2-beta.3"
 }

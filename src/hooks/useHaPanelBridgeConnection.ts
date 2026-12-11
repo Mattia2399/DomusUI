@@ -238,6 +238,7 @@ export const HA_PANEL_ALLOWED_API_TYPES = new Set([
   'domusos/device_timers/cancel_timer',
   'domusos/energy/get_state',
   'domusos/energy/get_history',
+  'domusos/energy/get_appliances',
   'domusos/energy/discover',
   'domusos/energy/get_profile',
   'domusos/energy/save_profile',
@@ -360,6 +361,9 @@ export function isValidEnergyMessage(message: Record<string, unknown>) {
       && (!('include_devices' in message) || typeof message.include_devices === 'boolean')
       && (!('compare' in message) || message.compare === 'previous');
   }
+  if (message.type === 'domusos/energy/get_appliances') {
+    return hasExactKeys(message, ['type', 'days']) && (message.days === 7 || message.days === 30);
+  }
   if (message.type !== 'domusos/energy/save_profile') {
     return Object.keys(message).every((key) => key === 'type');
   }
@@ -425,9 +429,9 @@ export function isValidProfileMessage(message: Record<string, unknown>) {
   const { profile, expected_revision: revision } = message;
   if (!hasExactKeys(message, ['type', 'expected_revision', 'profile'])
     || typeof revision !== 'number' || !Number.isInteger(revision) || revision < 0
-    || !isRecord(profile) || !Object.keys(profile).every((key) => PROFILE_SELF_KEYS.includes(key))
-    || !isRecord(profile.notifications) || !hasExactKeys(profile.notifications, ['enabled'])
-    || typeof profile.notifications.enabled !== 'boolean'
+    || !isRecord(profile) || !Object.keys(profile).length || !Object.keys(profile).every((key) => PROFILE_SELF_KEYS.includes(key))
+    || ('notifications' in profile && (!isRecord(profile.notifications)
+      || !hasExactKeys(profile.notifications, ['enabled']) || typeof profile.notifications.enabled !== 'boolean'))
     || ('preferences' in profile && !isRecord(profile.preferences))
     || ('personal_devices' in profile && !Array.isArray(profile.personal_devices))) {
     return false;

@@ -14,10 +14,12 @@ import {
   WifiOff,
   Wrench,
   type LucideIcon,
+  Gauge,
 } from 'lucide-react';
 import { GlassNotice } from '../ui/GlassNotice';
 import { GlassList } from '../ui/GlassList';
 import { GlassSheet } from '../ui/GlassSheet';
+import { useResponsiveSheetLayout } from '../ui/useResponsiveSheetLayout';
 import type { GlassListTone } from '../ui/GlassListRow';
 import type { HaDeviceRegistryEntry, HaEntityRegistryEntry } from '../../services/haRegistryPresentation';
 import type { MockEntityStateMap } from '../../types/ha';
@@ -35,10 +37,14 @@ import {
   type HomeAttentionSnoozePreset,
 } from './homeAttentionSuppressions';
 import { useHomeAttentionItems } from './useHomeAttentionItems';
+import { useEnergyAttentionItem, type EnergyAttentionContext } from './energyAttention';
 import { useI18n } from '../../i18n/I18nProvider';
 import './homeAttention.css';
+import { useIrrigationAttention, type IrrigationAttentionConnection } from './useIrrigationAttention';
+import { functionLookOf } from '../../navigation/functionIcons';
+import { useCan } from '../../security/AccessControlProvider';
 
-type HomeAttentionCenterProps = {
+type HomeAttentionCenterProps = IrrigationAttentionConnection & {
   runtimeMode: 'real' | 'demo';
   connected: boolean;
   states: MockEntityStateMap;
@@ -48,6 +54,8 @@ type HomeAttentionCenterProps = {
   houseContext?: DashboardHouseContext | null;
   widgets?: Widget[];
   onOpenItem?: (item: HomeAttentionItem) => void;
+  /** The Energy of the home, for the warning of the meter; absent in the Demo. */
+  energy?: EnergyAttentionContext;
 };
 
 /* Red for danger, orange for what to check, grey for the upkeep (centro-attenzione.html). */
@@ -68,32 +76,15 @@ const CATEGORY_ICON: Record<HomeAttentionCategory, LucideIcon> = {
   availability: WifiOff,
   battery: BatteryLow,
   configuration: Wrench,
+  energy: Gauge,
 };
 
 const SEVERITY_ORDER: HomeAttentionSeverity[] = ['critical', 'warning', 'info'];
 const SNOOZE_OPTIONS: HomeAttentionSnoozePreset[] = ['hour', 'evening', 'tomorrow'];
 const TOAST_MS = 4000;
 
-/** The sheet of a phone, a window on a tablet, the column at the right from 1024 px (DESIGN.md). */
-function useSheetLayout(): 'sheet' | 'window' | 'column' {
-  const read = (): 'sheet' | 'window' | 'column' => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return 'sheet';
-    if (window.matchMedia('(min-width: 1024px)').matches) return 'column';
-    return window.matchMedia('(min-width: 761px)').matches ? 'window' : 'sheet';
-  };
-  const [layout, setLayout] = useState(read);
-  useEffect(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return undefined;
-    const lists = [window.matchMedia('(min-width: 1024px)'), window.matchMedia('(min-width: 761px)')];
-    const update = () => setLayout(read());
-    lists.forEach((list) => list.addEventListener?.('change', update));
-    return () => lists.forEach((list) => list.removeEventListener?.('change', update));
-  }, []);
-  return layout;
-}
-
 function AttentionIcon({ item }: { item: HomeAttentionItem }) {
-  const Icon = CATEGORY_ICON[item.category] ?? ShieldAlert;
+  const Icon = item.feature ? functionLookOf(item.feature).icon : CATEGORY_ICON[item.category] ?? ShieldAlert;
   return <Icon size={17} strokeWidth={2.2} />;
 }
 
@@ -102,6 +93,7 @@ function useItemNote() {
   const { t } = useI18n();
   return (item: HomeAttentionItem, now: number) => {
     const where = item.areaName || item.deviceName;
+    if (item.feature) return [where, item.description].filter(Boolean).join(' · ');
     const duration = formatHomeAttentionDuration(item.activeSince, now);
     const detail = item.category === 'battery' && typeof item.value === 'number'
       ? `${Math.round(item.value)}%`
@@ -127,14 +119,16 @@ function AttentionMoreMenu({
   onIgnore: () => void;
 }) {
   const { t } = useI18n();
+  const [, refreshMenu] = useState(0);
+  const menuNow = Date.now();
   const snoozeLabels: Record<HomeAttentionSnoozePreset, string> = {
     hour: t('attention.snooze.hour'),
-    evening: t('attention.snooze.evening'),
+    evening: t(new Date(menuNow).getHours() >= 20 ? 'attention.snooze.nextEvening' : 'attention.snooze.evening'),
     tomorrow: t('attention.snooze.tomorrow'),
   };
   return (
     <Menu>
-      <MenuButton className="attention-more" aria-label={t('attention.more.aria', { title: item.title })}>
+      <MenuButton className="attention-more" onClick={() => refreshMenu((count) => count + 1)} aria-label={t('attention.more.aria', { title: item.title })}>
         <MoreHorizontal size={18} strokeWidth={2.2} aria-hidden="true" />
       </MenuButton>
       <Transition
@@ -198,7 +192,9 @@ function AttentionRow({
 }) {
   const { t } = useI18n();
   const tone = SEVERITY_TONE[item.severity];
-  const canOpen = Boolean(onOpen && (item.entityId || item.deviceId));
+  const canInspectMower = useCan('system.manage');
+  const canOpen = Boolean(onOpen && (item.route || item.entityId || item.deviceId))
+    && (item.feature !== 'mower' || canInspectMower);
   // Danger is never snoozed nor hidden: it stays until it passes.
   const canSuppress = item.severity !== 'critical';
   const body = (
@@ -256,14 +252,20 @@ export function HomeAttentionCenter({
   houseContext,
   widgets = [],
   onOpenItem,
+  onCallApi,
+  onSubscribeApi,
+  energy,
 }: HomeAttentionCenterProps) {
   const { t } = useI18n();
   const [isOpen, setIsOpen] = useState(false);
   const [toast, setToast] = useState<AttentionToast | null>(null);
   const toastTimer = useRef<number | undefined>(undefined);
-  const layout = useSheetLayout();
+  const layout = useResponsiveSheetLayout();
   const noteOf = useItemNote();
+  const irrigation = useIrrigationAttention({ runtimeMode, connected, onCallApi, onSubscribeApi });
+  const energyItem = useEnergyAttentionItem(energy);
   const { candidateItems, items, now, suppressItem, restoreItem, pruneSuppressions } = useHomeAttentionItems({
+    extraItems: energyItem,
     runtimeMode,
     connected,
     states,
@@ -272,6 +274,7 @@ export function HomeAttentionCenter({
     areas,
     houseContext,
     widgets,
+    irrigation,
   });
 
   useEffect(() => {
@@ -326,7 +329,7 @@ export function HomeAttentionCenter({
     onOpenItem?.(item);
   };
   const handleSnooze = (item: HomeAttentionItem, preset: HomeAttentionSnoozePreset) => {
-    suppressItem(item, 'snooze', resolveHomeAttentionSnoozeUntil(preset, now));
+    suppressItem(item, 'snooze', resolveHomeAttentionSnoozeUntil(preset));
     showToast(t('attention.toast.snoozed'), item.id);
   };
   const handleIgnore = (item: HomeAttentionItem) => {

@@ -64,6 +64,7 @@ const WasteCalendarPage = React.lazy(() => import('./waste/WasteCalendarPage'));
 // The guided setup of the Climate opens over Casa (DESIGN.md §5), loaded only then.
 const ClimateSetupFromCasa = React.lazy(() => import('../climate/setup/ClimateSetupFromCasa'));
 const IrrigationSetupFromCasa = React.lazy(() => import('../../components/apps/irrigation/setup/IrrigationSetupFromCasa'));
+const EnergySetupFromCasa = React.lazy(() => import('../consumi/energy/setup/EnergySetupFromCasa'));
 // «Ripristina» after «Ricomincia da zero», in the sheet that presents the function.
 const FunctionIntroRestore = React.lazy(() =>
   import('../../components/functionReset/FunctionResetSection').then((module) => ({ default: module.FunctionIntroRestore })),
@@ -135,6 +136,7 @@ export function CasaPage({ haConnected, haStates, onCallApi, onNavigate, navigat
   const [intro, setIntro] = React.useState<CasaFunctionId | null>(null);
   const [climateSetup, setClimateSetup] = React.useState(false);
   const [irrigationSetup, setIrrigationSetup] = React.useState(false);
+  const [energySetup, setEnergySetup] = React.useState(false);
   // The last one presented stays drawn while its sheet closes.
   const [shownIntro, setShownIntro] = React.useState<CasaFunctionId | null>(null);
   const present = (id: CasaFunctionId) => {
@@ -169,9 +171,10 @@ export function CasaPage({ haConnected, haStates, onCallApi, onNavigate, navigat
   // The page of a Climate without rooms sends here: its guided setup opens over Casa.
   const wantedSetup = query.get('configure');
   React.useEffect(() => {
-    if (wantedSetup !== 'climate' && wantedSetup !== 'irrigation') return;
+    if (wantedSetup !== 'climate' && wantedSetup !== 'irrigation' && wantedSetup !== 'energy') return;
     if (wantedSetup === 'climate' && canConfigure('climate')) setClimateSetup(true);
     if (wantedSetup === 'irrigation' && canConfigure('irrigation')) setIrrigationSetup(true);
+    if (wantedSetup === 'energy' && canConfigure('energy')) setEnergySetup(true);
     onNavigate('/casa', { replace: true });
     // Once for each address that asks it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -211,6 +214,7 @@ export function CasaPage({ haConnected, haStates, onCallApi, onNavigate, navigat
     // The guided setup opens over Casa: no page under it, and closed it leaves Casa as it was.
     if (id === 'climate') setClimateSetup(true);
     else if (id === 'irrigation') setIrrigationSetup(true);
+    else if (id === 'energy') setEnergySetup(true);
     else if (id === 'waste') setSub('waste');
     else open(CASA_FUNCTIONS.find((fn) => fn.id === id)!.setupRoute);
   };
@@ -330,20 +334,18 @@ export function CasaPage({ haConnected, haStates, onCallApi, onNavigate, navigat
             onConfigure={() => configure(introFn.id)}
             laterLabel={t('casa.intro.later')}
           >
-            {introFn.id !== 'energy' ? (
-              <React.Suspense fallback={null}>
-                <FunctionIntroRestore
-                  key={introFn.id}
-                  fn={introFn.id}
-                  callApi={onCallApi}
-                  onRestored={() => {
-                    setIntro(null);
-                    core.retry();
-                    void waste.load();
-                  }}
-                />
-              </React.Suspense>
-            ) : null}
+            <React.Suspense fallback={null}>
+              <FunctionIntroRestore
+                key={introFn.id}
+                fn={introFn.id}
+                callApi={onCallApi}
+                onRestored={() => {
+                  setIntro(null);
+                  core.retry();
+                  void waste.load();
+                }}
+              />
+            </React.Suspense>
           </GlassIntroSheet>
         ) : null}
       </SubPage>
@@ -452,6 +454,20 @@ export function CasaPage({ haConnected, haStates, onCallApi, onNavigate, navigat
             onStarted={() => {
               setIrrigationSetup(false);
               open(CASA_FUNCTIONS.find((fn) => fn.id === 'irrigation')!.route);
+            }}
+          />
+        </React.Suspense>
+      ) : null}
+      {energySetup ? (
+        <React.Suspense fallback={null}>
+          <EnergySetupFromCasa
+            callApi={onCallApi}
+            states={haStates}
+            onClose={() => setEnergySetup(false)}
+            onStarted={() => {
+              setEnergySetup(false);
+              core.retry();
+              open(CASA_FUNCTIONS.find((fn) => fn.id === 'energy')!.route);
             }}
           />
         </React.Suspense>

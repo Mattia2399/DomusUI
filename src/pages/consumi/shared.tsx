@@ -1,6 +1,6 @@
 import React from 'react';
 import { FlaskConical } from 'lucide-react';
-import NestedPageHeader from '../../components/ui/NestedPageHeader';
+import { PageHeader, PageHeaderChip } from '../../components/ui/PageHeader';
 import { useConsumptionCopy } from '../../i18n/consumptionCopy';
 
 export type IntervalKey = '24H' | '7G' | '30G';
@@ -35,28 +35,29 @@ export function DetailScaffold({
   subtitle?: string;
   showBeta?: boolean;
   trailing?: React.ReactNode;
-  /** Children own the layout: no padding, and the header overlays a mobile hero. */
+  /** Children own the layout: no padding. */
   bleed?: boolean;
 }) {
   const { c } = useConsumptionCopy();
-  const scrollContainerRef = React.useRef<HTMLDivElement>(null);
+  const titleRef = React.useRef<HTMLHeadingElement>(null);
+  React.useEffect(() => {
+    titleRef.current?.focus({ preventScroll: true });
+  }, [title]);
 
   return (
-    <div ref={scrollContainerRef} className="h-full w-full overflow-y-auto" data-scroll-root>
-      <NestedPageHeader
+    <div className="h-full w-full overflow-y-auto" data-scroll-root>
+      <PageHeader
+        subpage
         title={title}
-        subtitle={subtitle ?? c('Analisi consumi e andamento')}
-        backLabel={c('Consumi')}
-        backAriaLabel={c('Torna a Consumi')}
+        titleRef={titleRef}
+        detail={subtitle ?? c('Analisi consumi e andamento')}
+        backLabel={c('Torna a Consumi')}
         onBack={onBack}
-        scrollContainerRef={scrollContainerRef}
-        overlay={bleed}
-        trailing={trailing ?? (showBeta ? (
-          <span className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] px-3 text-[10px] font-semibold uppercase tracking-[0.13em] text-[color:var(--ui-text-secondary)]">
-            <FlaskConical size={13} />
-            <span className="hidden sm:inline">{c('Anteprima beta')}</span>
-            <span className="sm:hidden">{c('Beta')}</span>
-          </span>
+        className="sticky top-0 z-40"
+        tools={trailing ?? (showBeta ? (
+          <PageHeaderChip icon={<FlaskConical />}>
+            {c('Beta')}
+          </PageHeaderChip>
         ) : undefined)}
       />
 

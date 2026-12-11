@@ -27,7 +27,7 @@ const STEP_MS = 700;
 const DONE_MS = 1600;
 
 function stepsOf(copy: FunctionResetCopy, fn: ResettableFunction): string[] {
-  const stop = fn === 'waste' ? [] : [copy(`step.stop.${fn}` as FunctionResetCopyKey)];
+  const stop = fn === 'waste' || fn === 'energy' ? [] : [copy(`step.stop.${fn}` as FunctionResetCopyKey)];
   return [...stop, copy('step.copy'), copy('step.clear')];
 }
 

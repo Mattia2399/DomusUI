@@ -1,7 +1,9 @@
 import React from 'react';
 import { BarChart3, CalendarDays, Droplets, Euro, Flame, ShieldAlert, Zap, type LucideIcon } from 'lucide-react';
 import type { ConsumptionDashboardData, ConsumptionEntityConfig } from '../hooks/useConsumptionConfig';
-import type { EnergyPageContext } from './consumi/energy/useEnergyCore';
+import { useEnergyCore, type EnergyPageContext } from './consumi/energy/useEnergyCore';
+import { EnergiaDetailView } from './consumi/EnergiaDetail';
+import { energyNow } from './consumi/energy/energyPageModel';
 import { PageFrame, type PageFunction } from '../components/ui/PageFrame';
 import { PageHeader } from '../components/ui/PageHeader';
 import { PageStateLine } from '../components/ui/PageStateLine';
@@ -42,15 +44,15 @@ type ConsumiSource = {
 };
 
 /** Whether a source works: `soon` until its engine exists, `live` with it (docs/design/app/consumi.html, "Domani"). */
-export type ConsumiSourceState = 'soon' | 'live';
+export type ConsumiSourceState = 'soon' | 'setup' | 'live';
 
 /**
  * What a source says. Live: its total of today, under its name. Its value of now (at the right) and the
  * chart of the day (under it) come with the engine; nothing is read from Domus Energy until then.
  */
-export type ConsumiSourceReading = { state: 'soon' } | { state: 'live'; today: string };
+export type ConsumiSourceReading = { state: 'soon' } | { state: 'setup' } | { state: 'live'; today: string };
 
-/** Today: none has its engine (decided 2026-11-27 and 2026-11-30). */
+/** Without Home Assistant (and in the Demo) none has its engine: Energia comes with the engine of the house (2026-12-11). */
 export const CONSUMI_READINGS: Readonly<Record<ConsumiSourceId, ConsumiSourceReading>> = {
   energy: { state: 'soon' },
   water: { state: 'soon' },
@@ -90,7 +92,7 @@ export function consumiSourceOfRoute(route: string | undefined): ConsumiSourceId
  * opens the sheet that presents it, with "Disponibile presto" off (REGOLE-app.md §6). Never "Da
  * configurare": there is nothing to set up.
  */
-export function Consumi({ suppressBrowserNavigation = false, navigationRoute, onDetailViewChange, onNavigate, readings: given }: Props) {
+export function Consumi({ suppressBrowserNavigation = false, navigationRoute, onDetailViewChange, onNavigate, readings: given, energy }: Props) {
   const c = useConsumiCopy();
   const { locale } = useI18n();
   const inBar = useInNavigationBar('consumi');
@@ -104,6 +106,10 @@ export function Consumi({ suppressBrowserNavigation = false, navigationRoute, on
     return () => window.removeEventListener('popstate', follow);
   }, [suppressBrowserNavigation]);
   const routed = consumiSourceOfRoute(suppressBrowserNavigation ? navigationRoute : browserPath);
+  // Energia has its engine: its page opens at /consumi/energia when Home Assistant is connected.
+  const energyCore = useEnergyCore(energy);
+  const energyLive = energyCore.live;
+  const energyPage = routed === 'energy' && energyLive;
   const [open, setOpen] = React.useState<ConsumiSourceId | null>(routed);
   // The last one presented stays drawn while its sheet closes.
   const [shown, setShown] = React.useState<ConsumiSourceId | null>(routed);
@@ -115,10 +121,10 @@ export function Consumi({ suppressBrowserNavigation = false, navigationRoute, on
 
   // An address of a source (/consumi/acqua) opens its sheet, once for each address that asks it.
   React.useEffect(() => {
-    if (!routed) return;
+    if (!routed || (routed === 'energy' && energyLive)) return;
     setShown(routed);
     setOpen(routed);
-  }, [routed]);
+  }, [routed, energyLive]);
 
   const present = (id: ConsumiSourceId) => {
     setShown(id);
@@ -140,10 +146,38 @@ export function Consumi({ suppressBrowserNavigation = false, navigationRoute, on
   const source = shown ? CONSUMI_SOURCES.find((entry) => entry.id === shown) ?? null : null;
   const key = (suffix: string) => `${shown}.${suffix}` as ConsumiCopyKey;
 
-  const readings = { ...CONSUMI_READINGS, ...given };
+  const go = (path: string, replace = false) => {
+    if (onNavigate) onNavigate(path, replace ? { replace: true } : undefined);
+    else if (!suppressBrowserNavigation && typeof window !== 'undefined') {
+      window.history[replace ? 'replaceState' : 'pushState'](window.history.state, '', path);
+      setBrowserPath(path);
+    }
+  };
+  const energyReading: ConsumiSourceReading | null = !energyLive || !energyCore.state
+    ? null
+    : !energyCore.state.configured
+      ? { state: 'setup' }
+      : (() => {
+          const total = energyNow(energyCore.state).total;
+          return { state: 'live', today: total === null ? c('live.ready') : c('live.now', { kw: new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(total) }) };
+        })();
+  const readings = { ...CONSUMI_READINGS, ...(energyReading ? { energy: energyReading } : {}), ...given };
+
+  if (energyPage) {
+    return (
+      <EnergiaDetailView
+        onBack={() => go('/consumi')}
+        onConfigure={() => go('/casa?configure=energy')}
+        onReset={() => go('/casa')}
+        energy={energy}
+        energyCore={energyCore}
+      />
+    );
+  }
   const nameOf = (id: ConsumiSourceId) => c(`${id}.name` as ConsumiCopyKey);
   const live = CONSUMI_SOURCES.filter((entry) => readings[entry.id].state === 'live');
   const soon = CONSUMI_SOURCES.filter((entry) => readings[entry.id].state === 'soon');
+  const setup = CONSUMI_SOURCES.filter((entry) => readings[entry.id].state === 'setup');
   const list = (ids: readonly ConsumiSourceId[]) => {
     const names = ids.map(nameOf);
     try {
@@ -153,9 +187,10 @@ export function Consumi({ suppressBrowserNavigation = false, navigationRoute, on
     }
   };
   // "In arrivo con un prossimo aggiornamento", or "Energia attiva · acqua e gas in arrivo" (consumi.html).
-  const stateText = live.length
+  const stateText = live.length || setup.length
     ? [
-        live.length === 1 ? c('state.liveOne', { name: nameOf(live[0].id) }) : c('state.liveMany', { names: list(live.map((entry) => entry.id)) }),
+        live.length === 0 ? null : live.length === 1 ? c('state.liveOne', { name: nameOf(live[0].id) }) : c('state.liveMany', { names: list(live.map((entry) => entry.id)) }),
+        setup.length ? c('state.setupOne', { name: list(setup.map((entry) => entry.id)) }) : null,
         soon.length ? c('state.soonRest', { names: list(soon.map((entry) => entry.id)).toLocaleLowerCase(locale) }) : null,
       ]
         .filter(Boolean)
@@ -176,7 +211,7 @@ export function Consumi({ suppressBrowserNavigation = false, navigationRoute, on
         />
 
         {/* Until one source works, the page says what will come here. */}
-        {live.length === 0 ? (
+        {live.length === 0 && setup.length === 0 ? (
           <GlassInvite
             title={c('invite.title')}
             text={c('invite.text')}
@@ -203,13 +238,13 @@ export function Consumi({ suppressBrowserNavigation = false, navigationRoute, on
                 <GlassFeatureRow
                   key={entry.id}
                   title={name}
-                  status={reading.state === 'live' ? reading.today : c('soon.status')}
+                  status={reading.state === 'live' ? reading.today : reading.state === 'setup' ? c('setup.status') : c('soon.status')}
                   icon={<Icon size={19} strokeWidth={2.2} />}
                   tone={entry.id}
                   soft={reading.state === 'soon'}
                   ariaLabel={reading.state === 'live' ? `${name}, ${reading.today}` : c('open', { name })}
-                  // A live source will open its page, which comes with its engine; until then its sheet.
-                  onPress={() => present(entry.id)}
+                  // A live source opens its page; one to set up or still coming opens the sheet that presents it.
+                  onPress={() => (reading.state === 'live' ? go(entry.route) : present(entry.id))}
                 />
               );
             })}
@@ -231,9 +266,12 @@ export function Consumi({ suppressBrowserNavigation = false, navigationRoute, on
             title: c(key(`p${index + 1}`)),
             text: c(key(`p${index + 1}Text`)),
           }))}
-          configureLabel={c('soon')}
-          configureDisabled
-          onConfigure={() => undefined}
+          configureLabel={readings[source.id].state === 'setup' ? c('configure') : c('soon')}
+          configureDisabled={readings[source.id].state !== 'setup' || !energy?.canManage}
+          onConfigure={() => {
+            setOpen(null);
+            go('/casa?configure=energy');
+          }}
           laterLabel={c('close')}
         />
       ) : null}
