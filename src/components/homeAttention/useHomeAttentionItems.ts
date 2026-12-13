@@ -7,6 +7,7 @@ import type { DashboardHouseContext } from '../../services/dashboardHouseContext
 import { buildHomeAttentionItems, type HomeAttentionArea, type HomeAttentionItem } from './homeAttentionEngine';
 import { useHomeAttentionPreferences } from './homeAttentionPreferences';
 import { isHomeAttentionItemSuppressed, useHomeAttentionSuppressions } from './homeAttentionSuppressions';
+import type { IrrigationAttentionSnapshot } from './irrigationAttention';
 
 export type UseHomeAttentionItemsOptions = {
   runtimeMode: 'real' | 'demo';
@@ -17,8 +18,11 @@ export type UseHomeAttentionItemsOptions = {
   areas?: HomeAttentionArea[];
   houseContext?: DashboardHouseContext | null;
   widgets?: Widget[];
+  irrigation?: IrrigationAttentionSnapshot | null;
   /** Skip the work while nothing shows the items. */
   enabled?: boolean;
+  /** Items the functions add (the meter of Energia), filtered like the others. */
+  extraItems?: HomeAttentionItem[];
 };
 
 const EMPTY: HomeAttentionItem[] = [];
@@ -36,25 +40,47 @@ export function useHomeAttentionItems({
   areas = [],
   houseContext,
   widgets = [],
+  irrigation,
   enabled = true,
+  extraItems = EMPTY,
 }: UseHomeAttentionItemsOptions) {
   const { locale } = useI18n();
   const [now, setNow] = useState(() => Date.now());
   const { preferences } = useHomeAttentionPreferences(runtimeMode);
   const suppressionState = useHomeAttentionSuppressions(runtimeMode);
   const { suppressions } = suppressionState;
+  const nextExpiry = suppressions.reduce((earliest, entry) =>
+    entry.mode === 'snooze' && entry.until ? Math.min(earliest, entry.until) : earliest,
+  Number.POSITIVE_INFINITY);
 
   useEffect(() => {
     if (!enabled) return undefined;
-    setNow(Date.now());
-    const interval = window.setInterval(() => setNow(Date.now()), 60_000);
-    return () => window.clearInterval(interval);
-  }, [enabled]);
+    const refresh = () => setNow(Date.now());
+    const onVisible = () => { if (document.visibilityState === 'visible') refresh(); };
+    let minuteTimer: number;
+    const tick = () => {
+      refresh();
+      minuteTimer = window.setTimeout(tick, 60_000 - (Date.now() % 60_000));
+    };
+    tick();
+    // Resume exactly at a snooze deadline, including between minute ticks.
+    const deadline = Number.isFinite(nextExpiry)
+      ? window.setTimeout(refresh, Math.max(0, Math.min(nextExpiry - Date.now(), 2_147_483_647)))
+      : undefined;
+    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.clearTimeout(minuteTimer);
+      window.clearTimeout(deadline);
+      window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [enabled, nextExpiry]);
 
   const candidateItems = useMemo(
     () =>
       enabled && preferences.enabled
-        ? buildHomeAttentionItems({
+        ? [...buildHomeAttentionItems({
             runtimeMode,
             connected,
             states,
@@ -67,9 +93,10 @@ export function useHomeAttentionItems({
             batteryWarningThreshold: preferences.batteryWarningThreshold,
             openingWarningMinutes: preferences.openingWarningMinutes,
             locale,
-          }).filter((item) => preferences.categories[item.category])
+            irrigation,
+          }), ...extraItems].filter((item) => preferences.categories[item.category])
         : EMPTY,
-    [areas, connected, deviceRegistry, enabled, entityRegistry, houseContext, locale, now, preferences, runtimeMode, states, widgets],
+    [areas, connected, deviceRegistry, enabled, entityRegistry, extraItems, houseContext, irrigation, locale, now, preferences, runtimeMode, states, widgets],
   );
 
   const items = useMemo(

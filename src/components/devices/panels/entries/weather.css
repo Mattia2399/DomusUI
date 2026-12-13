@@ -33,6 +33,13 @@
   background: var(--wx-sky-snow) !important;
 }
 
+/* On the sky the light edge of a sheet (its border and the highlight on top) shows as a white line. */
+.device-context-surface:has(.panel-weather[data-sky]),
+[role='dialog']:has(.panel-weather[data-sky]) {
+  border-color: transparent !important;
+  box-shadow: 0 40px 90px -30px rgb(0 0 0 / 0.7) !important;
+}
+
 .panel-shell:not([data-surface='column']):has(.panel-weather[data-sky]) {
   --control-ink: #ffffff;
   --control-ink-2: rgb(255 255 255 / 0.78);
@@ -368,4 +375,89 @@
   .panel-weather-tiles {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+}
+
+/* Sunrise and sunset, last: the day of the sun over 24 hours, warm above the horizon. */
+.panel-weather-sun > h3 > .panel-weather-sun-light {
+  margin-left: auto;
+  font-weight: 500;
+}
+
+.panel-weather-sun-plot {
+  position: relative;
+  height: 72px;
+  margin: 4px -14px 0;
+}
+
+.panel-weather-sun-plot > svg {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  width: 100%;
+  overflow: visible;
+}
+
+.panel-weather-sun-day {
+  fill: color-mix(in srgb, var(--control-ink, #ffffff) 7%, transparent);
+}
+
+.panel-weather-sun-horizon {
+  stroke: var(--control-soft-strong, rgb(255 255 255 / 0.26));
+  stroke-width: 1;
+}
+
+.panel-weather-sun-arc,
+.panel-weather-sun-night {
+  fill: none;
+  stroke-linecap: round;
+  stroke-width: 3;
+}
+
+.panel-weather-sun-arc {
+  stroke: #ffd60a;
+}
+
+.panel-weather-sun-night {
+  stroke: color-mix(in srgb, var(--control-ink, #ffffff) 32%, transparent);
+}
+
+.panel-weather-sun-now {
+  position: absolute;
+  height: 12px;
+  width: 12px;
+  border: 2px solid color-mix(in srgb, var(--control-ink, #ffffff) 60%, transparent);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--control-ink, #ffffff) 25%, transparent);
+  transform: translate(-50%, -50%);
+}
+
+.panel-weather-sun-now.is-up {
+  height: 16px;
+  width: 16px;
+  border-color: #ffffff;
+  background: #ffd60a;
+  box-shadow: 0 0 12px rgb(255 214 10 / 0.8);
+}
+
+.panel-weather-sun-times {
+  position: relative;
+  height: 46px;
+  margin: 0 -14px;
+}
+
+.panel-weather-sun-times > span {
+  position: absolute;
+  top: 2px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  color: var(--control-ink);
+  transform: translateX(-50%);
+}
+
+.panel-weather-sun-times b {
+  font-size: 16px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }

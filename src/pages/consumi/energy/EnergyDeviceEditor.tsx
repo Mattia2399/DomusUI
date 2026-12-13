@@ -172,7 +172,7 @@ function MetersEditor({
 
 const powerIssuesOf = (module: EnergyModuleId, issues: PlantIssue[]): DraftIssue[] =>
   issues
-    .filter((issue) => issue.field && !['name', 'nominal', 'usable', 'total'].includes(issue.field) && !METER_ROLES[module].some((meter) => meter.role === issue.field))
+    .filter((issue) => issue.field && !['name', 'nominal', 'usable', 'reserve', 'total'].includes(issue.field) && !METER_ROLES[module].some((meter) => meter.role === issue.field))
     .map((issue) => ({ module, role: issue.field === 'power' ? undefined : issue.field, message: issue.message }));
 
 export function DeviceEditor({
@@ -228,9 +228,9 @@ export function DeviceEditor({
           <p className={UI.title}>{c('Capacità')}</p>
           <p className={UI.muted}>{c('Serve per lo stato di carica complessivo di più batterie. Lascia vuoto se non la conosci.')}</p>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
-            {(['nominal', 'usable'] as const).map((kind) => (
+            {(['nominal', 'usable', 'reserve'] as const).map((kind) => (
               <div key={kind} className="space-y-1.5">
-                <label htmlFor={`energy-${device.id}-${kind}`} className={`block text-sm ${UI.title}`}>{kind === 'nominal' ? c('Nominale (kWh)') : c('Utilizzabile (kWh)')}</label>
+                <label htmlFor={`energy-${device.id}-${kind}`} className={`block text-sm ${UI.title}`}>{kind === 'nominal' ? c('Nominale (kWh)') : kind === 'usable' ? c('Utilizzabile (kWh)') : `${c('Riserva')} (%)`}</label>
                 <input
                   id={`energy-${device.id}-${kind}`}
                   inputMode="decimal"

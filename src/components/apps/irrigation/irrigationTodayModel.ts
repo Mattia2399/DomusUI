@@ -120,7 +120,7 @@ function secondsLeft(session: IrrigationCoreSession, now: number): number | null
   return Number.isFinite(deadline) ? Math.max(0, (deadline - now) / 1000) : null;
 }
 
-function faultOf(input: TodayInput): TodayFault {
+export function irrigationFaultOf(input: Pick<TodayInput, 'history' | 'zones'>): TodayFault {
   const failed = [...input.history].reverse().find((entry) => entry.state === 'failed' && entry.zoneId);
   const zone = input.zones.find((item) => item.id === failed?.zoneId)
     ?? input.zones.find((item) => item.valve === 'unavailable' || item.valve === 'open')
@@ -135,6 +135,20 @@ function faultOf(input: TodayInput): TodayFault {
         ? 'openNotConfirmed'
         : 'unknown';
   return { zoneId: zone?.id ?? null, zoneName: zone?.name ?? null, reason: kind, valve };
+}
+
+/** Shared by Oggi and the Attention Center: never claim water stopped without a closed valve. */
+export function irrigationFaultText(fault: TodayFault, t: Translate) {
+  const name = fault.zoneName;
+  const title = !name ? t('irrigation.today.fault.titleUnknown')
+    : fault.reason === 'valveUnavailable' ? t('irrigation.today.fault.titleUnavailable', { name })
+      : fault.reason === 'closeNotConfirmed' ? t('irrigation.today.fault.titleClose', { name })
+        : t('irrigation.today.fault.titleCheck', { name });
+  const description = fault.valve === 'closed' ? t('irrigation.today.fault.valveClosed')
+    : fault.valve === 'open' ? t('irrigation.today.fault.valveOpen')
+      : fault.valve === 'unavailable' ? t('irrigation.today.fault.valveSilent')
+        : t('irrigation.today.fault.checkInHa');
+  return { title, description };
 }
 
 function emptyHero(state: TodayHeroState, icon: TodayHeroIcon, chip: string, title: string, description: string): TodayHero {
@@ -177,23 +191,8 @@ export function buildIrrigationToday(input: TodayInput, t: Translate, locale: st
   } else if (input.status === 'unavailable') {
     hero = emptyHero('unavailable', 'alert', t('irrigation.today.state.unavailable'), t('irrigation.core.updateTitle'), t('irrigation.core.updateDescription'));
   } else if (input.mode === 'fault' || (silentValve && !session)) {
-    const fault = faultOf(input);
-    const name = fault.zoneName;
-    const title = !name
-      ? t('irrigation.today.fault.titleUnknown')
-      : fault.reason === 'valveUnavailable'
-        ? t('irrigation.today.fault.titleUnavailable', { name })
-        : fault.reason === 'closeNotConfirmed'
-          ? t('irrigation.today.fault.titleClose', { name })
-          : t('irrigation.today.fault.titleCheck', { name });
-    // Only what Home Assistant shows now: never that the water stopped unless the valve reads closed.
-    const description = fault.valve === 'closed'
-      ? t('irrigation.today.fault.valveClosed')
-      : fault.valve === 'open'
-        ? t('irrigation.today.fault.valveOpen')
-        : fault.valve === 'unavailable'
-          ? t('irrigation.today.fault.valveSilent')
-          : t('irrigation.today.fault.checkInHa');
+    const fault = irrigationFaultOf(input);
+    const { title, description } = irrigationFaultText(fault, t);
     hero = { ...emptyHero('fault', 'alert', t('irrigation.today.chip.check'), title, description), fault, actions: fault.zoneId ? ['whatToDo'] : ['repairs'] };
   } else if (session) {
     const paused = session.state === 'paused';

@@ -1,0 +1,42 @@
+/* The settings of Energia in sheets (consumi-resto.html, «Impostazioni»). */
+.energy-settings {
+  display: grid;
+  gap: 22px;
+}
+
+.energy-settings-sheet {
+  display: grid;
+  gap: 16px;
+}
+
+/* The editors of a device keep their fields: they sit on the plain card of the sheet. */
+.energy-settings-card {
+  padding: 16px;
+  border-radius: 24px;
+  background: var(--ui-surface-primary);
+}
+
+.energy-settings-warn {
+  color: var(--glass-warn);
+  font-weight: 600;
+}
+
+.energy-settings-error {
+  margin: 0;
+  color: var(--glass-bad);
+  font-size: 13px;
+}
+
+.energy-settings-note {
+  margin: 0;
+  padding-inline: 16px;
+  color: var(--ui-text-secondary);
+  font-size: 13px;
+}
+
+.energy-settings-lead {
+  margin: 0 4px;
+  color: var(--ui-text-secondary);
+  font-size: 14px;
+  line-height: 1.4;
+}

@@ -359,6 +359,8 @@ class EnergyProfileManager:
                 updated_at=utc_now().isoformat(),
                 # A save without a tariff key (the setup wizard) keeps the tariff.
                 tariff=candidate.tariff if "tariff" in document else current.tariff,
+                contract=candidate.contract if "contract" in document else current.contract,
+                appliances=candidate.appliances if "appliances" in document else current.appliances,
                 migrated_from=current.migrated_from,
                 retired_device_ids=tuple(retired),
             )
@@ -376,6 +378,53 @@ class EnergyProfileManager:
             self._apply_profile(profile)
         self._notify(CHANGE_PROFILE)
         return {**self.profile_result(), "energy_meters": _meters_result(profile, report)}
+
+    # --- Start again from zero (decided 10/12/2026) ---------------------------------
+
+    def export_for_reset(self) -> tuple[dict[str, Any], int]:
+        """The stored profile and its revision, kept as the 30-day copy."""
+        return self._profile_v2.as_document(), self._profile_v2.revision
+
+    async def _async_replace(self, profile: EnergyProfileV2, expected_revision: int | None) -> None:
+        if not self._loaded:
+            raise EnergyUnavailableError("Domus Energy is not running")
+        async with self._lock:
+            current = self._profile_v2
+            if expected_revision is not None and expected_revision != current.revision:
+                raise EnergyConflictError(
+                    f"Energy profile changed (revision {current.revision}); reload and retry"
+                )
+            # Ids of the devices that go away are never given to a new device.
+            retired = (set(current.retired_device_ids) | current.device_ids) - profile.device_ids
+            if len(retired) > MAX_RETIRED_DEVICE_IDS:
+                raise EnergyValidationError(
+                    f"More than {MAX_RETIRED_DEVICE_IDS} devices were removed over time"
+                )
+            stored = EnergyProfileV2(
+                plant=profile.plant,
+                revision=current.revision + 1,
+                updated_at=utc_now().isoformat(),
+                tariff=profile.tariff,
+                contract=profile.contract,
+                appliances=profile.appliances,
+                migrated_from=current.migrated_from,
+                retired_device_ids=tuple(retired),
+            )
+            parse_stored_profile_v2(stored.as_document())
+            await self.store_v2.async_save(stored.as_document())
+            self._stored_v2 = True
+            self._rejected_document = None
+            self._load_error = False
+            self._apply_profile(stored)
+        self._notify(CHANGE_PROFILE)
+
+    async def async_reset(self, expected_revision: int | None) -> None:
+        """No plant, tariff, contract or appliances: Energy goes back to «Da aggiungere»."""
+        await self._async_replace(EnergyProfileV2(), expected_revision)
+
+    async def async_restore(self, document: Any) -> None:
+        """The kept profile again; its device ids come back from the retired ones."""
+        await self._async_replace(parse_stored_profile_v2(document), None)
 
     def _apply_profile(self, profile: EnergyProfileV2) -> None:
         self._stop_tracking()

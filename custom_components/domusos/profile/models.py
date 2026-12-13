@@ -46,6 +46,30 @@ PROFILE_KEYS = frozenset(
 )
 DEVICE_KEYS = frozenset({"id", "source", "label", "added_at", "notifications"})
 SELF_EDITABLE_KEYS = frozenset({"notifications", "preferences", "personal_devices"})
+ATTENTION_CATEGORIES = frozenset({"safety", "security", "opening", "availability", "battery", "configuration"})
+# Added later: a profile saved before it may leave it out, and the app reads it as on.
+ATTENTION_OPTIONAL_CATEGORIES = frozenset({"energy"})
+
+
+def parse_attention_preferences(value: Any, error: type[Exception] = ValueError) -> dict[str, Any]:
+    """Strict, bounded settings for the signed-in user's Attention Center."""
+    if not isinstance(value, dict) or set(value) != {
+        "enabled", "categories", "batteryWarningThreshold", "openingWarningMinutes"
+    }:
+        raise error("Invalid home_attention fields")
+    categories = value["categories"]
+    if (
+        type(value["enabled"]) is not bool
+        or not isinstance(categories, dict)
+        or not ATTENTION_CATEGORIES <= set(categories) <= ATTENTION_CATEGORIES | ATTENTION_OPTIONAL_CATEGORIES
+        or any(type(flag) is not bool for flag in categories.values())
+        or type(value["batteryWarningThreshold"]) is not int
+        or value["batteryWarningThreshold"] not in {10, 15, 20, 25, 30}
+        or type(value["openingWarningMinutes"]) is not int
+        or value["openingWarningMinutes"] not in {5, 10, 15, 30, 60}
+    ):
+        raise error("Invalid home_attention values")
+    return {**value, "categories": dict(categories)}
 
 
 class ProfileError(Exception):
@@ -357,6 +381,8 @@ def parse_stored_profile(key: str, value: Any) -> DomusUserProfile:
     )
     preferences = value.get("preferences")
     _require(isinstance(preferences, dict), f"{where}: preferences must be an object")
+    if "home_attention" in preferences:
+        parse_attention_preferences(preferences["home_attention"], InvalidStoredDocumentError)
     return DomusUserProfile(
         owner_user_id=key,
         revision=revision,
@@ -419,29 +445,32 @@ class ProfileContent:
 def parse_self_changes(value: Any, current: DomusUserProfile | None) -> ProfileContent:
     """Validate a save_self payload and return the canonical content it asks for.
 
-    Only ``notifications.enabled`` is editable. ``personal_devices`` and
-    ``preferences`` may be sent back, but must mean exactly what is stored once
-    canonicalized: devices change through the dedicated device commands,
-    which verify ownership server-side.
+    Notifications and home_attention are independent partial updates. Other
+    preferences may be echoed unchanged; devices use the dedicated commands.
     """
-    if not isinstance(value, dict):
+    if not isinstance(value, dict) or not value:
         raise InvalidProfileError("The profile must be an object")
     unknown = set(value) - SELF_EDITABLE_KEYS
     if unknown:
         raise InvalidProfileError(f"Fields not editable: {', '.join(sorted(unknown))}")
-    notifications = value.get("notifications")
+    stored = ProfileContent.of(current)
+    notifications = value.get("notifications", {"enabled": stored.notifications_enabled})
     if (
         not isinstance(notifications, dict)
         or set(notifications) != {"enabled"}
         or not isinstance(notifications["enabled"], bool)
     ):
         raise InvalidProfileError("notifications must be {enabled: boolean}")
+    preferences = dict(stored.preferences)
     if "preferences" in value:
-        preferences = value["preferences"]
-        stored = dict(current.preferences) if current is not None else {}
-        if not isinstance(preferences, dict) or preferences != stored:
-            raise InvalidProfileError("Preferences cannot be changed yet")
-    stored = ProfileContent.of(current)
+        requested = value["preferences"]
+        if not isinstance(requested, dict):
+            raise InvalidProfileError("preferences must be an object")
+        for key, setting in requested.items():
+            if key == "home_attention":
+                preferences[key] = parse_attention_preferences(setting, InvalidProfileError)
+            elif key not in preferences or setting != preferences[key]:
+                raise InvalidProfileError(f"Preference not editable: {key}")
     if "personal_devices" in value:
         requested = _parse_devices(value["personal_devices"], "profile", InvalidProfileError)
         if requested != stored.personal_devices:
@@ -451,7 +480,7 @@ def parse_self_changes(value: Any, current: DomusUserProfile | None) -> ProfileC
     return ProfileContent(
         notifications_enabled=notifications["enabled"],
         personal_devices=stored.personal_devices,
-        preferences=stored.preferences,
+        preferences=preferences,
     )
 
 

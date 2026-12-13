@@ -7,6 +7,8 @@
  * chose and parses what the server answered.
  */
 
+import { isHomeAttentionPreferences, normalizePreferences, type HomeAttentionPreferences } from '../components/homeAttention/homeAttentionPreferences';
+
 export type ProfileCallApi = <T = unknown>(
   message: Record<string, unknown>,
   options?: { reportError?: boolean; throwOnError?: boolean },
@@ -63,6 +65,7 @@ export type DomusProfile = {
   /** The general switch for Domus notifications of this user. */
   notificationsEnabled: boolean;
   personalDevices: PersonalDevice[];
+  homeAttention?: HomeAttentionPreferences;
 };
 
 export type ProfileOwner = {
@@ -211,6 +214,10 @@ export function parseProfileSnapshot(value: unknown): ProfileSnapshot {
   if (!isRecord(notifications) || typeof notifications.enabled !== 'boolean') return invalid();
   if (!Array.isArray(profile.personal_devices) || !isRevision(profile.revision)) return invalid();
   const liveDevices = Array.isArray(value.live_devices) ? value.live_devices.map(parseLiveDevice) : invalid();
+  const preferences = profile.preferences;
+  if (preferences !== undefined && !isRecord(preferences)) return invalid();
+  const attention = isRecord(preferences) ? preferences.home_attention : undefined;
+  if (attention !== undefined && !isHomeAttentionPreferences(attention)) return invalid();
   return {
     owner: {
       userId: owner.user_id,
@@ -226,6 +233,7 @@ export function parseProfileSnapshot(value: unknown): ProfileSnapshot {
       updatedAt: optionalText(profile.updated_at),
       notificationsEnabled: notifications.enabled,
       personalDevices: profile.personal_devices.map(parseDevice),
+      ...(attention ? { homeAttention: normalizePreferences(attention) } : {}),
     },
     liveDevices,
     revision: value.revision,
@@ -291,6 +299,18 @@ export function saveNotifications(callApi: ProfileCallApi, expectedRevision: num
     { type: 'domusos/profile/save_self', expected_revision: expectedRevision, profile: { notifications: { enabled } } },
     parseProfileSnapshot,
   );
+}
+
+/** Partial update: notification choices, devices and other preferences remain on the server. */
+export function saveHomeAttention(callApi: ProfileCallApi, expectedRevision: number, preferences: HomeAttentionPreferences, notificationsEnabled?: boolean) {
+  return call(callApi, {
+    type: 'domusos/profile/save_self', expected_revision: expectedRevision,
+    profile: {
+      preferences: { home_attention: preferences },
+      // Older panel hosts require this field. The revision prevents overwriting a newer choice.
+      ...(notificationsEnabled !== undefined ? { notifications: { enabled: notificationsEnabled } } : {}),
+    },
+  }, parseProfileSnapshot);
 }
 
 export function discoverDevices(callApi: ProfileCallApi) {

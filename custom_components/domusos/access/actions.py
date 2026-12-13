@@ -179,9 +179,13 @@ ACTION_CONTRACT_LIST: tuple[ActionContract, ...] = (
     # --- Energy ----------------------------------------------------------------------------
     _ws("energy/get_state", "energy.view"),
     _ws("energy/get_history", "energy.view"),
+    _ws("energy/get_appliances", "energy.view"),
     _ws("energy/get_profile", "energy.manage", _A),
     _ws("energy/save_profile", "energy.manage", _A),
     _ws("energy/discover", "energy.manage", _A),
+    _ws("energy/get_backup", "energy.manage", _A),
+    _ws("energy/reset_config", "energy.manage", _A),
+    _ws("energy/restore_backup", "energy.manage", _A),
     # --- Climate configuration: backend enforced from the first write -------------
     _ws("climate/get_config", "climate.view", enforced=True),
     _ws("climate/save_config", "climate.manage", _A, enforced=True),

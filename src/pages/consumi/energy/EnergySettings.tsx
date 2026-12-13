@@ -21,7 +21,7 @@ import {
   type EnergyProfileResult,
   type EnergyTariff,
 } from '../../../services/energyCoreClient';
-import { EnergyPlantSettings } from './EnergyPlantSettings';
+import { EnergySettingsSheets } from './EnergySettingsSheets';
 import { draftFromProfile, draftToModules, sameModules, validateDraft, type EnergyDraft } from './energyDraft';
 import { ERROR_TEXT, ModuleEditor } from './EnergyModuleEditor';
 import { GROUP, ROW, TARIFF_HINT, TariffFields, tariffForm, tariffFromForm, type TariffForm } from './EnergyTariffFields';
@@ -64,6 +64,7 @@ export default function EnergySettings({
   onRediscover,
   onSaved,
   initialModule = null,
+  onReset,
 }: {
   callApi: EnergyCallApi;
   haStates: MockEntityStateMap;
@@ -71,6 +72,8 @@ export default function EnergySettings({
   onSaved: () => void;
   /** Module whose editor starts open, when arriving from that component's details. */
   initialModule?: EnergyModuleId | null;
+  /** After «Ricomincia da zero»: Domus goes back to Casa. */
+  onReset?: () => void;
 }) {
   const { c, cl, locale } = useConsumptionCopy();
   const [profile, setProfile] = React.useState<EnergyProfileResult | null>(null);
@@ -147,17 +150,20 @@ export default function EnergySettings({
         </p>
       ) : null}
       {!v1 && v2 ? (
-        <Group title={c('Impianto')} description={c('I dispositivi del tuo impianto: aprine uno per modificarlo. La configurazione avanzata mostra ogni dettaglio tecnico.')}>
-          <EnergyPlantSettings
-            result={{ ...profile, profile_v2: v2 }}
-            callApi={callApi}
-            haStates={haStates}
-            discovery={discovery}
-            initialModule={initialModule}
-            onSaved={(result) => { apply(result); onSaved(); }}
-            onRediscover={onRediscover}
-          />
-        </Group>
+        <EnergySettingsSheets
+          result={{ ...profile, profile_v2: v2 }}
+          callApi={callApi}
+          haStates={haStates}
+          discovery={discovery}
+          initialModule={initialModule}
+          onSaved={(result) => { apply(result); onSaved(); }}
+          onRediscover={onRediscover}
+          onReset={onReset}
+          onRestored={() => {
+            getEnergyProfile(callApi).then(apply, (error) => setLoadError(toEnergyCoreError(error).message));
+            onSaved();
+          }}
+        />
       ) : null}
       {v1 ? (
       <Group title={c('Impianto')} description={c('Moduli presenti e sensori di Home Assistant da cui Domus legge i valori.')}>
@@ -221,6 +227,7 @@ export default function EnergySettings({
       </Group>
       ) : null}
 
+      {v1 ? (
       <Group title={c('Tariffa e costi')} description={c(TARIFF_HINT)}>
         {tariffSupported ? (
           <>
@@ -239,6 +246,8 @@ export default function EnergySettings({
           <p role="status" className={`${ROW} ${UI.body}`}>{cl(TARIFF_UPDATE_MESSAGE)}</p>
         )}
       </Group>
+      ) : null}
+
     </div>
   );
 }

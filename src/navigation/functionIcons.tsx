@@ -18,7 +18,7 @@ export type DomusFunctionId =
   | 'mower'
   | 'settings';
 
-/** The robot mower of the prototype (caricamenti.html): lucide has none. Registered only, no page uses it yet. */
+/** The robot mower of the prototype (caricamenti.html), also used by the Attention Center. */
 const MowerIcon = forwardRef<SVGSVGElement, LucideProps>(function MowerIcon({ size = 24, strokeWidth = 2, ...props }, ref) {
   return (
     <svg

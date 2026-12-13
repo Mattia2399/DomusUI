@@ -63,7 +63,7 @@ export type SettingsEntryId =
 
 export type SettingsEntry = Readonly<{
   id: SettingsEntryId;
-  scope: Exclude<SettingsScope, 'profile'>;
+  scope: SettingsScope;
   /** Only configurations without an app of their own appear on the Settings page. */
   owner: Extract<SettingsOwner, 'core'>;
   section: SettingsSectionId;
@@ -227,13 +227,13 @@ export const SETTINGS_ENTRIES: readonly SettingsEntry[] = [
     descriptionKey: 'settings.device.navigationSubtitle',
   },
   {
-    // Saved in this browser today, although only an administrator changes it.
+    // Personal settings, edited from the existing Alerts entry.
     id: 'attention',
-    scope: 'device',
+    scope: 'profile',
     owner: 'core',
-    section: 'device',
+    section: 'house',
     route: '/settings/attention',
-    storage: 'browser_local',
+    storage: 'integration_store',
     titleKey: 'settings.attention.title',
     descriptionKey: 'settings.attention.subtitle',
   },

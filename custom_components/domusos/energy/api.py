@@ -19,8 +19,10 @@ from homeassistant.core import HomeAssistant
 
 from ..access.instrumentation import register_websocket_commands
 from ..const import DOMAIN
+from ..function_backups import function_backups
 from .context import async_energy_state
 from .discovery import EnergyDiscoveryService
+from .appliances import async_appliances
 from .history import EnergyHistoryService
 from .manager import EnergyProfileManager
 from .models import EnergyError, EnergyUnavailableError, EnergyValidationError
@@ -163,8 +165,89 @@ async def websocket_get_history(
         _send_error(connection, msg["id"], err)
 
 
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{WS_PREFIX}/get_appliances",
+        # Checked by the ranking, which answers with its own error code.
+        vol.Optional("days", default=7): object,
+    }
+)
+@websocket_api.async_response
+async def websocket_get_appliances(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Return what uses the most among the chosen appliances; nothing is stored."""
+    try:
+        manager = _manager(hass)
+        result = await async_appliances(EnergyHistoryService(hass, manager.meters), manager.profile_v2, msg["days"])
+        connection.send_result(msg["id"], result)
+    except Exception as err:
+        _send_error(connection, msg["id"], err)
+
+
+# --- Start again from zero, with a copy kept for 30 days ------------------------------
+
+
+class _EnergyReset:
+    def __init__(self, hass: HomeAssistant) -> None:
+        self.manager = _manager(hass)
+
+    def export(self) -> tuple[dict[str, Any], int]:
+        document, revision = self.manager.export_for_reset()
+        return {"profile": document}, revision
+
+    async def async_reset(self, user: Any, revision: int) -> None:
+        # Energy only reads Home Assistant: nothing to make safe before clearing it.
+        await self.manager.async_reset(revision)
+
+    async def async_restore(self, documents: dict[str, Any], user: Any) -> None:
+        await self.manager.async_restore(documents.get("profile"))
+
+    def summary(self, documents: dict[str, Any]) -> dict[str, int]:
+        plant = (documents.get("profile") or {}).get("plant") or {}
+        return {"devices": sum(len((plan or {}).get("devices") or []) for plan in plant.values())}
+
+
+async def _reset_reply(connection: websocket_api.ActiveConnection, msg: dict[str, Any], work: Any) -> None:
+    try:
+        connection.send_result(msg["id"], await work)
+    except Exception as err:  # every error carries its own code
+        connection.send_error(msg["id"], getattr(err, "code", "function_reset_error"), str(err))
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{WS_PREFIX}/get_backup"})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def websocket_get_backup(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    await _reset_reply(connection, msg, function_backups(hass).async_info("energy"))
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{WS_PREFIX}/reset_config"})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def websocket_reset_config(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    async def work() -> Any:
+        return await function_backups(hass).async_reset("energy", _EnergyReset(hass), connection.user)
+    await _reset_reply(connection, msg, work())
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{WS_PREFIX}/restore_backup"})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def websocket_restore_backup(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    async def work() -> Any:
+        return await function_backups(hass).async_restore("energy", _EnergyReset(hass), connection.user)
+    await _reset_reply(connection, msg, work())
+
+
 WEBSOCKET_COMMANDS = (
+    websocket_get_backup,
+    websocket_reset_config,
+    websocket_restore_backup,
     websocket_get_state,
+    websocket_get_appliances,
     websocket_get_history,
     websocket_get_profile,
     websocket_save_profile,

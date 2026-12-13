@@ -79,8 +79,8 @@ export const ROUTE_ACCESS_RULES: readonly RouteRule[] = [
   { path: '/settings/device/language', access: needs('device.manage') },
   { path: '/settings/device/navigation', access: needs('device.manage') },
   { path: '/settings/device/panel', access: needs('device.manage') },
-  // Today an administrator's page; whether it becomes a device preference is still open.
-  { path: '/settings/attention', access: needs('dashboard.edit') },
+  // Attention settings belong to the authenticated user's own profile.
+  { path: '/settings/attention', access: needs('profile.manage') },
 ];
 
 /** The path of an address, lower case, without query, hash or trailing slash. */

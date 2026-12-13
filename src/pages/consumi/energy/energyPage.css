@@ -1,0 +1,443 @@
+/*
+ * Energia (docs/design/sezioni/energia.html, variant A chosen 2026-12-11): the flows around the house, the
+ * sentence of now, the contract warning, today's figures, the bars hour by hour and the history. Sizes from
+ * the reference; colours from the tokens.
+ */
+
+.energy-page,
+.energy-period,
+.climate-setup[data-fn='energy'] {
+  /* The parts of the plant: the sun and the house in the colour of Energy, the grid blue, the battery green, the car indigo. */
+  --energy-sun: var(--fn-energy);
+  --energy-grid: var(--ui-accent);
+  --energy-battery: var(--glass-ok);
+  --energy-car: var(--fn-casa);
+  --energy-warn: var(--glass-warn);
+  --energy-bad: var(--glass-bad);
+  --energy-track: var(--ui-fill-tertiary);
+}
+
+.energy-state[data-state='warn'] {
+  color: var(--energy-warn);
+}
+
+/* ---------- Two columns on a wide page: the house at the left, today at the right ---------- */
+
+.energy-cols {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+.energy-col {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 12px;
+}
+
+@container page-content (min-width: 900px) {
+  .energy-cols {
+    grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+    align-items: start;
+  }
+}
+
+/* ---------- The house and the flows ---------- */
+
+.energy-hero {
+  position: relative;
+  height: 400px;
+  overflow: hidden;
+  border-radius: 28px;
+}
+
+@container page-content (min-width: 900px) {
+  .energy-hero {
+    height: 470px;
+  }
+}
+
+.energy-now {
+  position: absolute;
+  top: 16px;
+  left: 18px;
+  z-index: 1;
+  color: var(--ui-text-primary);
+  pointer-events: none;
+}
+
+.energy-now b {
+  display: block;
+  font-size: 40px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.energy-now span {
+  color: var(--ui-text-secondary);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.energy-hero-picture {
+  position: absolute;
+  top: 80px;
+  right: 12px;
+  bottom: 10px;
+  left: 12px;
+}
+
+.energy-flows {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.energy-flows-idle {
+  stroke: var(--energy-track);
+  stroke-width: 2;
+}
+
+.energy-flows-node[role='button'] {
+  cursor: pointer;
+  outline: none;
+}
+
+.energy-flows-node[role='button']:focus-visible circle {
+  stroke: var(--ui-text-primary);
+  stroke-width: 2;
+}
+
+.energy-flows-name {
+  fill: var(--ui-text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.energy-flows-value {
+  fill: var(--ui-text-primary);
+  font-size: 16px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.energy-say {
+  margin: 0 4px;
+  color: var(--ui-text-secondary);
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.energy-say b {
+  color: var(--ui-text-primary);
+  white-space: nowrap;
+}
+
+/* ---------- The contract ---------- */
+
+.energy-alert {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-radius: 20px;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--energy-warn) 55%, transparent);
+  padding: 12px 14px;
+}
+
+.energy-alert.is-over {
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--energy-bad) 60%, transparent);
+}
+
+.energy-alert-icon {
+  display: inline-flex;
+  width: 30px;
+  height: 30px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9px;
+  background: var(--energy-warn);
+  color: var(--fn-on-fill);
+}
+
+.energy-alert.is-over .energy-alert-icon {
+  background: var(--energy-bad);
+}
+
+.energy-alert-text {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.energy-alert-text b {
+  color: var(--ui-text-primary);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.energy-alert-text > span:not(.energy-meter) {
+  color: var(--ui-text-secondary);
+  font-size: 13px;
+}
+
+.energy-meter {
+  display: block;
+  height: 6px;
+  margin-top: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--energy-track);
+}
+
+.energy-meter i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--energy-warn);
+}
+
+.energy-alert.is-over .energy-meter i {
+  background: var(--energy-bad);
+}
+
+/* ---------- Today ---------- */
+
+.energy-today,
+.energy-period {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.energy-today .glass-list-head {
+  margin-top: 4px;
+}
+
+.energy-figs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.energy-figs.is-loading .energy-fig b {
+  opacity: 0.35;
+}
+
+.energy-fig {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+  border-radius: 20px;
+  padding: 14px 16px;
+}
+
+.energy-fig span {
+  color: var(--ui-text-secondary);
+  font-size: 13px;
+}
+
+.energy-fig b {
+  color: var(--ui-text-primary);
+  font-size: 26px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+.energy-fig b small {
+  margin-left: 3px;
+  color: var(--ui-text-secondary);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.energy-fig em {
+  overflow: hidden;
+  color: var(--ui-text-tertiary);
+  font-size: 12px;
+  font-style: normal;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.energy-chart {
+  border-radius: 20px;
+  padding: 16px 16px 12px;
+}
+
+.energy-chart h3 {
+  margin: 0 0 2px;
+  color: var(--ui-text-primary);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.energy-chart p {
+  margin: 0 0 12px;
+  color: var(--ui-text-secondary);
+  font-size: 13px;
+}
+
+.energy-bars {
+  display: flex;
+  height: 120px;
+  align-items: flex-end;
+  gap: 3px;
+}
+
+.energy-bar {
+  position: relative;
+  height: 100%;
+  min-width: 0;
+  flex: 1;
+}
+
+.energy-bar i {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: 4px 4px 2px 2px;
+}
+
+.energy-bar-gen {
+  background: var(--energy-sun);
+  opacity: 0.42;
+}
+
+.energy-bar-use {
+  right: 18% !important;
+  left: 18% !important;
+  background: var(--ui-text-primary);
+  opacity: 0.82;
+}
+
+.energy-bar.is-future .energy-bar-use {
+  opacity: 0.12;
+}
+
+.energy-bar.is-future .energy-bar-gen {
+  opacity: 0.14;
+}
+
+.energy-bar.is-current::after {
+  position: absolute;
+  top: -6px;
+  bottom: -4px;
+  left: 50%;
+  border-left: 1.5px dashed var(--ui-text-tertiary);
+  content: '';
+}
+
+.energy-axis {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+  color: var(--ui-text-tertiary);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.energy-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: 8px;
+  color: var(--ui-text-secondary);
+  font-size: 12px;
+}
+
+.energy-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.energy-legend i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+.energy-legend i.is-use {
+  background: var(--ui-text-primary);
+}
+
+.energy-legend i.is-gen {
+  background: var(--energy-sun);
+  opacity: 0.6;
+}
+
+/* ---------- History ---------- */
+
+.energy-trend {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.energy-trend.is-less {
+  color: var(--glass-ok);
+}
+
+.energy-trend.is-more {
+  color: var(--glass-warn);
+}
+
+.energy-history-note {
+  margin: 0 4px;
+  color: var(--ui-text-secondary);
+  font-size: 13px;
+}
+
+/* ---------- The guided setup: the bands of the tariff, the grid that is always there ---------- */
+
+.climate-setup-tile.is-fixed {
+  cursor: default;
+}
+
+.energy-bands-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.energy-bands {
+  display: flex;
+  height: 14px;
+  gap: 2px;
+  overflow: hidden;
+  border-radius: 7px;
+}
+
+.energy-bands i {
+  height: 100%;
+  flex: 1;
+}
+
+.energy-bands i[data-band='f1'] {
+  background: var(--fn-energy);
+}
+
+.energy-bands i[data-band='f2'] {
+  background: var(--fn-energy);
+  opacity: 0.5;
+}
+
+.energy-bands i[data-band='f3'],
+.energy-bands i[data-band='f23'] {
+  background: var(--energy-grid);
+  opacity: 0.85;
+}

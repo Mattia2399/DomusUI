@@ -57,7 +57,7 @@ export type PlantDraftDevice = PlantDraftSources & {
   /** Stored ids are never changed; new ones never take an id in use or retired. */
   id: string;
   name: string;
-  capacity: { nominal: string; usable: string };
+  capacity: { nominal: string; usable: string; reserve: string };
   removed: boolean;
   /** Added in this draft: removing it simply drops it. */
   isNew?: boolean;
@@ -95,7 +95,7 @@ function deviceDraft(device: EnergyDeviceDocument): PlantDraftDevice {
     ...sourcesDraft(device),
     id: device.id,
     name: device.name ?? '',
-    capacity: { nominal: number(device.capacity?.nominal_kwh), usable: number(device.capacity?.usable_kwh) },
+    capacity: { nominal: number(device.capacity?.nominal_kwh), usable: number(device.capacity?.usable_kwh), reserve: number(device.capacity?.reserve_percent) },
     removed: false,
     stored: device,
   };
@@ -140,9 +140,10 @@ function deviceDocument(id: EnergyModuleId, device: PlantDraftDevice): EnergyDev
     ha_device_id: device.stored.ha_device_id,
     ...sourcesDocument(id, device),
   };
-  if (id === 'battery' && (device.capacity.nominal.trim() || device.capacity.usable.trim())) {
+  if (id === 'battery' && (device.capacity.nominal.trim() || device.capacity.usable.trim() || device.capacity.reserve.trim())) {
     const parse = (value: string) => (value.trim() ? Number(value.replace(',', '.')) : null);
-    document.capacity = { nominal_kwh: parse(device.capacity.nominal), usable_kwh: parse(device.capacity.usable) };
+    const reserve = parse(device.capacity.reserve);
+    document.capacity = { nominal_kwh: parse(device.capacity.nominal), usable_kwh: parse(device.capacity.usable), ...(reserve === null ? {} : { reserve_percent: reserve }) };
   }
   return document;
 }
@@ -208,7 +209,7 @@ export function addDevice(draft: PlantDraft, module: EnergyModuleId, reserved: R
     name: init.name ?? '',
     power: init.power ?? { ...emptyPower(), present: true },
     meters: init.meters ?? {},
-    capacity: { nominal: '', usable: '' },
+    capacity: { nominal: '', usable: '', reserve: '' },
     removed: false,
     isNew: true,
     stored: { id, name: null, ha_device_id: init.haDeviceId ?? null },
@@ -335,6 +336,10 @@ export function validatePlantDraft(draft: PlantDraft, check?: EntityCheck, local
         }
         if (nominal !== null && usable !== null && usable > nominal) {
           issues.push({ ...scope, field: 'usable', message: translateConsumptionLoose(locale, 'La capacità utilizzabile non può superare quella nominale.') });
+        }
+        const reserve = parse(device.capacity.reserve);
+        if (reserve !== null && !(Number.isFinite(reserve) && reserve >= 0 && reserve <= 90)) {
+          issues.push({ ...scope, field: 'reserve', message: translateConsumptionLoose(locale, 'La riserva va da 0 a 90%.') });
         }
       }
     });

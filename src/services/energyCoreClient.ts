@@ -4,6 +4,7 @@ export const ENERGY_CORE_TYPES = {
   getProfile: 'domusos/energy/get_profile',
   saveProfile: 'domusos/energy/save_profile',
   getHistory: 'domusos/energy/get_history',
+  getAppliances: 'domusos/energy/get_appliances',
 } as const;
 
 export type EnergyModuleId = 'grid' | 'solar' | 'home' | 'battery' | 'wallbox';
@@ -89,6 +90,16 @@ export type EnergyTariffState = {
   currency: 'EUR';
 };
 
+/** "Potenza impegnata" of the supply, and whether Domus warns before the meter disconnects. */
+export type EnergyContract = { power_kw: number; warn: boolean };
+
+export type EnergyContractState = EnergyContract & {
+  grid_power_w: number | null;
+  ratio: number | null;
+  /** near from 80% of the contract power, over beyond 110%; unknown without a grid reading. */
+  level: 'ok' | 'near' | 'over' | 'unknown';
+};
+
 export type EnergyState = {
   configured: boolean;
   load_error: boolean;
@@ -100,6 +111,8 @@ export type EnergyState = {
   offline_modules: EnergyModuleId[];
   home_consumption: EnergyQuantity | null;
   tariff?: EnergyTariffState | null;
+  /** Only with a contract power: how much of it the house takes from the grid now. */
+  contract?: EnergyContractState | null;
   /** Installed modules without a live power sensor (energy meters only). */
   unsupported_modules?: Partial<Record<EnergyModuleId, string>>;
 };
@@ -117,7 +130,7 @@ export type EnergyMeterRole =
   | 'discharge_energy'
   | 'charging_energy';
 export type EnergyMeters = Partial<Record<EnergyMeterRole, string[]>>;
-export type EnergyCapacity = { nominal_kwh: number | null; usable_kwh: number | null };
+export type EnergyCapacity = { nominal_kwh: number | null; usable_kwh: number | null; reserve_percent?: number | null };
 export type EnergySources = { power?: EnergyModuleDocument; energy?: EnergyMeters };
 export type EnergyDeviceDocument = EnergySources & {
   id: string;
@@ -145,6 +158,10 @@ export type EnergyProfileV2Document = {
   migrated_from: { version: number; revision: number; updated_at: string | null } | null;
   plant: EnergyPlant;
   tariff: EnergyTariff | null;
+  /** Absent before the integration knew the contract power. */
+  contract?: EnergyContract | null;
+  /** Energy meters of single appliances counted in «Cosa consuma di più»; absent when none. */
+  appliances?: string[];
   retired_device_ids: string[];
 };
 
@@ -377,9 +394,23 @@ export type EnergyHistoryResult = {
   }>;
   summary: EnergyHistorySummary;
   kpis: EnergyKpis;
-  cost: null;
+  cost: EnergyHistoryCost | null;
   previous: EnergyHistoryPrevious | null;
   generated_at: string;
+};
+
+/** Estimated with the tariff saved today; `complete` is false when some hours had no reading. */
+export type EnergyHistoryCost = {
+  currency: 'EUR';
+  estimated: true;
+  basis: 'current_tariff';
+  scheme: EnergyTariffScheme;
+  import_kwh: number;
+  import_cost: number;
+  export_credit: number | null;
+  net: number;
+  vat_included: boolean;
+  complete: boolean;
 };
 
 export type EnergyCallApi = <T = unknown>(
@@ -524,12 +555,21 @@ export function saveEnergyPlant(
   plant: EnergyPlant,
   expectedRevision: number | null,
   tariff?: EnergyTariff | null,
+  /** Without it the stored contract power is kept; `null` removes it. */
+  contract?: EnergyContract | null,
+  /** Without it the appliances counted in «Cosa consuma di più» are kept. */
+  appliances?: string[],
 ) {
   return request<EnergyProfileResult>(
     callApi,
     {
       type: ENERGY_CORE_TYPES.saveProfile,
-      profile_v2: tariff === undefined ? { plant } : { plant, tariff },
+      profile_v2: {
+        plant,
+        ...(tariff === undefined ? {} : { tariff }),
+        ...(contract === undefined ? {} : { contract }),
+        ...(appliances === undefined ? {} : { appliances }),
+      },
       expected_revision: expectedRevision,
     },
     (value) => isProfileResult(value) && isRecord(value) && isProfileV2(value.profile_v2),
@@ -796,6 +836,27 @@ function historyPrevious(value: unknown): EnergyHistoryPrevious | null {
   return { range, summary, kpis, comparison: { buckets, series } };
 }
 
+function historyCost(value: unknown): EnergyHistoryCost | null {
+  if (!isRecord(value) || value.currency !== 'EUR' || value.estimated !== true || value.basis !== 'current_tariff') return null;
+  const scheme = member(['single', 'two_band', 'three_band'] as const, value.scheme);
+  const credit = value.export_credit === null ? null : isFiniteNumber(value.export_credit) ? value.export_credit : undefined;
+  if (scheme === null || credit === undefined) return null;
+  if (!isFiniteNumber(value.import_kwh) || !isFiniteNumber(value.import_cost) || !isFiniteNumber(value.net)) return null;
+  if (!isBoolean(value.vat_included) || !isBoolean(value.complete)) return null;
+  return {
+    currency: 'EUR',
+    estimated: true,
+    basis: 'current_tariff',
+    scheme,
+    import_kwh: value.import_kwh,
+    import_cost: value.import_cost,
+    export_credit: credit,
+    net: value.net,
+    vat_included: value.vat_included,
+    complete: value.complete,
+  };
+}
+
 /** Every series of one document shares the same buckets: the chart relies on it. */
 const sameBuckets = (all: EnergyHistorySeries[]) =>
   all.every((series) => series.points.length === all[0].points.length && series.points.every((point, index) => point.start === all[0].points[index].start));
@@ -807,8 +868,8 @@ export function parseEnergyHistory(value: unknown): EnergyHistoryResult | null {
   const verification = member(['complete', 'incomplete'] as const, value.verification);
   if (range === null) return null;
   if (value.unit !== 'kWh' || value.recorder !== 'available' || verification === null || typeof value.generated_at !== 'string') return null;
-  // Historical costs come with A2.3.
-  if (value.cost !== null) return null;
+  const cost = value.cost === null || value.cost === undefined ? null : historyCost(value.cost);
+  if (value.cost !== null && value.cost !== undefined && cost === null) return null;
   const series = historyMap(value.series, historySeries);
   const unavailable = historyMap(value.unavailable, historyUnavailable);
   const summary = historyMap(value.summary, historyTotal);
@@ -845,7 +906,7 @@ export function parseEnergyHistory(value: unknown): EnergyHistoryResult | null {
     devices,
     summary,
     kpis,
-    cost: null,
+    cost,
     previous,
     generated_at: value.generated_at,
   };
@@ -859,5 +920,65 @@ export function parseEnergyHistory(value: unknown): EnergyHistoryResult | null {
 export async function getEnergyHistory(callApi: EnergyCallApi, range: EnergyHistoryPreset) {
   const result = parseEnergyHistory(await call(callApi, { type: ENERGY_CORE_TYPES.getHistory, range, compare: 'previous' }));
   if (result === null || result.previous === null) throw new EnergyCoreError('invalid_response', ERROR_MESSAGES.invalid_response);
+  return result;
+}
+
+/** Today hour by hour, from local midnight to the hour in progress, without comparison. */
+export async function getEnergyToday(callApi: EnergyCallApi, now: Date = new Date()) {
+  const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const next = new Date(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours() + 1);
+  const result = parseEnergyHistory(
+    await call(callApi, { type: ENERGY_CORE_TYPES.getHistory, start: midnight.toISOString(), end: next.toISOString(), bucket: 'hour' }),
+  );
+  if (result === null) throw new EnergyCoreError('invalid_response', ERROR_MESSAGES.invalid_response);
+  return result;
+}
+
+/* --- What uses the most (get_appliances) ------------------------------------- */
+
+export type EnergyApplianceRow = { entity_id: string; kwh: number; cost: number | null; complete: boolean };
+
+export type EnergyAppliances = {
+  days: 7 | 30;
+  /** False when no appliance is chosen in the settings. */
+  configured: boolean;
+  unit: 'kWh';
+  home_kwh: number | null;
+  counted_kwh: number;
+  /** The home consumption the chosen appliances do not explain; null without a home total. */
+  rest_kwh: number | null;
+  appliances: EnergyApplianceRow[];
+  /** Chosen appliances without readings in the period. */
+  unavailable: string[];
+  currency: 'EUR' | null;
+};
+
+const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
+const finiteOrNull = (value: unknown) => value === null || finite(value);
+
+export function parseEnergyAppliances(value: unknown): EnergyAppliances | null {
+  if (!isRecord(value) || (value.days !== 7 && value.days !== 30) || typeof value.configured !== 'boolean') return null;
+  if (!finiteOrNull(value.home_kwh) || !finite(value.counted_kwh) || !finiteOrNull(value.rest_kwh)) return null;
+  if (!Array.isArray(value.appliances) || !Array.isArray(value.unavailable)) return null;
+  const rows = value.appliances.filter((row): row is EnergyApplianceRow =>
+    isRecord(row) && typeof row.entity_id === 'string' && finite(row.kwh) && finiteOrNull(row.cost) && typeof row.complete === 'boolean');
+  if (rows.length !== value.appliances.length || !value.unavailable.every((item) => typeof item === 'string')) return null;
+  return {
+    days: value.days,
+    configured: value.configured,
+    unit: 'kWh',
+    home_kwh: value.home_kwh as number | null,
+    counted_kwh: value.counted_kwh,
+    rest_kwh: value.rest_kwh as number | null,
+    appliances: rows,
+    unavailable: value.unavailable as string[],
+    currency: value.currency === 'EUR' ? 'EUR' : null,
+  };
+}
+
+/** What the chosen appliances used in the last 7 or 30 days, today included. */
+export async function getEnergyAppliances(callApi: EnergyCallApi, days: 7 | 30) {
+  const result = parseEnergyAppliances(await call(callApi, { type: ENERGY_CORE_TYPES.getAppliances, days }));
+  if (result === null) throw new EnergyCoreError('invalid_response', ERROR_MESSAGES.invalid_response);
   return result;
 }

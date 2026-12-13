@@ -40,6 +40,8 @@ from .models import (
     _parse_module,
     parse_stored_profile,
 )
+from .appliances import parse_appliances
+from .contract import EnergyContract, parse_contract
 from .tariff import EnergyTariff, parse_tariff
 
 DOCUMENT_VERSION_V2 = 2
@@ -69,7 +71,7 @@ ENERGY_ROLES: Mapping[EnergyModule, tuple[str, ...]] = MappingProxyType(
     }
 )
 
-_PROFILE_KEYS = frozenset({"plant", "tariff"})
+_PROFILE_KEYS = frozenset({"plant", "tariff", "contract", "appliances"})
 _SERVER_KEYS = frozenset(
     {"schema", "version", "revision", "updated_at", "migrated_from", "retired_device_ids"}
 )
@@ -77,7 +79,8 @@ MAX_RETIRED_DEVICE_IDS = 512
 _MODULE_KEYS = frozenset({"devices", "total"})
 _DEVICE_KEYS = frozenset({"id", "name", "ha_device_id", "power", "energy", "capacity"})
 _SOURCE_KEYS = frozenset({"power", "energy"})
-_CAPACITY_KEYS = frozenset({"nominal_kwh", "usable_kwh"})
+_CAPACITY_KEYS = frozenset({"nominal_kwh", "usable_kwh", "reserve_percent"})
+MAX_RESERVE_PERCENT = 90
 
 
 def v1_device_id(module: EnergyModule) -> str:
@@ -100,10 +103,15 @@ class BatteryCapacity:
 
     nominal_kwh: float | None = None
     usable_kwh: float | None = None
+    # Kept for blackouts: Domus never counts it as available energy.
+    reserve_percent: float | None = None
 
     def as_document(self) -> dict[str, Any]:
         """Return the JSON-compatible representation."""
-        return {"nominal_kwh": self.nominal_kwh, "usable_kwh": self.usable_kwh}
+        document: dict[str, Any] = {"nominal_kwh": self.nominal_kwh, "usable_kwh": self.usable_kwh}
+        if self.reserve_percent is not None:
+            document["reserve_percent"] = self.reserve_percent
+        return document
 
 
 @dataclass(frozen=True, slots=True)
@@ -201,6 +209,9 @@ class EnergyProfileV2:
     revision: int = 0
     updated_at: str | None = None
     tariff: EnergyTariff | None = None
+    contract: EnergyContract | None = None
+    # Energy meters of single appliances counted in «Cosa consuma di più».
+    appliances: tuple[str, ...] = ()
     migrated_from: MigrationRecord | None = None
     # Ids of removed devices, server-owned: never given to a new device by a v2 save.
     retired_device_ids: tuple[str, ...] = ()
@@ -235,6 +246,9 @@ class EnergyProfileV2:
             "migrated_from": self.migrated_from.as_document() if self.migrated_from else None,
             "plant": {module.value: plan.as_document() for module, plan in self.plant.items()},
             "tariff": self.tariff.as_document() if self.tariff else None,
+            "contract": self.contract.as_document() if self.contract else None,
+            # Written only when set, so a profile without appliances stays readable by older versions.
+            **({"appliances": list(self.appliances)} if self.appliances else {}),
             "retired_device_ids": list(self.retired_device_ids),
         }
 
@@ -318,7 +332,17 @@ def _parse_capacity(module: EnergyModule, raw: Any, where: str) -> BatteryCapaci
         raise EnergyValidationError(f"{where}.capacity needs a nominal or usable value")
     if nominal is not None and usable is not None and usable > nominal:
         raise EnergyValidationError(f"{where}.capacity: usable cannot exceed nominal")
-    return BatteryCapacity(nominal_kwh=nominal, usable_kwh=usable)
+    reserve = raw.get("reserve_percent")
+    if reserve is not None and (
+        isinstance(reserve, bool)
+        or not isinstance(reserve, (int, float))
+        or not math.isfinite(reserve)
+        or not 0 <= reserve <= MAX_RESERVE_PERCENT
+    ):
+        raise EnergyValidationError(f"{where}.capacity.reserve_percent must be between 0 and {MAX_RESERVE_PERCENT}")
+    return BatteryCapacity(
+        nominal_kwh=nominal, usable_kwh=usable, reserve_percent=None if reserve is None else float(reserve)
+    )
 
 
 def _parse_device(module: EnergyModule, raw: Any, index: int) -> EnergyDevice:
@@ -411,7 +435,12 @@ def parse_profile_v2(document: Any) -> EnergyProfileV2:
             raise EnergyValidationError(f"Unknown energy module: {raw_name}") from err
         plant[module] = _parse_plan(module, raw_plan)
     _check_unique(plant)
-    return EnergyProfileV2(plant=plant, tariff=parse_tariff(document.get("tariff")))
+    return EnergyProfileV2(
+        plant=plant,
+        tariff=parse_tariff(document.get("tariff")),
+        contract=parse_contract(document.get("contract")),
+        appliances=parse_appliances(document.get("appliances")),
+    )
 
 
 def _parse_migration(raw: Any) -> MigrationRecord | None:
@@ -465,6 +494,8 @@ def parse_stored_profile_v2(document: Any) -> EnergyProfileV2:
         revision=revision,
         updated_at=updated_at,
         tariff=profile.tariff,
+        contract=profile.contract,
+        appliances=profile.appliances,
         migrated_from=_parse_migration(document.get("migrated_from")),
         retired_device_ids=_parse_retired(document.get("retired_device_ids"), profile.device_ids),
     )
@@ -504,6 +535,8 @@ def load_profile_document(document: Any) -> EnergyProfileV2:
 
 def lossless_v1(profile: EnergyProfileV2) -> EnergyProfile | None:
     """Return the v1 view of a profile, or None when v1 cannot hold all of it."""
+    if profile.contract is not None or profile.appliances:
+        return None
     modules: dict[EnergyModule, EnergyModuleConfig] = {}
     for module, plan in profile.plant.items():
         if plan.total is not None or len(plan.devices) != 1:

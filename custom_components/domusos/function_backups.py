@@ -1,6 +1,6 @@
 """Start a function again from zero, keeping a copy for 30 days (decided 10/12/2026).
 
-Each function (Climate, Irrigation, Security alerts, Waste collection) hands over
+Each function (Climate, Irrigation, Security alerts, Waste collection, Energy) hands over
 its stored documents through a small adapter. The copy is written before the
 function is cleared, so a failure never loses the configuration. Restoring puts
 the documents back through the function's own manager and removes the copy.
@@ -23,7 +23,7 @@ STORAGE_KEY = "domusos.function_backups.v1"
 STORAGE_VERSION = 1
 RETENTION = timedelta(days=30)
 DATA_FUNCTION_BACKUPS = "function_backups"
-FUNCTIONS = frozenset({"climate", "irrigation", "security", "waste"})
+FUNCTIONS = frozenset({"climate", "irrigation", "security", "waste", "energy"})
 
 
 class FunctionResetError(Exception):

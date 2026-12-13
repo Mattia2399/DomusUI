@@ -1,0 +1,96 @@
+/* «Cosa consuma di più» (docs/design/sezioni/consumi-resto.html): total, share bar, one row per appliance. */
+
+.energy-who {
+  --energy-who-track: var(--ui-fill-tertiary);
+  display: grid;
+  gap: 14px;
+}
+
+.energy-who-big {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 4px 0 0;
+}
+
+.energy-who-big b {
+  font-size: 40px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+
+.energy-who-big span,
+.energy-who-text,
+.energy-who-foot,
+.energy-who-empty p {
+  margin: 0;
+  color: var(--ui-text-secondary);
+  font-size: 15px;
+}
+
+.energy-who-foot {
+  font-size: 13px;
+}
+
+.energy-who-share {
+  display: flex;
+  gap: 2px;
+  height: 14px;
+  overflow: hidden;
+  border-radius: 7px;
+}
+
+.energy-who-share i {
+  display: block;
+  flex-basis: 0;
+  min-width: 3px;
+  height: 100%;
+  background: var(--fn-energy);
+}
+
+.energy-who-share i[data-rank='1'] { background: color-mix(in srgb, var(--fn-energy) 75%, var(--ui-surface-primary)); }
+.energy-who-share i[data-rank='2'] { background: color-mix(in srgb, var(--fn-energy) 55%, var(--ui-surface-primary)); }
+.energy-who-share i[data-rank='3'] { background: color-mix(in srgb, var(--fn-energy) 40%, var(--ui-surface-primary)); }
+.energy-who-share i[data-rank='4'] { background: color-mix(in srgb, var(--fn-energy) 28%, var(--ui-surface-primary)); }
+.energy-who-share i[data-rest] { background: var(--energy-who-track); }
+
+.energy-who-meter {
+  display: block;
+  width: 100%;
+  height: 6px;
+  margin-top: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--energy-who-track);
+}
+
+.energy-who-meter i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--fn-energy);
+}
+
+.energy-who-meter.is-rest i {
+  background: var(--ui-text-tertiary);
+}
+
+.energy-who-value {
+  display: grid;
+  justify-items: end;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.energy-who-value small {
+  color: var(--glass-warn);
+  font-size: 12px;
+}
+
+.energy-who-empty {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+}

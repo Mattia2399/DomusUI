@@ -189,6 +189,31 @@ export function appendGridV2SectionToRoot(
 }
 
 /**
+ * A card added to a v2 Home goes at the bottom of every breakpoint that already has its own
+ * arrangement, at its new span (hOff for a light), as appendGridV2SectionToRoot does for a
+ * section. Without it an arrangement touched in this edit (Compatta, a move) misses the card and
+ * the save check refuses it (ROOT_ID_MISMATCH).
+ */
+export function appendGridV2WidgetToRoot(
+  root: Partial<Record<DashboardGridBreakpoint, GridItem[]>> | undefined,
+  widgetId: string,
+  overrides: Partial<Record<DashboardGridBreakpoint, WidgetTypeBreakpointLayoutOverride>>,
+): Partial<Record<DashboardGridBreakpoint, GridItem[]>> | undefined {
+  if (!root) return root;
+  const next = { ...root };
+  DASHBOARD_GRID_BREAKPOINT_ORDER.forEach((breakpoint) => {
+    const existing = root[breakpoint];
+    const override = overrides[breakpoint];
+    const h = override?.hOff ?? override?.h;
+    if (!existing || !override?.w || !h || existing.some((item) => item.i === widgetId)) return;
+    const w = Math.max(1, Math.min(override.w, GRID_ENGINE_COLS[breakpoint]));
+    const bottom = existing.reduce((max, item) => Math.max(max, item.y + item.h), 0);
+    next[breakpoint] = [...existing.map((item) => ({ ...item })), { i: widgetId, x: 0, y: bottom, w, h }];
+  });
+  return next;
+}
+
+/**
  * The per-breakpoint layout of a card added to a v2 Home: its default format
  * (§2) in every breakpoint.
  */

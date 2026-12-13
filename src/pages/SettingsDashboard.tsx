@@ -534,6 +534,11 @@ export default function SettingsDashboard({
     preferences: attentionPreferences,
     setPreferences: setAttentionPreferences,
     resetPreferences: resetAttentionPreferences,
+    status: attentionStatus,
+    error: attentionError,
+    reload: reloadAttentionPreferences,
+    legacyAvailable: attentionLegacyAvailable,
+    importLegacy: importAttentionLegacy,
   } = useHomeAttentionPreferences(security.runtimeMode);
   const {
     suppressions: attentionSuppressions,
@@ -1080,13 +1085,19 @@ export default function SettingsDashboard({
         subtitle={t('settings.house.attention.detail')}
         onBack={() => navigateTo('/settings')}
       >
-        {!canConfigureDashboard ? (
+        {!access.can('profile.manage') ? (
           <GlassList ariaLabel={t('settings.attention.title')}>
             <GlassListRow title={t('settings.accessUnavailable')} note={t('settings.attention.denied')} icon={<LockKeyhole size={17} />} iconShape="square" muted />
           </GlassList>
         ) : (
           <SettingsHouseAttentionPage
             preferences={attentionPreferences}
+            runtimeMode={security.runtimeMode}
+            status={attentionStatus}
+            error={attentionError}
+            onRetry={reloadAttentionPreferences}
+            legacyAvailable={attentionLegacyAvailable}
+            onImportLegacy={importAttentionLegacy}
             onChange={setAttentionPreferences}
             onReset={resetAttentionPreferences}
             suppressedCount={attentionSuppressions.length}

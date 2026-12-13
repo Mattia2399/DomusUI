@@ -170,10 +170,15 @@ export function climateStatus(response: ClimateConfigResponse | null | undefined
   return { kind: 'ready', text: zones === 1 ? t('casa.status.climateOne') : t('casa.status.climateMany', { count: zones }), warn: false, attention: [] };
 }
 
-/** Not used while Consumi is "In arrivo" (CASA_FUNCTIONS_SOON): it comes back with the engine of Energia. */
 export function energyStatus(state: EnergyState | null | undefined, t: Translate, locale: string): CasaFunctionStatus {
   if (!state) return UNKNOWN;
   if (!state.configured) return ABSENT;
+  // Close to the power of the meter (when the contract is set to warn): the tile says so before it trips.
+  const contract = state.contract;
+  if (contract?.warn && (contract.level === 'near' || contract.level === 'over')) {
+    const key = contract.level === 'over' ? 'casa.attention.energyContractOver' : 'casa.attention.energyContract';
+    return { kind: 'ready', text: t(key), warn: true, attention: [t(key)] };
+  }
   const now = state.home_consumption;
   if (now && typeof now.value === 'number' && Number.isFinite(now.value) && now.unit) {
     const value = `${new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(now.value)} ${now.unit}`;
