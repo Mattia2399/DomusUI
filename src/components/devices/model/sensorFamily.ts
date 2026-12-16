@@ -193,6 +193,8 @@ export type SensorAlertInput = {
   /** The meter of the house in kW. */
   meterKw?: number;
   now?: number;
+  /** A boiler, a freezer or the outside (isRoomTemperature): no ideal of a room, no advice. */
+  notRoom?: boolean;
 };
 
 const T = SENSOR_ALERT_THRESHOLDS;
@@ -305,6 +307,7 @@ export function resolveSensorAlert(input: SensorAlertInput): SensorAlert | null 
   switch (family) {
     case 'temperature': {
       if (value === null || cls === 'temperature_delta') return null;
+      if (input.notRoom) return null;
       const celsius = toCelsius(value, input.unit);
       const toC = (v: number) => toCelsius(v, input.unit);
       if (celsius >= T.temperature.hot) {

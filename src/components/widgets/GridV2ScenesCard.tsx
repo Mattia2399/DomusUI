@@ -18,6 +18,8 @@ import './gridV2Scenes.css';
 
 export type GridV2ScenesCardProps = {
   title?: string;
+  /** False hides the title; the scenes keep their place. */
+  showTitle?: boolean;
   scenes: SceneKey[];
   sceneLabels?: Partial<Record<SceneKey, string>>;
   sceneIcons?: Partial<Record<SceneKey, SceneIconKey>>;
@@ -62,6 +64,7 @@ function rememberDuration(scope: string | undefined, sceneId: SceneKey, duration
 
 export default function GridV2ScenesCard({
   title,
+  showTitle = true,
   scenes,
   sceneLabels,
   sceneIcons,
@@ -128,7 +131,7 @@ export default function GridV2ScenesCard({
 
   return (
     <div className="dv-scenes" data-framed={framed || undefined}>
-      <p className="dv-scenes-title">{title?.trim() || 'Scenari'}</p>
+      {showTitle ? <p className="dv-scenes-title">{title?.trim() || 'Scenari'}</p> : null}
       <div className="dv-scenes-strip">
         {scenes.map((sceneId) => {
           const scene = SCENES_CATALOG.find((item) => item.id === sceneId);

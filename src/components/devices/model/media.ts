@@ -21,12 +21,15 @@ const FEATURE = {
   next: 32,
   turnOn: 128,
   turnOff: 256,
+  playMedia: 512,
   source: 2048,
   play: 16384,
   shuffle: 32768,
   soundMode: 65536,
+  browse: 131072,
   repeat: 262144,
   group: 524288,
+  enqueue: 2097152,
 } as const;
 
 export type MediaSupports = Record<keyof typeof FEATURE, boolean>;
@@ -62,6 +65,10 @@ export type MediaModel = {
   /** The players it plays together with, itself first when it leads them. */
   groupMembers: string[];
   supports: MediaSupports;
+  /** Who can tell what plays next: only Music Assistant gives it to Home Assistant today. */
+  queue?: 'music_assistant' | null;
+  /** A Spotify account: its sources are the Spotify devices, where the music moves to. */
+  spotify?: boolean;
 };
 
 export type MediaAction =
@@ -133,6 +140,8 @@ export function toMediaModel(entityId: string, entity: MockEntityState | undefin
     soundModes: list(attributes.sound_mode_list),
     groupMembers: list(attributes.group_members),
     supports,
+    queue: attributes.mass_player_type != null ? 'music_assistant' : null,
+    spotify: /^media_player\.spotify(_|$)/.test(entityId) || `${attributes.attribution ?? ''}`.toLowerCase().includes('spotify'),
   };
 }
 

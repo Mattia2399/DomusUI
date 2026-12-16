@@ -372,6 +372,7 @@ export function SectionCardRenderer({
   return (
     <GridV2ScenesCard
       title={section.title ?? 'Scenari'}
+      showTitle={section.scenesShowTitle !== false}
       scenes={section.scenes ?? SCENES_CATALOG.slice(0, 4).map((scene) => scene.id)}
       sceneLabels={section.sceneLabels}
       sceneIcons={section.sceneIcons}

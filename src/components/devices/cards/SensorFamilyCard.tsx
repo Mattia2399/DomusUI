@@ -40,6 +40,7 @@ import { useSensorFamilyTranslations, type SensorFamilyTranslator as DevicesTran
 import { useI18n } from '../../../i18n/I18nProvider';
 import type { MockEntityState } from '../../../types/ha';
 import { entityChangedAt, seriesStats, sparkline, type SeriesPoint } from '../model/sensor';
+import { isRoomTemperature } from '../model/roomAir';
 import type { StateChange } from '../model/security';
 import {
   airBand,
@@ -549,6 +550,8 @@ function measureFace(c: Context, icon: LucideIcon): Face {
 function temperatureFace(c: Context): Face {
   const { model, dt, locale, alert } = c;
   if (model.value === null || model.deviceClass === 'temperature_delta') return measureFace(c, Thermometer);
+  // A boiler or a freezer says its number, with no word on comfort.
+  if (!isRoomTemperature({ name: model.name, value: model.value, unit: model.unit, history: c.history })) return measureFace(c, Thermometer);
   const r = reading(model, locale, 1);
   const celsius = toCelsius(model.value, model.unit);
   const word = dt(
@@ -1501,6 +1504,7 @@ export function describeFamilySensor(
       now,
       dayMean: prices ? prices.reduce((sum, value) => sum + value, 0) / prices.length : null,
       meterKw,
+      notRoom: model.family === 'temperature' && !isRoomTemperature({ name: model.name, value: model.value, unit: model.unit, history }),
     })
     : null;
   const face = model.available ? FACES[model.family]({ ...options, model, alert, meterKw }) : null;
@@ -1537,6 +1541,7 @@ export function SensorFamilyCard({
       now,
       dayMean: prices ? prices.reduce((sum, value) => sum + value, 0) / prices.length : null,
       meterKw,
+      notRoom: model.family === 'temperature' && !isRoomTemperature({ name: model.name, value: model.value, unit: model.unit, history }),
     })
     : null;
   const face = model.available ? FACES[model.family]({ model, alert, history, changes, house, meterKw, now, dt, locale }) : null;

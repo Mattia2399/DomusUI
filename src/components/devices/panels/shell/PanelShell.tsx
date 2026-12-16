@@ -86,7 +86,7 @@ export function PanelShell({ surface, accent, tint = true, off = false, handle, 
         {states}
         {children !== undefined ? (
           <div className="panel-shell-free" inert={off || undefined}>
-            {children}
+            {page ?? children}
           </div>
         ) : (
           <>

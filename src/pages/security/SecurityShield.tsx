@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import clsx from 'clsx';
 import type { ShieldTone } from '../../theme/ambient/ambientModel';
 import type { ShieldKind } from './securityPageModel';
+import './securityShield.css';
 
 /** The colour of each state (sicurezza.html COL): grey at rest, green armed, orange while it counts, red set off. */
 export const SHIELD_TONE_BY_KIND: Record<ShieldKind, ShieldTone> = {

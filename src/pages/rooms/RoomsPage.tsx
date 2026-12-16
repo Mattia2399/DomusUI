@@ -782,7 +782,7 @@ function RoomsPageView({
         .filter((entityId) => entityId !== shownPlayer.entityId && media.modelOf(entityId).supports.group && media.modelOf(entityId).available)
         .map((entityId) => {
           const room = roomOf(entityId);
-          return { entityId, name: media.modelOf(entityId).name, roomName: room ? roomNameById.get(room) ?? null : null };
+          return { entityId, name: media.modelOf(entityId).name, roomName: room ? roomNameById.get(room) ?? null : null, volume: media.modelOf(entityId).volume };
         })
     : [];
 
@@ -2004,6 +2004,7 @@ function RoomsPageView({
 
       {mediaSheet === 'player' && shownPlayer ? (
         <Deferred>
+          <PanelServicesProvider value={panelServices}>
           <MediaPlayer
             surface={phone ? 'screen' : 'window'}
             model={shownPlayer}
@@ -2012,6 +2013,7 @@ function RoomsPageView({
             onAction={(action) => actOnMedia(shownPlayer.entityId, action)}
             onClose={() => setMediaSheet(null)}
           />
+          </PanelServicesProvider>
         </Deferred>
       ) : null}
 

@@ -398,57 +398,10 @@
   font-weight: 700;
 }
 
+/* The dial of the room: the colour of what the house is doing. */
 .climate-target {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 18px;
+  --device-accent: var(--climate-mode);
   padding: 4px 0;
-}
-
-.climate-target-value {
-  display: flex;
-  min-width: 128px;
-  flex-direction: column;
-  align-items: center;
-  font-size: 64px;
-  font-variant-numeric: tabular-nums;
-  font-weight: 700;
-  letter-spacing: -0.04em;
-  line-height: 1;
-}
-
-.climate-target-value small {
-  margin-top: 6px;
-  color: var(--ui-text-secondary);
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0;
-}
-
-.climate-step {
-  display: flex;
-  width: 56px;
-  height: 56px;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  border: 0;
-  border-radius: 28px;
-  background: var(--control-glass);
-  box-shadow: var(--control-glass-shadow);
-  color: var(--ui-text-primary);
-  cursor: pointer;
-}
-
-.climate-step:disabled {
-  cursor: default;
-  opacity: 0.4;
-}
-
-.climate-step:focus-visible {
-  outline: 2px solid var(--control-focus);
-  outline-offset: 2px;
 }
 
 .climate-temporary {

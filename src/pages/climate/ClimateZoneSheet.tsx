@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Clock, Droplets, Gauge, Minus, Plus, Power, Thermometer } from 'lucide-react';
+import { Clock, Droplets, Gauge, Power, Thermometer } from 'lucide-react';
 import { GlassSheet } from '../../components/ui/GlassSheet';
 import { GlassList } from '../../components/ui/GlassList';
 import { GlassListRow } from '../../components/ui/GlassListRow';
 import { GlassChips } from '../../components/ui/GlassChips';
+import { GlassRingSlider } from '../../components/ui/GlassRingSlider';
 import { GlassSwitch } from '../../components/ui/GlassSwitch';
 import { GlassTimePicker } from '../../components/ui/GlassTimePicker';
 import type { MockEntityStateMap } from '../../types/ha';
@@ -173,22 +174,23 @@ export function ClimateZoneSheet({ zoneId, config, runtime, states, canControl, 
         </div>
 
         {live ? (
-          <div className="climate-target">
-            {editable ? (
-              <button type="button" className="climate-step" aria-label={c('sheet.less')} disabled={draft <= MIN_TARGET} onClick={() => setDraft((value) => Math.max(MIN_TARGET, value - STEP))}>
-                <Minus size={26} strokeWidth={2.4} aria-hidden="true" />
-              </button>
-            ) : null}
-            <div className="climate-target-value" aria-live="polite">
-              {formatTarget(draft, locale)}
-              <small>{c(manual ? 'sheet.manualWanted' : 'sheet.wanted')}</small>
-            </div>
-            {editable ? (
-              <button type="button" className="climate-step" aria-label={c('sheet.more')} disabled={draft >= MAX_TARGET} onClick={() => setDraft((value) => Math.min(MAX_TARGET, value + STEP))}>
-                <Plus size={26} strokeWidth={2.4} aria-hidden="true" />
-              </button>
-            ) : null}
-          </div>
+          <GlassRingSlider
+            className="climate-target"
+            label={c(manual ? 'sheet.manualWanted' : 'sheet.wanted')}
+            value={draft}
+            min={MIN_TARGET}
+            max={MAX_TARGET}
+            step={STEP}
+            commit="release"
+            disabled={!editable}
+            format={(value) => formatTarget(value, locale)}
+            fillFrom={tone === 'cool' ? 'end' : 'start'}
+            caption={c(manual ? 'sheet.manualWanted' : 'sheet.wanted')}
+            current={zoneState?.observed.temperature ?? null}
+            ticks
+            steppers={editable ? { less: c('sheet.less'), more: c('sheet.more') } : undefined}
+            onValueChange={setDraft}
+          />
         ) : (
           <p className="climate-note">{c(preview?.house.operatingMode === 'off' || !preview ? 'sheet.houseOff' : 'sheet.roomOff')}</p>
         )}

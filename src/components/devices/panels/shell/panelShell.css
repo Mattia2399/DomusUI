@@ -597,8 +597,14 @@
 }
 
 .panel-shell.is-hosted[data-surface='column'] .panel-shell-main {
-  margin: 0 -20px -22px;
-  padding: 0 20px 22px;
+  /* Room above for the glass of the chip "‹" of a page, which sits a little higher. */
+  margin: -8px -20px -22px;
+  padding: 8px 20px 22px;
+}
+
+/* Under the protagonist the groups keep their height: the column scrolls, and the space at the bottom stays. */
+.panel-shell[data-surface='column']:not(.has-page) .panel-side {
+  flex-shrink: 0;
 }
 
 .panel-shell[data-surface='column'] .panel-hero {
@@ -677,6 +683,18 @@
 @container panel-shell (min-width: 680px) {
   .panel-shell-main {
     grid-template-columns: 300px minmax(0, 1fr);
+  }
+}
+
+/* A chart to read: the protagonist takes the whole width, the groups go under it. */
+@container panel-shell (min-width: 521px) {
+  .panel-shell.is-wide .panel-shell-main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .panel-shell.is-wide .panel-hero {
+    position: static;
+    height: 460px;
   }
 }
 

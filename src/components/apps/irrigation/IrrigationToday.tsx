@@ -8,6 +8,7 @@ import { useI18n } from '../../../i18n/I18nProvider';
 import { useCan } from '../../../security/AccessControlProvider';
 import type { IrrigationZoneCardModel } from './IrrigationDashboardCards';
 import type { TodayHero, TodayHeroAction, TodayHeroIcon, TodayUpcoming, TodayZoneLine } from './irrigationTodayModel';
+import '../../ui/glassSkeleton.css';
 import './irrigationToday.css';
 
 /*
@@ -143,7 +144,8 @@ export type IrrigationTodayFact = {
   id: string;
   icon: LucideIcon;
   label: string;
-  value: string;
+  /** Null while it is still arriving: the box keeps its place with a grey line. */
+  value: string | null;
   detail: string;
   /** Rain, in the colour of rain. */
   rain?: boolean;
@@ -161,7 +163,11 @@ export function IrrigationTodayFacts({ facts }: { facts: IrrigationTodayFact[] }
             <Icon size={14} strokeWidth={2} aria-hidden="true" />
             {label}
           </span>
-          <b className={rain ? 'is-rain' : undefined}>{value}</b>
+          {value === null ? (
+            <b className="irr-fact-wait glass-skeleton-bone" aria-hidden="true" />
+          ) : (
+            <b className={rain ? 'is-rain' : undefined}>{value}</b>
+          )}
           <small>{detail}</small>
         </button>
       ))}

@@ -250,14 +250,42 @@
   gap: 10px;
 }
 
+/* The number first, at the left, then its story under it. */
 .panel-sensor > .dv-pn-value {
   flex: none;
-  align-items: center;
-  text-align: center;
+  align-items: flex-start;
+  text-align: left;
 }
 
 .panel-sensor > .dv-pn-value > span:first-child {
-  justify-content: center;
+  justify-content: flex-start;
+}
+
+/* In a wide dialog: the number and the advice side by side, the chart across, the tiles under it. */
+@container panel-shell (min-width: 521px) {
+  .panel-shell.is-wide .panel-sensor {
+    display: grid;
+    gap: 14px 20px;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+
+  .panel-shell.is-wide .panel-sensor > .dv-pn-value {
+    grid-area: 1 / 1;
+  }
+
+  .panel-shell.is-wide .panel-sensor > .dv-pn-banner {
+    grid-area: 1 / 2;
+    align-self: start;
+  }
+
+  .panel-shell.is-wide .panel-sensor > .dv-pn-banner ~ .dv-pn-value {
+    grid-area: 1 / 1;
+  }
+
+  .panel-shell.is-wide .panel-sensor > :is(.dv-pn-chart, .panel-sensor-stats, .dv-pn-foot) {
+    grid-column: 1 / -1;
+  }
 }
 
 .panel-sensor > .dv-pn-chart {
@@ -276,9 +304,34 @@
   flex: 1 1 0;
 }
 
-.panel-sensor > .glass-chips {
+.dv-pn-period {
   flex: none;
-  justify-content: center;
+  border-radius: 13px;
+  padding: 2px;
+}
+
+.dv-pn-period [role='radio'] {
+  height: 30px;
+  border-radius: 11px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.dv-pn-empty {
+  display: grid;
+  min-height: 100px;
+  flex: 1 1 0;
+  place-items: center;
+  margin: 0;
+  color: var(--control-ink-2);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+}
+
+/* With the period inside, the line keeps a height of its own. */
+.panel-sensor .dv-pn-chart:has(> .dv-pn-period) > :is(.dv-chart, .dv-pn-bars, .dv-pn-strip) {
+  min-height: 64px;
 }
 
 .panel-sensor-stats {
@@ -316,6 +369,14 @@
 @container panel-card (max-height: 320px) {
   .panel-sensor > .dv-pn-foot,
   .panel-sensor .dv-pn-trend {
+    display: none;
+  }
+}
+
+/* A short protagonist with the period: the tiles and the hours go first (Values has the tiles). */
+@container panel-card (max-height: 340px) {
+  .panel-sensor:has(.dv-pn-period) > .panel-sensor-stats,
+  .panel-sensor:has(.dv-pn-period) .dv-pn-axis {
     display: none;
   }
 }
@@ -426,28 +487,119 @@ button.panel-event {
   font-weight: 500;
 }
 
-/* The people of the house. */
-.panel-members {
+/* The people of the house (sezioni/pannello-persone.html, version A). */
+.panel-members,
+.panel-members-side,
+.panel-members-person {
   display: flex;
+  min-width: 0;
   flex-direction: column;
-  gap: 2px;
+  gap: 14px;
 }
 
-.panel-members-all {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+@container panel-shell (min-width: 521px) {
+  .panel-members {
+    display: grid;
+    align-items: start;
+    gap: 18px;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  }
 }
 
-.panel-members-list {
+.panel-members-none {
+  margin: 0;
+  color: var(--control-ink-2);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.panel-members-count {
+  display: flex;
+  margin: 0;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.panel-members-count > b {
+  font-size: 44px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.panel-members-count > span {
+  color: var(--control-ink-2);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.panel-members-title {
+  margin: 2px 0 -6px 4px;
+  color: var(--control-ink-2);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.panel-members-home {
+  display: flex;
+  margin: 0;
+  flex-wrap: wrap;
   justify-content: center;
+  gap: 18px;
+  border-radius: 22px;
+  padding: 18px 10px 14px;
+  background: var(--control-soft);
+}
+
+.panel-members-home.is-empty {
+  padding: 18px;
+  color: var(--control-ink-2);
+  font-size: 14px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.panel-members-at {
+  display: flex;
+  width: 84px;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.panel-members-at > b {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.panel-members-at > small {
+  margin-top: -6px;
+  color: var(--control-ink-2);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.panel-members-away {
+  border-radius: 22px;
+  padding: 2px 14px;
+  background: var(--control-soft);
 }
 
 .panel-members-map {
   position: relative;
   height: 120px;
   flex: none;
-  margin-bottom: 8px;
   border-radius: 16px;
   background: var(--control-soft);
 }
@@ -460,7 +612,7 @@ button.panel-event {
   align-items: center;
   justify-content: center;
   border-radius: 50%;
-  background: #30d158;
+  background: var(--state-ok);
   color: #ffffff;
   font-size: 13px;
   font-weight: 700;
@@ -473,9 +625,9 @@ button.panel-event {
   width: 100%;
   flex: none;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   border: 0;
-  padding: 6px 0;
+  padding: 10px 0;
   background: none;
   color: inherit;
   font: inherit;
@@ -484,37 +636,65 @@ button.panel-event {
 }
 
 .panel-person + .panel-person {
-  border-top: 1px solid var(--control-soft);
+  border-top: 1px solid var(--control-soft-strong);
 }
 
-.panel-person:focus-visible {
+.panel-person:focus-visible,
+.panel-members-at:focus-visible {
   border-radius: 12px;
   outline: 2px solid var(--control-focus);
   outline-offset: 2px;
 }
 
 .panel-person-avatar {
+  position: relative;
   display: flex;
   height: 40px;
   width: 40px;
   flex: none;
   align-items: center;
   justify-content: center;
-  overflow: hidden;
   border-radius: 50%;
   color: #ffffff;
-  font-size: 15px;
-  font-weight: 700;
+  font-size: 16px;
+  font-weight: 800;
 }
 
-.panel-person.is-selected > .panel-person-avatar {
-  box-shadow: 0 0 0 2px var(--surface-sheet), 0 0 0 4px var(--control-ink);
+.panel-person-avatar.is-large {
+  height: 64px;
+  width: 64px;
+  font-size: 27px;
+}
+
+.panel-person-avatar.is-home {
+  box-shadow: 0 0 0 3px var(--surface-sheet), 0 0 0 5.5px var(--state-ok);
 }
 
 .panel-person-avatar > img {
   height: 100%;
   width: 100%;
+  border-radius: 50%;
   object-fit: cover;
+}
+
+.panel-person-badge {
+  position: absolute;
+  right: -6px;
+  bottom: -4px;
+  border-radius: 999px;
+  padding: 1px 5px;
+  background: var(--surface-sheet);
+  box-shadow: 0 0 0 1.5px var(--control-soft-strong);
+  color: var(--control-ink-2);
+  font-size: 10px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.panel-person-badge.is-low,
+.panel-person-battery.is-low,
+.panel-members-facts b.is-low {
+  color: var(--state-error);
 }
 
 .panel-person-text {
@@ -539,17 +719,138 @@ button.panel-event {
   white-space: nowrap;
 }
 
-.panel-person-text > span.is-away {
-  color: var(--state-warning);
+.panel-person-battery {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  color: var(--control-ink-2);
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
-.panel-person-place {
+.panel-person-battery > i {
+  position: relative;
+  height: 11px;
+  width: 22px;
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1.5px var(--control-soft-strong);
+}
+
+.panel-person-battery > i::after {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: 2px;
+  width: calc((100% - 4px) * var(--level));
+  border-radius: 1.5px;
+  background: var(--state-ok);
+  content: '';
+}
+
+.panel-person-battery.is-low > i::after {
+  background: var(--state-error);
+}
+
+.panel-person-chevron {
   flex: none;
-  border-radius: 12px;
-  padding: 4px 10px;
+  color: var(--control-ink-2);
+  opacity: 0.6;
+}
+
+.panel-members-day {
+  display: flex;
+  margin: 0;
+  flex-direction: column;
+  border-radius: 22px;
+  padding: 6px 14px;
+  background: var(--control-soft);
+  list-style: none;
+}
+
+.panel-members-day > li {
+  position: relative;
+  display: grid;
+  align-items: start;
+  gap: 10px;
+  grid-template-columns: 48px 10px minmax(0, 1fr);
+  padding: 7px 0;
+}
+
+.panel-members-day > li::before {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 62px;
+  width: 2px;
   background: var(--control-soft-strong);
-  font-size: 12px;
-  font-weight: 600;
+  content: '';
+}
+
+.panel-members-day > li:first-child::before {
+  top: 12px;
+}
+
+.panel-members-day > li:last-child::before {
+  bottom: calc(100% - 12px);
+}
+
+.panel-members-day > li:only-child::before,
+.panel-members-day > li.is-empty::before {
+  display: none;
+}
+
+.panel-members-day > li.is-empty {
+  display: block;
+  color: var(--control-ink-2);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.panel-members-day time {
+  padding-top: 1px;
+  color: var(--control-ink-2);
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.panel-members-day i {
+  position: relative;
+  z-index: 1;
+  height: 10px;
+  width: 10px;
+  margin-top: 4px;
+  border-radius: 50%;
+  background: var(--control-ink-2);
+}
+
+.panel-members-day li > span {
+  color: var(--control-ink-2);
+  font-size: 14px;
+}
+
+.panel-members-day li > span > b {
+  color: var(--control-ink);
+  font-weight: 700;
+}
+
+.panel-members-who {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.panel-members-who > span {
+  min-width: 0;
+  color: var(--control-ink-2);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.panel-members-who > span.is-home {
+  color: var(--state-ok);
 }
 
 @media (prefers-reduced-motion: reduce) {

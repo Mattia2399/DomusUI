@@ -201,7 +201,11 @@ function actsOf(control: RelatedControl, model: RelatedModel, context: RelatedCo
   };
 }
 
+/** Looks whose form in a group writes the value itself: a state with its light, a number in its ring. */
+const LOOKS_WITH_VALUE: ReadonlySet<RelatedLook> = new Set<RelatedLook>(['value', 'value-pill', 'badge', 'led', 'glow', 'icon-status', 'connection', 'radial', 'mini-ring', 'progress', 'progress-vertical']);
+
 /** What a row says on the right. A covered text never reaches it. */
+
 function valueOf(look: RelatedLook, model: RelatedModel, locale: string, words: RelatedWords) {
   if (look === 'page' || look === 'password') return undefined;
   if (!model.available) return words('unavailable');
@@ -248,7 +252,7 @@ function panelControlOf(control: RelatedControl, context: RelatedContextValue, l
     disabled: unavailable,
     lit: model.available && model.on && kind === 'kindSwitch',
   };
-  if (!info.action) return { ...common, looks: ['rows'], big: () => view('hero'), group: view('group') };
+  if (!info.action) return { ...common, groupShowsValue: model.available && LOOKS_WITH_VALUE.has(control.look), looks: ['rows'], big: () => view('hero'), group: view('group') };
   const switches = kind === 'kindSwitch';
   const plainButton = control.look === 'push' || control.look === 'page';
   return {

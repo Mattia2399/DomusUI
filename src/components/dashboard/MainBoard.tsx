@@ -12048,7 +12048,6 @@ export function MainBoard() {
               <GlassEditBar
                 size={isCompactViewport ? 'phone' : isDesktopViewport ? 'desktop' : 'tablet'}
                 busy={isDashboardSaveBusy}
-                history={{ canUndo: canUndoDashboardEdit, canRedo: canRedoDashboardEdit, onUndo: undoDashboardEdit, onRedo: redoDashboardEdit }}
                 preview={{
                   value: viewportPreviewMode === 'tablet' || viewportPreviewMode === 'mobile' ? viewportPreviewMode : 'auto',
                   onChange: setViewportPreviewMode,
@@ -12364,12 +12363,12 @@ export function MainBoard() {
             </PanelServicesProvider>
             </DeviceExtrasProvider>
             )}
-            {/* On a phone Undo and Redo live in the pill: it stays while a step can still be redone. A chosen card takes its place. */}
-            {editSelectionBar || (canPersistDashboardLayout && (hasUnsavedDashboardEdits || haDashboardLayoutPersistence.pendingRemoteUpdate || (isCompactViewport && canRedoDashboardEdit))) ? (
+            {/* Undo and Redo live in the pill on every screen: it stays while a step can still be redone. A chosen card takes its place. */}
+            {editSelectionBar || (canPersistDashboardLayout && (hasUnsavedDashboardEdits || haDashboardLayoutPersistence.pendingRemoteUpdate || canRedoDashboardEdit)) ? (
               <GlassEditDock
                 count={dashboardUndoCount}
                 hasChanges={hasUnsavedDashboardEdits}
-                history={isCompactViewport ? { canUndo: canUndoDashboardEdit, canRedo: canRedoDashboardEdit, onUndo: undoDashboardEdit, onRedo: redoDashboardEdit } : undefined}
+                history={{ canUndo: canUndoDashboardEdit, canRedo: canRedoDashboardEdit, onUndo: undoDashboardEdit, onRedo: redoDashboardEdit }}
                 notice={haDashboardLayoutPersistence.pendingRemoteUpdate ? {
                   label: t('dashboard.remoteVersion.label', { revision: haDashboardLayoutPersistence.pendingRemoteUpdate.revision }),
                   ariaLabel: t('dashboard.remoteVersion.aria', { revision: haDashboardLayoutPersistence.pendingRemoteUpdate.revision }),

@@ -1,25 +1,24 @@
-import { ChevronDown, Monitor, Plus, Redo2, Smartphone, Tablet, Undo2 } from 'lucide-react';
+import { ChevronDown, Monitor, Plus, Smartphone, Tablet } from 'lucide-react';
 import type { DashboardArrangement } from '../dashboard/dashboardArrangement';
 import { useI18n } from '../../i18n/I18nProvider';
 import { GlassLoader } from './GlassLoader';
-import { PageHeader, PageHeaderButton, PageHeaderChip, PageHeaderMenu, PageHeaderPair } from './PageHeader';
+import { PageHeader, PageHeaderButton, PageHeaderChip, PageHeaderMenu } from './PageHeader';
 import './glassEditBar.css';
 
 /*
  * The header of a page being edited (docs/design/modifica/dashboard-modifica.html): the same row as
  * every PageHeader, with "Modifica" as the title and "Tocca una card per cambiarla" under it.
  * Tools at the right, as many as the screen allows (REGOLE-app.md §2, at most two on a phone):
- * - phone: "+" and Fine (Undo and Redo are in the pill at the bottom);
- * - tablet: Undo and Redo in one capsule, "+" and Fine;
- * - desktop: also the preview menu "Questo schermo / Tablet / Telefono".
- * Under the title, before the hint, the chip "Libera" or "Compatta" opens how the cards are arranged.
+ * "+" and Fine, and on a desktop the preview menu "Questo schermo / Tablet / Telefono".
+ * Undo and Redo are in the pill at the bottom on every screen (GlassEditDock, decided on 15/12/2026).
+ * The chip "Libera" or "Compatta" opens how the cards are arranged, then the hint: under the title on
+ * a phone, on the same row as the title on a tablet and a desktop (roadmap 32g).
  */
 
 export type GlassEditBarPreview = 'auto' | 'tablet' | 'mobile';
 
 export type GlassEditBarProps = {
   size: 'phone' | 'tablet' | 'desktop';
-  history: { canUndo: boolean; canRedo: boolean; onUndo: () => void; onRedo: () => void };
   /** Only on a desktop: how the cards are laid out while editing. */
   preview?: { value: GlassEditBarPreview; onChange: (value: GlassEditBarPreview) => void };
   /** The chip of how the cards are arranged ("Libera" / "Compatta"), under the title. */
@@ -33,7 +32,7 @@ export type GlassEditBarProps = {
   className?: string;
 };
 
-export function GlassEditBar({ size, history, preview, arrangement, hint, busy = false, onAdd, onDone, className }: GlassEditBarProps) {
+export function GlassEditBar({ size, preview, arrangement, hint, busy = false, onAdd, onDone, className }: GlassEditBarProps) {
   const { t } = useI18n();
   const previewing = size === 'desktop' && preview && preview.value !== 'auto';
   const detail = previewing
@@ -42,12 +41,8 @@ export function GlassEditBar({ size, history, preview, arrangement, hint, busy =
   const arrangementName = arrangement
     ? t(arrangement.value === 'compact' ? 'builder.arrangement.compact' : 'builder.arrangement.free')
     : '';
-  return (
-    <PageHeader
-      className={['glass-edit-bar', `is-${size}`, className].filter(Boolean).join(' ')}
-      headingLevel={2}
-      title={t('dashboard.edit.title')}
-      detail={arrangement ? (
+  const wide = size !== 'phone';
+  const subrow = arrangement ? (
         <span className="glass-edit-bar-subrow">
           <PageHeaderChip
             className="glass-edit-bar-arrangement"
@@ -62,18 +57,19 @@ export function GlassEditBar({ size, history, preview, arrangement, hint, busy =
           </PageHeaderChip>
           <span className="glass-edit-bar-hint">{detail}</span>
         </span>
-      ) : detail}
+  ) : detail;
+  return (
+    <PageHeader
+      className={['glass-edit-bar', `is-${size}`, wide && 'is-wide', className].filter(Boolean).join(' ')}
+      headingLevel={2}
+      title={t('dashboard.edit.title')}
+      detail={wide ? undefined : subrow}
       tools={
         <>
-          {size === 'phone' ? null : (
-            <PageHeaderPair
-              label={t('dashboard.history')}
-              first={{ label: t('common.undo'), icon: <Undo2 />, disabled: !history.canUndo, onClick: history.onUndo }}
-              second={{ label: t('common.redo'), icon: <Redo2 />, disabled: !history.canRedo, onClick: history.onRedo }}
-            />
-          )}
+          {wide ? <span className="glass-edit-bar-inline">{subrow}</span> : null}
           {size === 'desktop' && preview ? (
             <PageHeaderMenu<GlassEditBarPreview>
+              className="glass-edit-bar-preview"
               label={t('dashboard.edit.preview')}
               value={preview.value}
               onChange={preview.onChange}

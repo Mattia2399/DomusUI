@@ -1,5 +1,32 @@
 # Changelog
 
+## 1.6.2-beta.4 - 2026-12-16
+
+### Device panels
+
+- Media player: a row with Where it plays, Queue, Library, Source and Audio, shown only when the player supports them. On a phone each one opens as a page in place of the player, with ‹ to go back; on tablets and desktops the player stays on the left and one of them is always open on the right.
+  - Where it plays: the speakers to group, each with its own volume, and the Spotify devices to move the music to.
+  - Queue (Music Assistant): what is playing now and what comes next.
+  - Library: what Home Assistant can browse for the player, to play it or add it to the queue.
+- Thermostats and air conditioners use a round dial with − and +, the current temperature on the arc and two handles for heat and cool together. The room sheet of Climate uses the same dial.
+- Sensors: the chart is the main part of the panel, with the period inside it, the ideal band, the highest and lowest points and the value under your finger. Boilers, freezers and outdoor sensors no longer get room advice.
+- People: who is home, who is away with place, time and distance, phone battery, and today's arrivals and departures. Each person has a page of their own.
+- Alarm: the shield of the Security page, the arming modes, open doors and windows, the latest events and a link to Security.
+- The last card of a panel no longer touches its bottom edge, the ‹ chip of Other is no longer cut, a state is not repeated next to its group title, and the close button of the player sits where it does in the other panels.
+
+### Dashboard
+
+- Edit mode on tablets and desktops keeps the arrangement chip and the other commands on one row; Undo and Redo are in the pill at the bottom with the number of changes, on every screen.
+- The title of the Scenes section can be hidden from its appearance settings.
+
+### Irrigation
+
+- The water box of Consumption is there at once while it loads, and says why when the data does not arrive.
+
+### Fixed
+
+- The component reports the same version as the release, so Home Assistant loads the new panel after an update.
+
 ## 1.6.2-beta.3 - 2026-12-11
 
 ### Energy

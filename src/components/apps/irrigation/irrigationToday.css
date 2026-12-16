@@ -279,6 +279,13 @@
   }
 }
 
+.irr-fact b.irr-fact-wait {
+  display: block;
+  height: 25px;
+  width: 64%;
+  border-radius: 8px;
+}
+
 .irr-fact b.is-rain {
   color: var(--irr-rain);
 }
