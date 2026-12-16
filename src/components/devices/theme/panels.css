@@ -420,3 +420,40 @@
     transition: none;
   }
 }
+
+/* The alarm panel: the shield of the Security page, then its lists (DESIGN.md §5, point 42 A). */
+.alarm-panel,
+.alarm-panel-side {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.alarm-panel .security-shield-ring {
+  width: 132px;
+  height: 132px;
+}
+
+.alarm-panel-sos {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--state-error) 14%, transparent);
+  color: var(--dv-text);
+}
+
+.alarm-panel-open {
+  align-self: center;
+}
+
+@container panel-shell (min-width: 521px) {
+  .alarm-panel {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 18px;
+  }
+}

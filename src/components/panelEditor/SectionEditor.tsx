@@ -156,13 +156,14 @@ function ScenesAppearance({ section, gridMetricsV2, words, update, onRemove }: P
   const showBackground = section.scenesShowBackground ?? !gridMetricsV2;
   const showBorder = section.scenesShowBorder ?? !gridMetricsV2;
   const shownTitle = section.title ?? words('kindScenes');
+  const showTitle = section.scenesShowTitle !== false;
   return (
     <div className="panel-editor-tab">
       <div className="panel-editor-card-preview" aria-label={words('preview')}>
         <div className="h-[7rem] w-full">
           {gridMetricsV2 ? (
             <React.Suspense fallback={<GlassSkeleton shape="card" />}>
-              <GridV2ScenesCard title={shownTitle} scenes={scenes} sceneLabels={section.sceneLabels} sceneIcons={section.sceneIcons} framed />
+              <GridV2ScenesCard title={shownTitle} showTitle={showTitle} scenes={scenes} sceneLabels={section.sceneLabels} sceneIcons={section.sceneIcons} framed />
             </React.Suspense>
           ) : (
             <ScenesCard title={shownTitle} scenes={scenes} sceneLabels={section.sceneLabels} sceneIcons={section.sceneIcons} compact />
@@ -181,6 +182,7 @@ function ScenesAppearance({ section, gridMetricsV2, words, update, onRemove }: P
         />
       </FoldRow>
       <GlassList ariaLabel={words('tabAppearance')}>
+        <ToggleRow title={words('showTitle')} checked={showTitle} onChange={(next) => update((current) => ({ ...current, scenesShowTitle: next }))} />
         <ToggleRow title={words('background')} checked={showBackground} onChange={(next) => update((current) => ({ ...current, scenesShowBackground: next }))} />
         <ToggleRow title={words('border')} checked={showBorder} onChange={(next) => update((current) => ({ ...current, scenesShowBorder: next }))} />
       </GlassList>

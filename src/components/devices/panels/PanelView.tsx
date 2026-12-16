@@ -40,7 +40,7 @@ const HERO_OF_LOOK: Record<PanelLook, PanelHeroKind> = {
 /** While the device is on, the icons of its groups have its colour. */
 const groupOf = (control: PanelControl, deviceOn: boolean): PanelGroup => {
   const title = control.title ?? control.label;
-  const common = { key: control.id, icon: control.icon, title, value: control.value, note: control.note };
+  const common = { key: control.id, icon: control.icon, title, value: control.groupShowsValue ? undefined : control.value, note: control.note };
   if (!isActionControl(control)) {
     return { ...common, lit: deviceOn || control.lit, trailing: control.groupTrailing, children: control.group };
   }
@@ -88,14 +88,6 @@ export function PanelView({ spec, live, closeLabel, onClose, related }: PanelVie
   const off = Boolean(live?.off);
   const action = spec.action && off ? { ...spec.action, disabled: true } : spec.action;
   const header = <PanelHeader action={action} name={spec.name} status={spec.status} closeLabel={closeLabel ?? dt('close')} onClose={onClose} />;
-
-  if (spec.free) {
-    return (
-      <PanelShell accent={spec.accent} tint={spec.tint && !off} off={off} header={header} states={live?.notice}>
-        {spec.free}
-      </PanelShell>
-    );
-  }
 
   const open = all.find((entry) => entry.control.id === nav.open);
   const openInMore = nav.from === MORE_KEY;
@@ -156,11 +148,25 @@ export function PanelView({ spec, live, closeLabel, onClose, related }: PanelVie
             content: <PanelHero className={`is-${HERO_OF_LOOK[isOpenBig.look]}`}>{isOpenBig.control.big(isOpenBig.look)}</PanelHero>,
           }
         : null;
+  const pageNode = page ? (
+    <PanelPage title={page.title} sub={page.sub} backLabel={dt('back')} onBack={page.onBack} fill={page.fill}>
+      {page.content}
+    </PanelPage>
+  ) : undefined;
+  // A panel with a structure of its own can still open a page of its own in its place.
+  if (spec.free) {
+    return (
+      <PanelShell accent={spec.accent} tint={spec.tint && !off} off={off} header={header} states={live?.notice} page={pageNode}>
+        {spec.free}
+      </PanelShell>
+    );
+  }
   const big = isOpenBig && !openInMore && !isActionControl(isOpenBig.control) ? { control: isOpenBig.control, look: isOpenBig.look } : null;
   const heroKind = spec.confirm ? 'value' : big ? HERO_OF_LOOK[big.look] : spec.heroKind;
 
   return (
     <PanelShell
+      className={spec.wide && !big && !spec.confirm ? 'is-wide' : undefined}
       accent={spec.accent}
       tint={spec.tint && !off}
       off={off}
@@ -198,13 +204,7 @@ export function PanelView({ spec, live, closeLabel, onClose, related }: PanelVie
           />
         )
       }
-      page={
-        page ? (
-          <PanelPage title={page.title} sub={page.sub} backLabel={dt('back')} onBack={page.onBack} fill={page.fill}>
-            {page.content}
-          </PanelPage>
-        ) : undefined
-      }
+      page={pageNode}
       pagePhoneOnly={Boolean(page?.phoneOnly)}
     />
   );

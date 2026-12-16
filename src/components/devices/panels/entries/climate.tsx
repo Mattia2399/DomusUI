@@ -6,7 +6,7 @@ import { GlassChips } from '../../../ui/GlassChips';
 import { GlassChoiceRows } from '../../../ui/GlassListRow';
 import { GlassSegmented } from '../../../ui/GlassSegmented';
 import { GlassSlider } from '../../../ui/GlassSlider';
-import { GlassStepper } from '../../../ui/GlassStepper';
+import { GlassRingRangeSlider, GlassRingSlider } from '../../../ui/GlassRingSlider';
 import { GlassTiles } from '../../../ui/GlassTiles';
 import { GlassVerticalSlider } from '../../../ui/GlassVerticalSlider';
 import { CLIMATE_ICONS } from '../../cards/ClimateCard';
@@ -17,7 +17,6 @@ import { CLIMATE_TINT } from '../../model/panelTint';
 import type { PanelControl, PanelEntry, PanelSpec } from '../registry';
 import { PanelHeroValue } from '../shell/PanelHero';
 import { accentOf, ICON } from './shared';
-import './climate.css';
 
 /*
  * A climate device: the target it aims at, with the room marked on it. With a range, or
@@ -243,27 +242,6 @@ function useClimateSpec({ model, roomName, roomTemperature, roomHumidity, extras
     });
   }
 
-  const stepper = (which: 'low' | 'high') => {
-    const low = model.low as number;
-    const high = model.high as number;
-    const label = which === 'high' ? dt('rangeMax') : dt('rangeMin');
-    const what = label.toLocaleLowerCase(locale);
-    return (
-      <GlassStepper
-        label={label}
-        decreaseLabel={dt('lowerWhat', { what })}
-        increaseLabel={dt('raiseWhat', { what })}
-        value={which === 'high' ? high : low}
-        min={which === 'high' ? low + model.step : model.min}
-        max={which === 'high' ? model.max : high - model.step}
-        step={model.step}
-        format={(value) => `${label} ${degrees(value, locale)}`}
-        disabled={!model.available}
-        onValueChange={(value) => onAction({ type: 'range', low: which === 'low' ? value : low, high: which === 'high' ? value : high })}
-      />
-    );
-  };
-
   const info = !on
     ? { big: now === null ? '—' : degrees(now, locale), caption: dt('infoRoomNow'), note: dt('infoOffNote') }
     : model.mode === 'dry'
@@ -284,30 +262,47 @@ function useClimateSpec({ model, roomName, roomTemperature, roomHumidity, extras
         : `${info.caption} ${info.big}`,
     accent: accentOf(CLIMATE_TINT[model.mode]),
     tint: on,
-    heroKind: single ? 'slider' : range ? 'data' : 'value',
+    heroKind: single || range ? 'slider' : 'value',
     hero: single ? (
-      <GlassVerticalSlider
+      <GlassRingSlider
+        size="hero"
         label={dt('targetOf', { name: model.name })}
         value={model.target as number}
         min={model.min}
         max={model.max}
         step={model.step}
+        commit="release"
         disabled={!model.available}
-        display={degrees(model.target as number, locale)}
-        subtitle={dt(model.mode === 'cool' ? 'captionCool' : model.mode === 'auto' ? 'captionAuto' : 'captionHeat').toLocaleLowerCase(locale)}
-        valueText={degrees(model.target as number, locale)}
-        current={now !== null ? { value: now, label: dt('nowAt', { t: degrees(now, locale) }) } : undefined}
+        format={(value) => degrees(value, locale)}
+        fillFrom={model.mode === 'cool' ? 'end' : 'start'}
+        caption={dt(model.mode === 'cool' ? 'captionCool' : model.mode === 'auto' ? 'captionAuto' : 'captionHeat')}
+        note={now !== null ? sp.t('ringNow', { value: degrees(now, locale) }) : undefined}
+        current={now}
+        ticks
+        steppers={{ less: sp.t('ringLess'), more: sp.t('ringMore') }}
         onValueChange={(target) => onAction({ type: 'target', target })}
       />
     ) : range ? (
-      <div className="dv-card panel-climate-range">
-        <b>
-          {new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(model.low as number)}–{degrees(model.high as number, locale)}
-        </b>
-        <span>{sp.t('rangeOf', { value: now === null ? '—' : degrees(now, locale) })}</span>
-        {stepper('high')}
-        {stepper('low')}
-      </div>
+      <GlassRingRangeSlider
+        size="hero"
+        label={dt('targetOf', { name: model.name })}
+        low={model.low as number}
+        high={model.high as number}
+        min={model.min}
+        max={model.max}
+        step={model.step}
+        gap={model.step}
+        disabled={!model.available}
+        format={(low, high) => `${new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(low)}–${degrees(high, locale)}`}
+        caption={sp.t('ringBetween')}
+        note={now !== null ? sp.t('ringNow', { value: degrees(now, locale) }) : undefined}
+        current={now}
+        ticks
+        lowLabel={dt('rangeMin')}
+        highLabel={dt('rangeMax')}
+        steppers={{ less: sp.t('ringLess'), more: sp.t('ringMore') }}
+        onChange={(low, high) => onAction({ type: 'range', low, high })}
+      />
     ) : (
       <PanelHeroValue
         icon={<Icon size={28} strokeWidth={2} />}

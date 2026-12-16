@@ -6,8 +6,8 @@ import './glassEditDock.css';
 
 /*
  * The floating pill at the bottom of a page being edited (docs/design/modifica/dashboard-modifica.html):
- * it appears after the first change and says how many there are, with "Annulla tutto". On a phone,
- * where the header has room for two tools only, it also holds Undo and Redo.
+ * it appears after the first change and says how many there are, with "Annulla tutto". It also holds
+ * Undo and Redo, on every screen (15/12/2026: the header keeps one row on a tablet and a desktop).
  * "Annulla tutto" asks first; the page then goes back to how it was when editing began.
  * While a card is chosen on a phone or a tablet (06/12) the pill becomes the bar of that card: its name
  * and three icons, Duplica, Opzioni (its panel) and the bin, which turns red and asks with a second touch.
@@ -23,7 +23,7 @@ export type GlassEditDockHistory = {
 export type GlassEditDockProps = {
   /** How many changes can be undone; at least one is said while the pill is shown. */
   count: number;
-  /** Undo and Redo in the pill: only on a phone. */
+  /** Undo and Redo in the pill. */
   history?: GlassEditDockHistory;
   /** False while nothing changed: the pill then holds only the notice, and Redo when there is one. */
   hasChanges?: boolean;

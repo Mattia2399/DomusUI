@@ -55,6 +55,12 @@ const MediaPlayer = React.lazy(loadMediaPlayer);
 // a long press is lifted over the sheet, not over the backdrop that would close it.
 const LOADING_SHEET = <GlassSkeleton shape="card" className="min-h-[60vh] md:min-h-0" />;
 
+/** The volume of a speaker, 0–100, as Home Assistant gives it (0–1). */
+function volumeOf(level: unknown) {
+  const value = typeof level === 'number' ? level : Number.NaN;
+  return Number.isFinite(value) ? Math.round(value * 100) : null;
+}
+
 export function HomePanel(props: HomePanelProps) {
   const { activeDevice, lamp, climate, actions, embedded, onClose } = props;
   // The icons chosen in the edit mode are drawn here, where the Home has them.
@@ -244,7 +250,7 @@ export function HomePanel(props: HomePanelProps) {
         <MediaPlayer
           model={model}
           pictureUrl={props.speaker.coverUrl ?? model.picture}
-          groupCandidates={(props.speaker.multiroomDevices ?? []).map((device) => ({ entityId: device.id, name: device.name, roomName: device.subtitle ?? null }))}
+          groupCandidates={(props.speaker.multiroomDevices ?? []).map((device) => ({ entityId: device.id, name: device.name, roomName: device.subtitle ?? null, volume: volumeOf(props.haStates[device.id]?.rawAttributes?.volume_level) }))}
           surface={embedded ? 'screen' : 'column'}
           onAction={(action) => {
             if (props.panelCommandsEnabled) runMediaAction(action, actions);
@@ -264,6 +270,7 @@ export function HomePanel(props: HomePanelProps) {
           haStates={props.haStates}
           commands={props.alarmCommands}
           onAuthorizeDeviceAuth={props.onAuthorizeAlarmDeviceAuth}
+          onOpenSecurity={props.onOpenSecurity}
           closeLabel={closeLabel}
           live={live}
           onClose={onClose}

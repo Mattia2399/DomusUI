@@ -32,3 +32,65 @@
 .glass-edit-bar-arrangement .page-header-chip-icon:first-child {
   color: var(--ui-accent);
 }
+
+/*
+ * Tablet and desktop (roadmap 32g): one row. "Modifica", then the chip of the arrangement and the
+ * hint, which takes the free room and shortens first; the tools stay at the right.
+ */
+.glass-edit-bar.is-wide .page-header-title {
+  flex: none;
+}
+
+.glass-edit-bar.is-wide .page-header-tools {
+  min-width: 0;
+  flex: 1;
+}
+
+.glass-edit-bar-inline {
+  display: flex;
+  flex: 1;
+  margin-left: 6px;
+}
+
+.glass-edit-bar-inline .glass-edit-bar-subrow {
+  flex: 1;
+  margin-top: 0;
+}
+
+.glass-edit-bar-inline .glass-edit-bar-hint {
+  color: var(--ui-text-secondary);
+  font-family: var(--ui-font-system);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+/* A grid: its narrowest is the chip, so the row can shorten the hint but never squeeze the chip. */
+.glass-edit-bar-inline .glass-edit-bar-subrow {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.glass-edit-bar-inline .glass-edit-bar-arrangement {
+  min-width: max-content;
+  max-width: none;
+}
+
+/* The hint goes away whole when the row has no room for it, never cut in the middle. */
+@container page-header (max-width: 819px) {
+  .glass-edit-bar.is-desktop .glass-edit-bar-inline .glass-edit-bar-hint {
+    display: none;
+  }
+}
+
+@container page-header (max-width: 619px) {
+  .glass-edit-bar.is-tablet .glass-edit-bar-inline .glass-edit-bar-hint {
+    display: none;
+  }
+}
+
+/* A narrow desktop: the preview menu keeps its icon only (its name stays in the label). */
+@container page-header (max-width: 619px) {
+  .glass-edit-bar.is-desktop .glass-edit-bar-preview .page-header-chip-text {
+    display: none;
+  }
+}

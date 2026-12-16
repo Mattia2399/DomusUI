@@ -75,7 +75,7 @@
 .glass-arrows:focus-visible,
 .glass-number input:focus-visible,
 .glass-levels > button:focus-visible,
-.glass-ring-slider > div:focus-visible,
+.glass-ring-slider-face:focus-visible,
 .glass-range input:focus-visible,
 .glass-checkbox:focus-visible,
 .glass-toggle-card:focus-visible,
@@ -343,16 +343,22 @@
   container-type: inline-size;
 }
 
-.glass-ring-slider > div {
+.glass-ring-slider-dial {
   position: relative;
   height: min(200px, 100cqw);
   width: min(200px, 100cqw);
+  flex: none;
+}
+
+.glass-ring-slider-face {
+  position: absolute;
+  inset: 0;
   border-radius: 50%;
   cursor: grab;
   touch-action: none;
 }
 
-.glass-ring-slider.is-compact > div {
+.glass-ring-slider.is-compact .glass-ring-slider-dial {
   height: min(160px, 100cqw);
   width: min(160px, 100cqw);
 }
@@ -364,17 +370,18 @@
   container-type: size;
 }
 
-.glass-ring-slider.is-hero > div {
+.glass-ring-slider.is-hero .glass-ring-slider-dial {
   height: min(100cqw, 100cqh, 320px);
   width: min(100cqw, 100cqh, 320px);
 }
 
-.glass-ring-slider svg {
+.glass-ring-slider-face > svg {
   height: 100%;
   width: 100%;
+  overflow: visible;
 }
 
-.glass-ring-slider path {
+.glass-ring-slider-face path {
   fill: none;
   stroke-linecap: round;
   stroke-width: 18;
@@ -388,9 +395,27 @@
   stroke: var(--device-accent, var(--control-on));
 }
 
+.glass-ring-slider-tick {
+  stroke: var(--control-ink-2);
+  stroke-linecap: round;
+  stroke-width: 1.4;
+  opacity: 0.55;
+}
+
+.glass-ring-slider-now {
+  fill: var(--control-ink);
+  stroke: var(--control-knob);
+  stroke-width: 2;
+}
+
 .glass-ring-slider-handle {
   fill: var(--control-knob);
   filter: drop-shadow(0 1px 3px rgb(0 0 0 / 0.35));
+}
+
+.glass-ring-slider-handle.is-selected {
+  stroke: var(--control-ink);
+  stroke-width: 2;
 }
 
 .glass-ring-slider-text {
@@ -401,6 +426,7 @@
   align-items: center;
   justify-content: center;
   pointer-events: none;
+  text-align: center;
 }
 
 .glass-ring-slider-text > b {
@@ -410,10 +436,103 @@
   font-variant-numeric: tabular-nums;
 }
 
+.glass-ring-slider-text > small,
 .glass-ring-slider-text > span {
   color: var(--control-ink-2);
   font-size: 12px;
   font-weight: 600;
+}
+
+/* The ring of a protagonist: the value large enough to read across the room. */
+.glass-ring-slider.is-hero .glass-ring-slider-text > b {
+  font-size: clamp(34px, 18cqmin, 60px);
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  line-height: 1.05;
+}
+
+.glass-ring-slider.is-hero.is-range .glass-ring-slider-text > b {
+  font-size: clamp(28px, 13cqmin, 44px);
+}
+
+.glass-ring-slider.is-hero .glass-ring-slider-text > small,
+.glass-ring-slider.is-hero .glass-ring-slider-text > span {
+  font-size: 14px;
+}
+
+.glass-ring-slider.is-range .glass-ring-slider-text {
+  padding-bottom: 34px;
+}
+
+.glass-ring-slider-under {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 62%;
+  display: flex;
+  justify-content: center;
+}
+
+.glass-ring-slider-pick {
+  display: flex;
+  gap: 6px;
+}
+
+.glass-ring-slider-pick > button {
+  height: 30px;
+  border: 0;
+  border-radius: 15px;
+  padding: 0 11px;
+  background: var(--control-track);
+  color: var(--control-ink-2);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.glass-ring-slider-pick > button[aria-pressed='true'] {
+  background: var(--control-on);
+  color: var(--control-on-ink);
+}
+
+/* − and + in the open part of the ring, at the bottom. */
+.glass-ring-slider-steppers {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  display: flex;
+  gap: 26%;
+  width: 72%;
+  justify-content: center;
+  transform: translateX(-50%);
+}
+
+.glass-ring-slider-steppers > button {
+  display: grid;
+  height: 48px;
+  width: 48px;
+  flex: none;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: var(--control-glass);
+  box-shadow: var(--control-glass-shadow);
+  color: var(--control-ink);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.glass-ring-slider-steppers > button:disabled,
+.glass-ring-slider-pick > button:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+
+.glass-ring-slider-steppers > button:focus-visible,
+.glass-ring-slider-pick > button:focus-visible {
+  outline: 2px solid var(--control-focus);
+  outline-offset: 2px;
 }
 
 /* Checkbox, card and row with a light */

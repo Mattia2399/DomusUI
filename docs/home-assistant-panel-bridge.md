@@ -39,7 +39,8 @@ const PANEL_BRIDGE_CAPABILITIES = Object.freeze([
 ]);
 const ALLOWED_WS_TYPES = new Set([
   "auth/current_user", "auth/list", "config/auth/list", "get_services",
-  "weather/get_forecasts", "call_service", "history/history_during_period",
+  "weather/get_forecasts", "call_service", "media_player/browse_media",
+  "history/history_during_period",
   "recorder/statistics_during_period",
   "logbook/get_events", "get_panels",
   "frontend/get_translations",

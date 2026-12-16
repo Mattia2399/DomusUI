@@ -6,6 +6,14 @@ const root = process.cwd();
 const packageJson = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
 const changelog = await readFile(path.join(root, 'CHANGELOG.md'), 'utf8');
 const version = packageJson.version;
+
+// The component names its panel and its app with its own VERSION: if it stays behind, Home Assistant keeps the old ones.
+const componentVersion = (await readFile(path.join(root, 'custom_components', 'domusos', 'const.py'), 'utf8')).match(/^VERSION = "([^"]+)"$/m)?.[1];
+const manifestVersion = JSON.parse(await readFile(path.join(root, 'custom_components', 'domusos', 'manifest.json'), 'utf8')).version;
+if (componentVersion !== version || manifestVersion !== version) {
+  console.error(`package.json says ${version}, custom_components/domusos/const.py ${componentVersion ?? 'nothing'}, manifest.json ${manifestVersion ?? 'nothing'}: they must be the same.`);
+  process.exit(1);
+}
 const escapedVersion = version.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const heading = new RegExp(`^## ${escapedVersion}(?:\\s+-[^\\n]*)?$`, 'm');
 const match = heading.exec(changelog);

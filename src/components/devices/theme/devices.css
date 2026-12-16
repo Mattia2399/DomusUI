@@ -2021,6 +2021,8 @@
   position: absolute;
   left: 4px;
   color: var(--dv-t3);
+  line-height: 14px;
+  white-space: nowrap;
   font-size: 11px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -2035,6 +2037,54 @@
   font-weight: 700;
   pointer-events: none;
   transform: translateY(3px);
+}
+
+/* The ideal of a room, named on its own band. */
+.dv-chart-band-name {
+  position: absolute;
+  left: 6px;
+  margin-top: 4px;
+  color: var(--ui-success, #30d158);
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+/* The finger on the line: its hour and its value. */
+.dv-chart {
+  touch-action: pan-y;
+  cursor: crosshair;
+}
+
+.dv-chart-scrub {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  border-left: 1.5px dashed var(--dv-t3);
+  pointer-events: none;
+}
+
+.dv-chart-dot.is-touched {
+  right: auto;
+  transform: translate(-50%, -50%);
+}
+
+.dv-chart-tip {
+  position: absolute;
+  top: -14px;
+  z-index: 1;
+  border-radius: 999px;
+  padding: 3px 10px;
+  background: var(--dv-sheet-ring);
+  color: var(--dv-text);
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  transform: translateX(-50%);
+  pointer-events: none;
 }
 
 .dv-chart-dot {

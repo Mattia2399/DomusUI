@@ -1,15 +1,17 @@
 import React from 'react';
-import { Check, ChevronDown, ChevronLeft, Layers, Monitor, Music, Power, Repeat, Repeat1, Shuffle, SlidersHorizontal, Speaker, Tv, Volume2, VolumeX, X } from 'lucide-react';
+import { ChevronDown, ChevronLeft, BookOpen, Layers, Monitor, Music, Music2, Power, Repeat, Repeat1, Shuffle, SlidersHorizontal, Speaker, Tv, Volume2, VolumeX, X } from 'lucide-react';
 import { clsx } from 'clsx';
 import { useDevicesTranslations } from '../../../i18n/devicesTranslations';
 import { useMediaPlayerWords } from '../../../i18n/mediaPlayerTranslations';
 import { extractPictureColor } from '../../../theme/ambient/roomPictureColor';
-import { GlassChips } from '../../ui/GlassChips';
 import { GlassShortcut } from '../../ui/GlassShortcut';
 import { GlassSlider } from '../../ui/GlassSlider';
 import { MediaProgress, MediaTransport, useMediaClock } from '../cards/MediaCard';
 import { ScrollingName } from '../cards/ScrollingName';
 import { REPEAT_NEXT, type MediaAction, type MediaModel } from '../model/media';
+import type { MediaZone } from './MediaPlayerParts';
+import { usePanelServices } from './panelServicesContext';
+import { loadMediaPlayerParts } from './registry';
 import './mediaPlayer.css';
 
 /*
@@ -17,10 +19,14 @@ import './mediaPlayer.css';
  * column in the Home. The only place of the volume. Docs: docs/design/pannelli/MediaPlayer.dc.html
  *
  * What is behind it comes from the cover: blurred, so that it works with any picture.
- * Below the volume, a row that opens what the player offers of speakers, sources and sound.
+ * A row of what the player offers (punto 35, lettore-musicale.html, A): Dove suona (the speakers together,
+ * each with its volume, and the Spotify devices), Coda (Music Assistant), Libreria (what Home Assistant can
+ * browse), Sorgente and Audio. As in the other panels: on a phone the row stays at the bottom and what it
+ * opens is a page in place of the player, with ‹ to go back; on a wide screen the player is at the left and
+ * at the right the row with one of them always open.
  */
 
-export type MediaGroupCandidate = { entityId: string; name: string; roomName: string | null };
+export type MediaGroupCandidate = { entityId: string; name: string; roomName: string | null; /** 0–100, when known. */ volume?: number | null };
 
 export type MediaPlayerSurface = 'screen' | 'window' | 'column';
 
@@ -34,9 +40,37 @@ export type MediaPlayerProps = {
   onClose: () => void;
 };
 
-type Zone = 'speakers' | 'source' | 'audio';
+type Zone = MediaZone;
+const ZONES: Zone[] = ['where', 'queue', 'library', 'source', 'audio'];
+
+// What the row opens loads the first time one of its parts opens.
+const MediaPlayerParts = React.lazy(loadMediaPlayerParts);
 
 const ICON = { size: 20, strokeWidth: 2 } as const;
+
+const ZONE_ICONS: Record<Zone, React.ReactNode> = {
+  where: <Layers {...ICON} />,
+  queue: <Music2 {...ICON} />,
+  library: <BookOpen {...ICON} />,
+  source: <Monitor {...ICON} />,
+  audio: <SlidersHorizontal {...ICON} />,
+};
+
+/** Wide enough for the player and its menus side by side. */
+function useWide(ref: React.RefObject<HTMLDivElement | null>, wanted: boolean) {
+  const [wide, setWide] = React.useState(false);
+  React.useLayoutEffect(() => {
+    const node = ref.current;
+    if (!wanted || !node || typeof ResizeObserver === 'undefined') {
+      setWide(false);
+      return undefined;
+    }
+    const observer = new ResizeObserver(([entry]) => setWide(entry.contentRect.width >= 720));
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [ref, wanted]);
+  return wide;
+}
 
 /** The cover's colour for the column, which keeps a neutral ground. */
 function useCoverColour(url: string | null, wanted: boolean) {
@@ -76,9 +110,29 @@ export function MediaPlayer({ model, pictureUrl, groupCandidates, surface = 'scr
   const hasSources = model.supports.source && model.sources.length > 0;
   const hasAudio = model.supports.soundMode && model.soundModes.length > 0;
   const canGroup = model.supports.group && groupCandidates.length > 0;
+  const services = usePanelServices();
+  const live = Boolean(services && services.houseConnected !== false);
+  const spotifyDevices = Boolean(model.spotify) && hasSources;
+  const available: Record<Zone, boolean> = {
+    where: canGroup || spotifyDevices,
+    queue: live && model.queue === 'music_assistant',
+    library: live && model.supports.browse && model.supports.playMedia,
+    source: hasSources && !model.spotify,
+    audio: hasAudio,
+  };
   const others = model.groupMembers.filter((member) => member !== model.entityId).length;
-  const shown = zone === 'speakers' ? canGroup : zone === 'source' ? hasSources : zone === 'audio' ? hasAudio : false;
-  const openZone = shown && !off ? zone : null;
+  const wide = useWide(root, surface !== 'column');
+  const zones = off ? [] : ZONES.filter((key) => available[key]);
+  // On a wide screen one is always open; on a phone only the one touched, as a page.
+  const shown = zone && zones.includes(zone) ? zone : wide ? zones[0] ?? null : null;
+  const page = !wide && shown !== null;
+  const press = (key: Zone) => setZone(!wide && shown === key ? null : key);
+
+  // What the row opens is on its way while the player is open: on a wide screen one is open at once.
+  const hasMenus = zones.length > 0;
+  React.useEffect(() => {
+    if (hasMenus) void loadMediaPlayerParts();
+  }, [hasMenus]);
 
   React.useEffect(() => {
     if (!modal) return undefined;
@@ -107,77 +161,29 @@ export function MediaPlayer({ model, pictureUrl, groupCandidates, surface = 'scr
   const name = others > 0 ? `${model.name} + ${others}` : model.name;
   const canPower = off ? model.supports.turnOn : model.supports.turnOff;
 
-  const zoneBody = () => {
-    if (openZone === 'speakers') {
-      return (
-        <>
-          <p className="panel-media-zone-title">
-            <b>{words('mediaSpeakers')}</b>
-            <span>{words('mediaSpeakersNote')}</span>
-          </p>
-          <div className="panel-media-speakers">
-            <div className="panel-media-speaker is-on">
-              <span className="panel-media-tick" aria-hidden="true">
-                <Check size={14} strokeWidth={3} />
-              </span>
-              <span>
-                <b>{model.name}</b>
-                {model.volume !== null ? <span>{volume}%</span> : null}
-              </span>
-            </div>
-            {groupCandidates.map((candidate) => {
-              const joined = model.groupMembers.includes(candidate.entityId);
-              return (
-                <button
-                  key={candidate.entityId}
-                  type="button"
-                  role="checkbox"
-                  aria-checked={joined}
-                  className={clsx('panel-media-speaker', joined && 'is-on')}
-                  onClick={() => onAction({ type: 'group', member: candidate.entityId, joined: !joined })}
-                >
-                  <span className="panel-media-tick" aria-hidden="true">
-                    {joined ? <Check size={14} strokeWidth={3} /> : null}
-                  </span>
-                  <span>
-                    <b>{candidate.name}</b>
-                    {candidate.roomName ? <span>{candidate.roomName}</span> : null}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </>
-      );
-    }
-    if (openZone === 'source') {
-      return (
-        <>
-          <p className="panel-media-zone-title">
-            <b>{dt('mediaSourceLabel')}</b>
-            <span>{words('mediaSourceNote', { name: model.name })}</span>
-          </p>
-          <GlassChips<string> size="dialog" ariaLabel={dt('mediaSourceLabel')} options={model.sources.map((source) => ({ value: source, label: source }))} value={model.source} onChange={(source) => onAction({ type: 'source', source })} />
-        </>
-      );
-    }
-    return (
-      <>
-        <p className="panel-media-zone-title">
-          <b>{dt('mediaTabAudio')}</b>
-          <span>{words('mediaAudioNote', { name: model.name })}</span>
-        </p>
-        <GlassChips<string> size="dialog" ariaLabel={dt('mediaSoundMode')} options={model.soundModes.map((mode) => ({ value: mode, label: mode }))} value={model.soundMode} onChange={(mode) => onAction({ type: 'sound_mode', mode })} />
-      </>
-    );
+  const zoneNames: Record<Zone, string> = {
+    where: words('mediaWhere'),
+    queue: words('mediaQueue'),
+    library: words('mediaLibrary'),
+    source: dt('mediaSourceLabel'),
+    audio: dt('mediaTabAudio'),
   };
 
   const style = colour ? ({ '--device-accent': colour, '--device-accent-ink': '#ffffff' } as React.CSSProperties) : undefined;
 
+  const row =
+    zones.length > 0 ? (
+      <div className="panel-media-row" role="group" aria-label={dt('mediaControls')}>
+        {zones.map((key) => (
+          <GlassShortcut key={key} kind="control" tone="neutral" on={key === 'where' && others > 0} selected={shown === key} icon={ZONE_ICONS[key]} label={zoneNames[key]} onPress={() => press(key)} />
+        ))}
+      </div>
+    ) : null;
+
   const player = (
     <div
       ref={root}
-      className={clsx('panel-media', `is-${surface}`, openZone && 'has-zone', off ? 'is-state-off' : nothing ? 'is-state-nothing' : isTv && !hasCover ? 'is-state-tv' : null, colour && 'has-colour')}
+      className={clsx('panel-media', `is-${surface}`, wide && 'is-wide', hasMenus && 'has-menus', page && 'has-page', off ? 'is-state-off' : nothing ? 'is-state-nothing' : isTv && !hasCover ? 'is-state-tv' : null, colour && 'has-colour')}
       style={style}
       role={modal ? 'dialog' : 'group'}
       aria-modal={modal ? true : undefined}
@@ -201,8 +207,8 @@ export function MediaPlayer({ model, pictureUrl, groupCandidates, surface = 'scr
           )}
           <div className="panel-media-where">
             <span>{onWhat}</span>
-            {canGroup && !off ? (
-              <button type="button" aria-expanded={openZone === 'speakers'} onClick={() => setZone('speakers')}>
+            {available.where && !off ? (
+              <button type="button" aria-expanded={shown === 'where'} onClick={() => setZone('where')}>
                 <KindIcon size={14} strokeWidth={2.2} aria-hidden="true" />
                 <b>{name}</b>
                 <ChevronDown size={14} strokeWidth={2.6} aria-hidden="true" />
@@ -220,83 +226,104 @@ export function MediaPlayer({ model, pictureUrl, groupCandidates, surface = 'scr
         </div>
 
         <div className="panel-media-main">
-          <div className="panel-media-cover">
-            {hasCover ? (
-              <img src={picture ?? undefined} alt="" onError={() => setBrokenUrl(pictureUrl)} />
-            ) : (
-              <span className="panel-media-nocover" aria-hidden="true">
-                <NoCover size={56} strokeWidth={1.5} />
-                {isTv && !off && !nothing && model.source ? <em>{model.source}</em> : null}
-              </span>
-            )}
-          </div>
-
-          <div className="panel-media-side">
-            <div className="panel-media-title">
-              <h2 id="panel-media-title">
-                <ScrollingName name={title} />
-              </h2>
-              {subtitle ? <span>{subtitle}</span> : null}
-            </div>
-
-            {!off ? <MediaProgress model={model} now={now} onAction={onAction} /> : null}
-
-            <div className="panel-media-keys">
-              {model.supports.shuffle && !off && !nothing ? (
-                <button type="button" className={clsx('panel-media-key', model.shuffle && 'is-on')} aria-pressed={model.shuffle} aria-label={dt('mediaShuffle')} onClick={() => onAction({ type: 'shuffle', shuffle: !model.shuffle })}>
-                  <Shuffle {...ICON} aria-hidden="true" />
-                </button>
-              ) : (
-                <span className="panel-media-key is-empty" aria-hidden="true" />
-              )}
-              <MediaTransport model={model} onAction={onAction} large />
-              {model.supports.repeat && !off && !nothing ? (
-                <button type="button" className={clsx('panel-media-key', model.repeat !== 'off' && 'is-on')} aria-label={repeatLabel} onClick={() => onAction({ type: 'repeat', repeat: REPEAT_NEXT[model.repeat] })}>
-                  <RepeatIcon {...ICON} aria-hidden="true" />
-                </button>
-              ) : (
-                <span className="panel-media-key is-empty" aria-hidden="true" />
-              )}
-            </div>
-
-            {model.volume !== null && model.supports.volume ? (
-              <div className="panel-media-volume">
-                {model.supports.mute ? (
-                  <button type="button" className={clsx('panel-media-key', model.muted && 'is-on')} aria-pressed={model.muted} aria-label={model.muted ? words('mediaUnmute') : words('mediaMuteIt')} onClick={() => onAction({ type: 'mute', muted: !model.muted })}>
-                    {model.muted ? <VolumeX {...ICON} aria-hidden="true" /> : <Volume2 {...ICON} aria-hidden="true" />}
-                  </button>
+          {page ? null : (
+            <div className="panel-media-play">
+              <div className="panel-media-cover">
+                {hasCover ? (
+                  <img src={picture ?? undefined} alt="" onError={() => setBrokenUrl(pictureUrl)} />
                 ) : (
-                  <span className="panel-media-key is-plain" aria-hidden="true">
-                    <Volume2 {...ICON} />
+                  <span className="panel-media-nocover" aria-hidden="true">
+                    <NoCover size={56} strokeWidth={1.5} />
+                    {isTv && !off && !nothing && model.source ? <em>{model.source}</em> : null}
                   </span>
                 )}
-                <GlassSlider variant="bar" tone={colour ? 'device' : 'neutral'} label={dt('mediaVolume')} value={volume} valueText={`${volume}%`} disabled={off} onValueChange={(level) => onAction({ type: 'volume', level })} />
-                <b>{model.muted ? words('mediaMuted') : `${volume}%`}</b>
               </div>
-            ) : null}
 
-            {openZone ? (
-              <>
-                <div className="panel-media-zone">{zoneBody()}</div>
-                <button type="button" className="panel-media-back" onClick={() => setZone(null)}>
-                  <ChevronLeft size={16} strokeWidth={2.4} aria-hidden="true" />
-                  {dt('back')}
-                </button>
-              </>
-            ) : off ? (
-              <p className="panel-media-empty">
-                <b>{words('mediaOffTitle')}</b>
-                <span>{canPower ? words('mediaOffNote') : null}</span>
-              </p>
-            ) : canGroup || hasSources || hasAudio ? (
-              <div className="panel-media-row" role="group" aria-label={dt('mediaControls')}>
-                {canGroup ? <GlassShortcut kind="control" tone="neutral" on={others > 0} icon={<Layers {...ICON} />} label={words('mediaSpeakers')} onPress={() => setZone('speakers')} /> : null}
-                {hasSources ? <GlassShortcut kind="control" tone="neutral" icon={<Monitor {...ICON} />} label={dt('mediaSourceLabel')} onPress={() => setZone('source')} /> : null}
-                {hasAudio ? <GlassShortcut kind="control" tone="neutral" icon={<SlidersHorizontal {...ICON} />} label={dt('mediaTabAudio')} onPress={() => setZone('audio')} /> : null}
+              <div className="panel-media-side">
+                <div className="panel-media-title">
+                  <h2 id="panel-media-title">
+                    <ScrollingName name={title} />
+                  </h2>
+                  {subtitle ? <span>{subtitle}</span> : null}
+                </div>
+
+                {!off ? <MediaProgress model={model} now={now} onAction={onAction} /> : null}
+
+                <div className="panel-media-keys">
+                  {model.supports.shuffle && !off && !nothing ? (
+                    <button type="button" className={clsx('panel-media-key', model.shuffle && 'is-on')} aria-pressed={model.shuffle} aria-label={dt('mediaShuffle')} onClick={() => onAction({ type: 'shuffle', shuffle: !model.shuffle })}>
+                      <Shuffle {...ICON} aria-hidden="true" />
+                    </button>
+                  ) : (
+                    <span className="panel-media-key is-empty" aria-hidden="true" />
+                  )}
+                  <MediaTransport model={model} onAction={onAction} large />
+                  {model.supports.repeat && !off && !nothing ? (
+                    <button type="button" className={clsx('panel-media-key', model.repeat !== 'off' && 'is-on')} aria-label={repeatLabel} onClick={() => onAction({ type: 'repeat', repeat: REPEAT_NEXT[model.repeat] })}>
+                      <RepeatIcon {...ICON} aria-hidden="true" />
+                    </button>
+                  ) : (
+                    <span className="panel-media-key is-empty" aria-hidden="true" />
+                  )}
+                </div>
+
+                {model.volume !== null && model.supports.volume ? (
+                  <div className="panel-media-volume">
+                    {model.supports.mute ? (
+                      <button type="button" className={clsx('panel-media-key', model.muted && 'is-on')} aria-pressed={model.muted} aria-label={model.muted ? words('mediaUnmute') : words('mediaMuteIt')} onClick={() => onAction({ type: 'mute', muted: !model.muted })}>
+                        {model.muted ? <VolumeX {...ICON} aria-hidden="true" /> : <Volume2 {...ICON} aria-hidden="true" />}
+                      </button>
+                    ) : (
+                      <span className="panel-media-key is-plain" aria-hidden="true">
+                        <Volume2 {...ICON} />
+                      </span>
+                    )}
+                    <GlassSlider variant="bar" tone={colour ? 'device' : 'neutral'} label={dt('mediaVolume')} value={volume} valueText={`${volume}%`} disabled={off} onValueChange={(level) => onAction({ type: 'volume', level })} />
+                    <b>{model.muted ? words('mediaMuted') : `${volume}%`}</b>
+                  </div>
+                ) : null}
+
+                {off ? (
+                  <p className="panel-media-empty">
+                    <b>{words('mediaOffTitle')}</b>
+                    <span>{canPower ? words('mediaOffNote') : null}</span>
+                  </p>
+                ) : null}
               </div>
-            ) : null}
-          </div>
+            </div>
+          )}
+
+          {shown ? (
+            <section className="panel-media-menus" aria-label={zoneNames[shown]}>
+              {wide ? (
+                row
+              ) : (
+                <div className="panel-media-page-head">
+                  <button type="button" className="panel-media-round" aria-label={dt('back')} onClick={() => setZone(null)}>
+                    <ChevronLeft size={20} strokeWidth={2.4} aria-hidden="true" />
+                  </button>
+                  <h3>{zoneNames[shown]}</h3>
+                </div>
+              )}
+              <React.Suspense fallback={<div className="panel-media-zone is-waiting" />}>
+                <MediaPlayerParts
+                  zone={shown}
+                  names={zoneNames}
+                  titled={wide}
+                  model={model}
+                  groupCandidates={groupCandidates}
+                  volume={volume}
+                  live={live}
+                  canGroup={canGroup}
+                  spotifyDevices={spotifyDevices}
+                  onAction={onAction}
+                />
+              </React.Suspense>
+            </section>
+          ) : null}
         </div>
+
+        {wide ? null : row}
       </div>
     </div>
   );

@@ -175,6 +175,8 @@ export type DashboardSection = {
   sceneScripts?: Partial<Record<SceneKey, string>>;
   scenesShowBackground?: boolean;
   scenesShowBorder?: boolean;
+  /** The scenes section shows its title above the scenes (default: shown). */
+  scenesShowTitle?: boolean;
   stackColumns?: number;
   stackColumnsMode?: 'auto' | 'manual';
   stackShowBackground?: boolean;

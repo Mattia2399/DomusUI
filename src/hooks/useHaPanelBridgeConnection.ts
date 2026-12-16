@@ -157,6 +157,7 @@ export const HA_PANEL_ALLOWED_API_TYPES = new Set([
   'frontend/get_translations',
   'weather/get_forecasts',
   'call_service',
+  'media_player/browse_media',
   'history/history_during_period',
   'recorder/statistics_during_period',
   'logbook/get_events',

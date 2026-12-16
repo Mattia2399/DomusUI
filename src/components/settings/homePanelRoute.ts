@@ -160,6 +160,8 @@ export type HomePanelProps = {
   weatherConfig?: Pick<WeatherPanelInput, 'unit' | 'forecastDays' | 'forecastType' | 'conditionOverride' | 'showWind'>;
   calendarWasteTypes?: WasteTypeStyleMap;
   onConfigureWaste?: () => void;
+  /** Opens the Security page from the alarm panel. */
+  onOpenSecurity?: () => void;
   /** Commands are hidden while the real editor is configuring the card. */
   panelCommandsEnabled: boolean;
   /** The sheet of a phone has its own title and Close. */

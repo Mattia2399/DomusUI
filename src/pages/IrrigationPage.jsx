@@ -1926,9 +1926,15 @@ function IrrigationDashboardView({
       detail: t(moisturePct < 35 ? 'irrigation.today.soilDry' : moisturePct > 70 ? 'irrigation.today.soilWet' : 'irrigation.today.soilIdeal'),
       onOpen: canConfigureApps ? () => handleWorkspaceNavigation('configuration') : undefined,
     },
-    consumptionTotalLiters === null ? null : {
-      id: 'water', icon: Droplets, label: t('irrigation.today.water'), value: `${new Intl.NumberFormat(locale).format(consumptionTotalLiters)} L`,
-      detail: consumptionPeriod === '7d' ? t('irrigation.today.thisWeek') : t(consumptionPeriod === '30d' ? 'irrigation.consumption.period30' : 'irrigation.consumption.period12m'),
+    // With a meter, the box is there from the start: grey while the history arrives, and why when it does not.
+    consumptionTotalLiters === null && !(runtimeMode !== 'demo' && configuredConsumptionEntityId) ? null : {
+      id: 'water', icon: Droplets, label: t('irrigation.today.water'),
+      value: consumptionTotalLiters !== null
+        ? `${new Intl.NumberFormat(locale).format(consumptionTotalLiters)} L`
+        : consumptionHistory.status === 'offline' || consumptionHistory.status === 'error' || !configuredConsumptionEntity ? '—' : null,
+      detail: consumptionTotalLiters !== null || (consumptionHistory.status !== 'offline' && consumptionHistory.status !== 'error' && configuredConsumptionEntity)
+        ? consumptionPeriod === '7d' ? t('irrigation.today.thisWeek') : t(consumptionPeriod === '30d' ? 'irrigation.consumption.period30' : 'irrigation.consumption.period12m')
+        : consumptionHistory.status === 'offline' ? t('irrigation.today.waterOffline') : t('irrigation.today.waterNoHistory'),
       onOpen: () => handleWorkspaceNavigation('usage'),
     },
   ].filter(Boolean);

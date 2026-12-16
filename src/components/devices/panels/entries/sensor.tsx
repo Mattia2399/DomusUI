@@ -1,11 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { clsx } from 'clsx';
-import { ArrowDownRight, ArrowUpRight, BatteryMedium, ChartColumn, Gauge, Layers, ListChecks } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, BatteryMedium, Gauge, Layers, ListChecks } from 'lucide-react';
 import { useSensorFamilyTranslations, type SensorFamilyWordKey } from '../../../../i18n/sensorFamilyTranslations';
 import { usePanelsTranslations, type PanelsTranslationKey } from '../../../../i18n/panelsTranslations';
 import { useI18n } from '../../../../i18n/I18nProvider';
 import type { MockEntityState, MockEntityStateMap } from '../../../../types/ha';
-import { GlassChips } from '../../../ui/GlassChips';
+import { GlassSegmented } from '../../../ui/GlassSegmented';
 import { GlassSkeleton } from '../../../ui/GlassSkeleton';
 import { GlassValueRows, type GlassValueRow } from '../../../ui/GlassListRow';
 import { usePanelSpecTranslations } from '../../../../i18n/panelSpecTranslations';
@@ -15,6 +15,7 @@ import type { StateChange } from '../../model/security';
 import { findBatterySensor, seriesStats, type SeriesPoint } from '../../model/sensor';
 import { formatPanelSpan } from '../../model/panelRules';
 import { batteryBand, type SensorAlertReason, type SensorFamily } from '../../model/sensorFamily';
+import { isRoomTemperature } from '../../model/roomAir';
 import { changeOver, hourlyIncrease, hourlyMeans, hourlyYes, startOfDay, yesSpans } from '../../model/sensorFigures';
 import {
   chartKindOf,
@@ -147,6 +148,8 @@ function useSensorSpec({ entityId, name, history, givenSeries, givenChanges, giv
   const batteryValue = batteryId ? Number(haStates[batteryId]?.state) : Number.NaN;
   const battery = Number.isFinite(batteryValue) ? batteryValue : givenBattery ?? null;
   const model = toFamilySensorModel(entityId, entity, { name, battery, fallbackFamily: entityId.startsWith('binary_sensor.') ? 'device' : 'measure' });
+  // The point under the finger on the line, while it slides.
+  const [touched, setTouched] = useState<number | null>(null);
   const [period, setPeriod] = useState<SensorPanelPeriod>(() =>
     model ? periodsOf(model.family, model.attributes, false)[0] ?? '24h' : '24h',
   );
@@ -262,7 +265,9 @@ function useSensorSpec({ entityId, name, history, givenSeries, givenChanges, giv
     : [];
   const wordsSeen = [...new Set(wordParts.map((part) => part.state))];
 
-  const band = chart === 'line' ? idealBandOf(model.family, model.deviceClass, model.unit) : null;
+  // A boiler or a freezer has no ideal of a room behind its line.
+  const roomAir = model.family !== 'temperature' || isRoomTemperature({ name: model.name, value: model.value, unit: model.unit, history: series.points });
+  const band = chart === 'line' && roomAir ? idealBandOf(model.family, model.deviceClass, model.unit) : null;
   const lineValues = linePoints.map((point) => point.v);
   const yLow = Math.min(...lineValues, ...(band ?? []), model.value ?? Infinity);
   const yHigh = Math.max(...lineValues, ...(band ?? []), model.value ?? -Infinity);
@@ -274,6 +279,12 @@ function useSensorSpec({ entityId, name, history, givenSeries, givenChanges, giv
   const t0 = linePoints[0]?.t ?? 0;
   const timeSpan = (linePoints[linePoints.length - 1]?.t ?? 1) - t0 || 1;
   const coordinates = linePoints.map((point) => `${(((point.t - t0) / timeSpan) * 100).toFixed(2)},${yOf(point.v).toFixed(2)}`);
+  // The highest and the lowest of the line, written beside their own points: the same numbers as Minimum and Maximum.
+  const extremeOf = (pick: (a: number, b: number) => boolean) => linePoints.reduce<SeriesPoint | null>((best, point) => (best === null || pick(point.v, best.v) ? point : best), null);
+  const highest = extremeOf((a, b) => a > b);
+  const lowest = extremeOf((a, b) => a < b);
+  const touchedPoint = touched !== null ? linePoints[touched] ?? null : null;
+  const xOf = (point: SeriesPoint) => Math.min(76, Math.max(0, ((point.t - t0) / timeSpan) * 100 - 6));
 
   const hasChart = chart === 'line' ? linePoints.length > 1 : chart === 'bars' ? bars.some((value) => value > 0) : yesParts.length > 0 || wordParts.length > 0;
   const bandEdge = (value: number) => formatNumber(value, locale);
@@ -285,7 +296,10 @@ function useSensorSpec({ entityId, name, history, givenSeries, givenChanges, giv
   const hourChange = !isWord && model.value !== null ? changeOver(series.points, 1, now) : 0;
   const trendMin = Math.max(0.1, Math.abs(model.value ?? 0) * 0.01);
   const trend = Math.abs(hourChange) >= trendMin ? hourChange : 0;
-  const axis = period === '24h'
+  // A line of the last 24 hours starts when it starts, not at midnight: its hours are its own.
+  const axis = period === '24h' && chart === 'line' && linePoints.length > 1
+    ? [0, 1, 2, 3].map((part) => clock(t0 + (timeSpan * part) / 4, locale)).concat(pt('snNowWord'))
+    : period === '24h'
     ? ['0:00', '6:00', '12:00', '18:00', pt('snNowWord')]
     : [pt(PERIOD_WORDS[period].label), pt('snNowWord')];
   const figures: Array<[string, string]> = chart === 'line'
@@ -429,20 +443,54 @@ function useSensorSpec({ entityId, name, history, givenSeries, givenChanges, giv
   const shownNote = showAlert && note === alertHead ? null : note;
 
   const colours = { '--dv-pn-tint': alert?.level === 'critical' ? '255 69 58' : '255 159 10', '--dv-pn-chart': `rgb(${tint})`, '--sn-tint': `rgb(${tint})` } as React.CSSProperties;
-  const chartNode = hasChart || series.loading ? (
+  // The period sits in the chart it changes.
+  const periodHead = periods.length > 1 ? (
+    <GlassSegmented<SensorPanelPeriod> className="dv-pn-period" ariaLabel={pt('snPeriod')} options={periods.map((key) => ({ value: key, label: pt(PERIOD_WORDS[key].label) }))} value={period} onChange={setPeriod} />
+  ) : null;
+  const chartNode = hasChart || series.loading || periodHead ? (
     <div className="dv-pn-chart">
+      {periodHead}
       {!hasChart ? (
-              <GlassSkeleton shape="chart" label={pt('snLoading')} />
+              series.loading ? <GlassSkeleton shape="chart" label={pt('snLoading')} /> : <p className="dv-pn-empty">{pt('snNoData')}</p>
             ) : chart === 'line' ? (
-              <div className="dv-chart" role="img" aria-label={chartTitle} data-testid="sensor-panel-line">
+              <div
+                className="dv-chart"
+                role="img"
+                aria-label={chartTitle}
+                data-testid="sensor-panel-line"
+                onPointerMove={(event) => {
+                  const box = event.currentTarget.getBoundingClientRect();
+                  const at = t0 + Math.min(1, Math.max(0, (event.clientX - box.left) / (box.width || 1))) * timeSpan;
+                  let nearest = 0;
+                  linePoints.forEach((point, index) => { if (Math.abs(point.t - at) < Math.abs(linePoints[nearest].t - at)) nearest = index; });
+                  setTouched(nearest);
+                }}
+                onPointerLeave={() => setTouched(null)}
+                onPointerUp={(event) => { if (event.pointerType !== 'mouse') setTouched(null); }}
+                onPointerCancel={() => setTouched(null)}
+              >
                 <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
                   {band ? <rect x="0" y={Math.max(0, yOf(band[1])).toFixed(2)} width="100" height={Math.max(0, yOf(band[0]) - yOf(band[1])).toFixed(2)} className="dv-chart-band" /> : null}
                   <polygon points={`0,100 ${coordinates.join(' ')} 100,100`} className="dv-chart-area" />
                   <polyline points={coordinates.join(' ')} className="dv-chart-line" />
                 </svg>
-                <span className="dv-chart-y top-0">{formatNumber(y1, locale)}</span>
-                <span className="dv-chart-y bottom-0">{formatNumber(y0, locale)}</span>
-                {model.value !== null ? <span className="dv-chart-dot" style={{ top: `${yOf(model.value).toFixed(2)}%` }} /> : null}
+                {band && yOf(band[1]) >= 0 ? <span className="dv-chart-band-name" style={{ top: `${yOf(band[1]).toFixed(2)}%` }}>{chartTitle}</span> : null}
+                {touchedPoint ? (
+                  <>
+                    <i className="dv-chart-scrub" style={{ left: `${(((touchedPoint.t - t0) / timeSpan) * 100).toFixed(2)}%` }} />
+                    <span className="dv-chart-dot is-touched" style={{ top: `${yOf(touchedPoint.v).toFixed(2)}%`, left: `${(((touchedPoint.t - t0) / timeSpan) * 100).toFixed(2)}%` }} />
+                    <span className="dv-chart-tip" style={{ left: `clamp(48px, ${(((touchedPoint.t - t0) / timeSpan) * 100).toFixed(2)}%, calc(100% - 48px))` }}>
+                      {period === '24h' ? clock(touchedPoint.t, locale) : `${new Date(touchedPoint.t).toLocaleDateString(locale, { weekday: 'short', day: 'numeric' })} ${clock(touchedPoint.t, locale)}`} · {withUnit(touchedPoint.v)}
+                    </span>
+                  </>
+                ) : null}
+                {!touchedPoint && highest && lowest && highest.v !== lowest.v ? (
+                  <>
+                    <span className="dv-chart-y is-high" style={{ top: `max(0px, calc(${yOf(highest.v).toFixed(2)}% - 18px))`, left: `${xOf(highest).toFixed(2)}%` }}>{withUnit(highest.v)}</span>
+                    <span className="dv-chart-y is-low" style={{ top: `min(calc(100% - 14px), calc(${yOf(lowest.v).toFixed(2)}% + 5px))`, left: `${xOf(lowest).toFixed(2)}%` }}>{withUnit(lowest.v)}</span>
+                  </>
+                ) : null}
+                {model.value !== null && !touchedPoint ? <span className="dv-chart-dot" style={{ top: `${yOf(model.value).toFixed(2)}%` }} /> : null}
               </div>
             ) : chart === 'bars' ? (
               <div className="dv-pn-bars" role="img" aria-label={chartTitle} data-testid="sensor-panel-bars">
@@ -478,9 +526,6 @@ function useSensorSpec({ entityId, name, history, givenSeries, givenChanges, giv
       ))}
     </div>
   ) : null;
-  const periodChips = (size: 'default' | 'dialog') => (
-    <GlassChips<SensorPanelPeriod> size={size} ariaLabel={pt('snPeriod')} options={periods.map((key) => ({ value: key, label: pt(PERIOD_WORDS[key].label) }))} value={period} onChange={setPeriod} />
-  );
   const scaleNode = scale ? (
     <div className="dv-pn-line">
       <span className="dv-pn-label">{pt('snWhere')}</span>
@@ -531,23 +576,6 @@ function useSensorSpec({ entityId, name, history, givenSeries, givenChanges, giv
   const valueRows: GlassValueRow[] = hourRows.length > 0 ? hourRows : figures.map(([title, value]) => ({ key: title, title, value }));
 
   const controls: PanelControl[] = [];
-  if (periods.length > 1) {
-    controls.push({
-      id: 'period',
-      icon: <ChartColumn {...ICON} />,
-      label: pt('snPeriod'),
-      value: pt(PERIOD_WORDS[period].label),
-      looks: ['chart'],
-      big: () => (
-        <div className="panel-sensor is-big" style={colours}>
-          {periodChips('default')}
-          {chartNode}
-          {figureTiles}
-        </div>
-      ),
-      group: periodChips('dialog'),
-    });
-  }
   if (valueRows.length > 0 || scale) {
     controls.push({
       id: 'values',
@@ -561,10 +589,11 @@ function useSensorSpec({ entityId, name, history, givenSeries, givenChanges, giv
           <GlassValueRows rows={valueRows} />
         </div>
       ),
+      // The tiles under the chart already say minimum, maximum and mean: here the last hours.
       group: (
         <>
           {scaleNode}
-          {hasChart && figures.length > 0 ? <PanelRows rows={figures} /> : null}
+          {hourRows.length > 0 ? <GlassValueRows rows={hourRows.slice(0, 7)} /> : hasChart && figures.length > 0 ? <PanelRows rows={figures} /> : null}
         </>
       ),
     });
@@ -587,6 +616,7 @@ function useSensorSpec({ entityId, name, history, givenSeries, givenChanges, giv
     name: model.name,
     status: subtitle,
     layout: 'sensor',
+    wide: true,
     heroName: [bigWord ?? `${reading.value}${!isWord && reading.unit ? reading.unit : ''}`, shownNote].filter(Boolean).join(' · '),
     accent: accentOf(showAlert ? (alert?.level === 'critical' ? '255 69 58' : '255 159 10') : tint),
     tint: true,
@@ -613,8 +643,9 @@ function useSensorSpec({ entityId, name, history, givenSeries, givenChanges, giv
         ) : null}
         <div className={clsx('dv-pn-value', isWord && 'is-word', stale && 'is-stale')}>
           <span>
-            <b style={showAlert ? { color: alertColor } : undefined}>{bigWord ?? reading.value}</b>
-            {!isWord && reading.unit ? <i>{reading.unit}</i> : null}
+            {/* The degree stays on the number, as in 21,5°; a word of a unit stands beside it. */}
+            <b style={showAlert ? { color: alertColor } : undefined}>{bigWord ?? reading.value}{!isWord && reading.unit === '°' ? '°' : null}</b>
+            {!isWord && reading.unit && reading.unit !== '°' ? <i>{reading.unit}</i> : null}
           </span>
           {shownNote ? (
             <span className="dv-pn-note" style={{ color: showAlert ? alertColor : GOOD_WORD_FAMILIES.has(model.family) ? '#30d158' : undefined }}>{shownNote}</span>

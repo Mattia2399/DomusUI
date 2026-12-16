@@ -193,6 +193,42 @@ export function useSecurityHistory(entityId: string | null) {
   return history;
 }
 
+/** How the people of the house moved since midnight: the changes of each person, read-only. */
+export function useMembersDay(personIds: readonly string[]) {
+  const callApi = usePanelServices()?.callApi;
+  const key = personIds.join(',');
+  const [day, setDay] = useState<{ from: number; changes: Record<string, StateChange[]> } | null>(null);
+  useEffect(() => {
+    const ids = key ? key.split(',') : [];
+    if (!callApi || ids.length === 0) {
+      setDay(null);
+      return undefined;
+    }
+    let alive = true;
+    const now = new Date();
+    const from = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    void callApi({
+      type: 'history/history_during_period',
+      start_time: new Date(from).toISOString(),
+      end_time: now.toISOString(),
+      entity_ids: ids,
+      include_start_time_state: true,
+      significant_changes_only: false,
+      minimal_response: true,
+      no_attributes: true,
+    }, { reportError: false }).then((payload) => {
+      if (!alive) return;
+      const changes: Record<string, StateChange[]> = {};
+      ids.forEach((id) => { changes[id] = parseStateHistory(payload, id); });
+      setDay({ from, changes });
+    }).catch(() => {
+      if (alive) setDay(null);
+    });
+    return () => { alive = false; };
+  }, [callApi, key]);
+  return day;
+}
+
 export type PanelPlugEnergyState = { energy: PlugEnergy | null; tariff: 'set' | 'missing' | 'unknown' };
 const EMPTY_ENERGY: PanelPlugEnergyState = { energy: null, tariff: 'unknown' };
 

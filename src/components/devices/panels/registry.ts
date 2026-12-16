@@ -46,6 +46,8 @@ type ControlCommon = {
   value?: React.ReactNode;
   /** One line of explanation in its group. */
   note?: React.ReactNode;
+  /** Its form in a group already says the value: the title of the group does not repeat it. */
+  groupShowsValue?: boolean;
   /** It cannot do this now: a robot already at its base. */
   disabled?: boolean;
   /** It is in use: a timer running. */
@@ -92,6 +94,8 @@ export type PanelSpec = {
   hero: React.ReactNode;
   /** The protagonist with its value, on the pill that goes back to it: "Luminosità 72%". */
   heroName?: string;
+  /** In a dialog the protagonist takes the whole width, and the groups go under it: a chart to read. */
+  wide?: boolean;
   /** The name of its row of defaults in PANEL_CONTROLS. */
   layout?: PanelLayoutName;
   /** Its controls, in any order: arrangeControls says which goes where. */
@@ -253,6 +257,11 @@ export type PanelEntry<Input> = {
 
 /** The player has a structure of its own: only its code goes by the rule of the panels. */
 export const loadMediaPlayer = onceLoaded(() => import('./MediaPlayer'));
+/**
+ * What the row of the player opens (Dove suona, Coda, Libreria, Sorgente, Audio). Loaded from here, which is
+ * already in the Home, so that the list of what it needs does not weigh on the player itself.
+ */
+export const loadMediaPlayerParts = onceLoaded(() => import('./MediaPlayerParts'));
 
 export type PanelKind = 'light' | 'plug' | 'fan' | 'humidifier' | 'cover' | 'climate' | 'camera' | 'vacuum' | 'calendar' | 'members' | 'weather' | 'sensor';
 

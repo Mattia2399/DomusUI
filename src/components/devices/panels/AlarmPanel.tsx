@@ -1,11 +1,16 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { clsx } from 'clsx';
-import { Bell, DoorClosed, Footprints, Home, Moon, Plane, RectangleVertical, Shield, ShieldAlert, ShieldOff, ShieldPlus, type LucideIcon } from 'lucide-react';
+import { BellRing, DoorClosed, Home, Lock, LockOpen, Moon, Plane, RectangleVertical, Shield, ShieldCheck, ShieldPlus, Timer, type LucideIcon } from 'lucide-react';
 import { usePanelsTranslations } from '../../../i18n/panelsTranslations';
 import { useI18n } from '../../../i18n/I18nProvider';
 import { useCan } from '../../../security/AccessControlProvider';
 import type { MockEntityStateMap } from '../../../types/ha';
+import { GlassButton } from '../../ui/GlassButton';
+import { GlassHoldButton } from '../../ui/GlassHoldButton';
+import { GlassList } from '../../ui/GlassList';
+import { GlassListRow } from '../../ui/GlassListRow';
 import { GlassSheetSkeleton } from '../../ui/GlassSheetSkeleton';
+import { SecurityShield } from '../../../pages/security/SecurityShield';
+import type { ShieldKind } from '../../../pages/security/securityPageModel';
 import { GlassCameraViewerSkeleton } from '../../ui/GlassCameraViewerSkeleton';
 import { normalizeAlarmState } from '../../../utils/alarmUtils';
 import type { AlarmActionAuthOptions } from '../../../utils/alarmSecurityPolicy';
@@ -93,6 +98,8 @@ export type AlarmPanelProps = {
   haStates: MockEntityStateMap;
   commands: AlarmPanelCommands;
   onAuthorizeDeviceAuth?: (label: string) => Promise<boolean>;
+  /** Opens the whole Security page; without it (tests, the lab) the link is not shown. */
+  onOpenSecurity?: () => void;
   closeLabel?: string;
   live?: PanelLive;
   onClose: () => void;
@@ -106,8 +113,10 @@ const MODE_LOOK: Record<AlarmModeId, { Icon: LucideIcon; rgb: string; label: 'am
   custom_bypass: { Icon: ShieldPlus, rgb: '20 140 160', label: 'amModeCustom' },
 };
 
-const DISARM_RGB = '99 99 102';
 const ALERT_RGB = '255 69 58';
+/** In the panel: the first doors and windows and the last events; the rest is on the Security page. */
+const CONTACTS_SHOWN = 4;
+const EVENTS_SHOWN = 3;
 
 const modeOfState = (state: string | undefined): AlarmModeId | null => {
   const mode = state?.replace(/^armed_/, '');
@@ -118,7 +127,7 @@ const clock = (time: number, locale: string) => new Date(time).toLocaleTimeStrin
 
 const namesOf = (items: HouseEntity[]) => items.map((item) => item.name).join(', ');
 
-export function AlarmPanel({ alarm, haStates, commands, onAuthorizeDeviceAuth, closeLabel, live, onClose }: AlarmPanelProps) {
+export function AlarmPanel({ alarm, haStates, commands, onAuthorizeDeviceAuth, onOpenSecurity, closeLabel, live, onClose }: AlarmPanelProps) {
   const pt = usePanelsTranslations();
   const { locale, t } = useI18n();
   const canControl = useCan('security.control');
@@ -127,6 +136,7 @@ export function AlarmPanel({ alarm, haStates, commands, onAuthorizeDeviceAuth, c
   const state = normalizeAlarmState(alarm.state || alarm.status);
   const attributes = alarm.rawAttributes;
   const [askingMode, setAskingMode] = useState<AlarmModeId | null>(null);
+  const [chosenMode, setChosenMode] = useState<AlarmModeId | null>(null);
   const [silenced, setSilenced] = useState(false);
   const [cameraId, setCameraId] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
@@ -173,7 +183,6 @@ export function AlarmPanel({ alarm, haStates, commands, onAuthorizeDeviceAuth, c
   const openDoors = house.doors.filter((item) => item.on);
   const openWindows = house.windows.filter((item) => item.on);
   const openings = [...openDoors, ...openWindows];
-  const movingNow = house.motion.filter((item) => item.on);
   const sirensOn = house.sirens.filter((item) => item.on);
 
   const zone = triggered ? alarmTriggerZone(attributes, haStates) : null;
@@ -225,37 +234,10 @@ export function AlarmPanel({ alarm, haStates, commands, onAuthorizeDeviceAuth, c
 
   const spanWords = { min: pt('spanMin'), hour: pt('spanHour'), day: pt('spanDay') };
 
-  const head = triggered
-    ? pt('amHeadTriggered')
-    : arming
-      ? pt('amHeadArming')
-      : pending
-        ? pt('amHeadPending')
-        : disarming
-          ? pt('amHeadDisarming')
-          : unavailable
-            ? t('alarm.state.unavailable')
-            : armMode
-              ? pt('amHeadArmed', { mode: pt(MODE_LOOK[armMode].label).toLocaleLowerCase(locale) })
-              : pt('amModeDisarm');
   const subtitle = [
     openWindows.length === 1 ? pt('amSubOpenWindow') : openWindows.length > 1 ? pt('amSubOpenWindows', { n: openWindows.length }) : null,
     openDoors.length === 1 ? pt('amSubOpenDoor') : openDoors.length > 1 ? pt('amSubOpenDoors', { n: openDoors.length }) : null,
   ].filter(Boolean).join(' · ') || (house.doors.length + house.windows.length > 0 ? pt('amSubClosed') : '');
-  const caption = triggered
-    ? [zone?.name, silenced ? pt('amSilenced') : null].filter(Boolean).join(' · ') || t('alarm.caption.triggered')
-    : arming
-      ? pt('amCapArming')
-      : pending
-        ? pt('amCapPending')
-        : unavailable
-          ? t('alarm.caption.unavailable')
-          : armMode
-            ? t(`alarm.modeDescription.${armMode === 'custom_bypass' ? 'customBypass' : armMode}`)
-            : canControl
-              ? pt('amCapDisarmed')
-              : pt('amCapReadOnly');
-
   const timeline = (alarm.activityTimeline ?? []).slice(0, Math.max(1, alarm.activityLogLimit ?? 6));
 
   const cameraItems = cameras.map((id) => {
@@ -271,172 +253,196 @@ export function AlarmPanel({ alarm, haStates, commands, onAuthorizeDeviceAuth, c
     };
   });
 
+  // The shield of the Security page (SecurityShield), with the same words: one look for the alarm everywhere.
+  const kind: ShieldKind = unavailable
+    ? 'unavailable'
+    : triggered
+      ? 'triggered'
+      : pending
+        ? 'entry'
+        : arming
+          ? 'arming'
+          : disarming
+            ? 'disarming'
+            : armMode
+              ? 'armed'
+              : 'disarmed';
+  const since = changedAt !== null ? clock(changedAt, locale) : null;
+  const modeName = (mode: AlarmModeId) => t(`securityPage.mode.${mode === 'custom_bypass' ? 'custom' : mode}`);
+  const shieldIcon = (() => {
+    const props = { size: 48, strokeWidth: 1.8 } as const;
+    if (kind === 'armed') return <ShieldCheck {...props} />;
+    if (kind === 'arming' || kind === 'entry') return <Timer {...props} />;
+    if (kind === 'triggered') return <BellRing {...props} />;
+    return <Shield {...props} />;
+  })();
+  const shieldTitle =
+    kind === 'unavailable'
+      ? t('securityPage.shield.unavailable')
+      : kind === 'triggered'
+        ? t('securityPage.shield.triggered')
+        : kind === 'entry'
+          ? left !== null ? t('securityPage.shield.entryIn', { seconds: left }) : t('securityPage.shield.entryNow')
+          : kind === 'arming'
+            ? left !== null ? t('securityPage.shield.exitIn', { seconds: left }) : t('securityPage.shield.arming')
+            : kind === 'disarming'
+              ? t('securityPage.shield.disarming')
+              : kind === 'armed'
+                ? t('securityPage.shield.armed')
+                : t('securityPage.shield.disarmed');
+  const shieldDetail =
+    kind === 'triggered'
+      ? zone && since ? t('securityPage.detail.triggeredBy', { name: zone.name, time: since }) : since ? t('securityPage.detail.since', { time: since }) : zone?.name
+      : kind === 'entry'
+        ? t('securityPage.detail.entry')
+        : kind === 'arming'
+          ? armMode ? t('securityPage.sheet.armAction', { mode: modeName(armMode) }) : t('securityPage.detail.arming')
+          : kind === 'armed' && armMode
+            ? since ? t('securityPage.detail.armedSince', { mode: modeName(armMode), time: since }) : modeName(armMode)
+            : kind === 'disarmed'
+              ? openings.length === 0
+                ? t('securityPage.detail.allClosed')
+                : openings.length === 1
+                  ? t('securityPage.detail.oneOpen', { name: openings[0].name })
+                  : t('securityPage.detail.manyOpen', { count: openings.length })
+              : undefined;
+  const chosen = chosenMode && modes.includes(chosenMode) ? chosenMode : modes[0] ?? null;
+  const shieldCommand = !canControl ? null : kind === 'disarmed' ? (
+    <GlassButton variant="pill" disabled={!chosen} onClick={() => chosen && pickMode(chosen)}>
+      <Lock size={18} strokeWidth={2.2} aria-hidden="true" />
+      {chosen ? t('securityPage.sheet.armAction', { mode: modeName(chosen) }) : t('securityPage.action.arm')}
+    </GlassButton>
+  ) : kind === 'arming' ? (
+    <GlassButton variant="pill" className="is-quiet" onClick={disarm}>
+      {t('securityPage.action.cancel')}
+    </GlassButton>
+  ) : kind === 'armed' || kind === 'entry' || kind === 'triggered' ? (
+    <GlassButton variant="pill" className={kind === 'armed' ? 'is-quiet' : undefined} onClick={disarm}>
+      <LockOpen size={18} strokeWidth={2.2} aria-hidden="true" />
+      {t('securityPage.action.disarm')}
+    </GlassButton>
+  ) : null;
+
+  // Doors and windows one by one, the open ones first.
+  const contacts = [...house.doors, ...house.windows].sort((one, other) => Number(other.on) - Number(one.on));
+  const contactIcon = (item: HouseEntity) => (house.windows.includes(item) ? <RectangleVertical size={18} strokeWidth={2.2} /> : <DoorClosed size={18} strokeWidth={2.2} />);
+
   return (
-    <div style={tint ? ({ '--dv-pn-tint': tint } as React.CSSProperties) : undefined}>
     <PanelFrame tintRgb={tint} name={alarm.name} status={subtitle} live={live} closeLabel={closeLabel} onClose={onClose}>
-      <div className="dv-pn-hero">
-        <b style={triggered ? { color: 'var(--dv-red)' } : undefined} aria-live="polite">{head}</b>
-        <span className="dv-t2">{caption}</span>
+      <div className="alarm-panel">
+        <div className="alarm-panel-side">
+          <SecurityShield kind={kind} icon={shieldIcon} title={shieldTitle} detail={shieldDetail}>
+            {shieldCommand}
+          </SecurityShield>
+
+          {triggered ? (
+            <div className="alarm-panel-sos" role="alert">
+              <span className="dv-t2">{[sirensOn.length > 0 && !silenced && changedAt !== null ? pt('amSirenFor', { time: formatPanelSpan(now - changedAt, spanWords) }) : null, pt('amIfNotYou')].filter(Boolean).join(' ')}</span>
+              <span className="dv-pn-actions">
+                <a className="dv-pn-pill is-on" href="tel:112">{pt('amCall')}</a>
+                {canControl && sirensOn.length > 0 ? (
+                  <button type="button" className="dv-pn-pill" disabled={silenced || !services} onClick={() => void silence()}>
+                    {silenced ? pt('amSilenced') : pt('amSilence')}
+                  </button>
+                ) : null}
+                {cameraItems.length > 0 ? (
+                  <button type="button" className="dv-pn-pill" onClick={() => setCameraId(cameraItems[0].entityId)}>{pt('amSeeCamera')}</button>
+                ) : null}
+              </span>
+            </div>
+          ) : null}
+
+          {askingMode && !triggered && openings.length > 0 ? (
+            <div className="dv-banner dv-pn-banner" role="alert">
+              <RectangleVertical size={18} strokeWidth={2.2} aria-hidden="true" />
+              <span>
+                <b>{openings.length === 1 ? pt('amWarnOne', { name: openings[0].name }) : pt('amWarnMany', { n: openings.length, names: namesOf(openings) })}</b>
+                <span>{pt('amWarnAsk')}</span>
+                <span className="dv-pn-actions">
+                  <button
+                    type="button"
+                    className="dv-pn-pill is-on"
+                    onClick={() => {
+                      arm(askingMode);
+                      setAskingMode(null);
+                    }}
+                  >
+                    {pt('amForce')}
+                  </button>
+                  <button type="button" className="dv-pn-pill" onClick={() => setAskingMode(null)}>{pt('cancel')}</button>
+                </span>
+              </span>
+            </div>
+          ) : null}
+
+          {kind === 'disarmed' && canControl && modes.length > 1 ? (
+            <GlassList caption={pt('amHowToArm')} ariaLabel={pt('amModesAria')}>
+              {modes.map((mode) => {
+                const look = MODE_LOOK[mode];
+                return (
+                  <GlassListRow
+                    key={mode}
+                    role="radio"
+                    title={modeName(mode)}
+                    note={t(`securityPage.modeNote.${mode === 'custom_bypass' ? 'custom' : mode}`)}
+                    icon={<look.Icon size={18} strokeWidth={2.2} />}
+                    iconShape="square"
+                    selected={mode === chosen}
+                    onPress={() => {
+                      setAskingMode(null);
+                      setChosenMode(mode);
+                    }}
+                  />
+                );
+              })}
+            </GlassList>
+          ) : null}
+        </div>
+
+        <div className="alarm-panel-side">
+          {contacts.length > 0 ? (
+            <GlassList
+              caption={`${t('securityPage.openings.title')} · ${openings.length === 0 ? t('securityPage.openings.allClosed') : openings.length === 1 ? t('securityPage.openings.oneOpen') : t('securityPage.openings.manyOpen', { count: openings.length })}`}
+            >
+              {contacts.slice(0, CONTACTS_SHOWN).map((item) => (
+                <GlassListRow
+                  key={item.entityId}
+                  title={item.name}
+                  icon={contactIcon(item)}
+                  iconShape="square"
+                  className={item.on ? 'security-row-open' : undefined}
+                  value={t(item.on ? 'securityPage.openings.open' : 'securityPage.openings.closed')}
+                />
+              ))}
+            </GlassList>
+          ) : null}
+
+          {timeline.length > 0 ? (
+            <GlassList caption={t('securityPage.activity.title')}>
+              {timeline.slice(0, EVENTS_SHOWN).map((entry) => (
+                <GlassListRow key={entry.id} title={entry.text} />
+              ))}
+            </GlassList>
+          ) : null}
+
+          {canControl && alarmCanTrigger(alarm.supportedFeatures) && !triggered ? (
+            <GlassHoldButton danger label={t('securityPage.sos.label')} note={t('securityPage.sos.note')} disabled={moving || unavailable} onConfirm={() => authorization.request('triggered')} />
+          ) : null}
+
+          {onOpenSecurity ? (
+            <GlassButton
+              variant="text"
+              className="alarm-panel-open"
+              onClick={() => {
+                onClose();
+                onOpenSecurity();
+              }}
+            >
+              {pt('amOpenSecurity')}
+            </GlassButton>
+          ) : null}
+        </div>
       </div>
-
-      {triggered ? (
-        <div className="dv-banner dv-pn-banner is-red" role="alert">
-          <ShieldAlert size={18} strokeWidth={2.2} aria-hidden="true" />
-          <span>
-            {changedAt !== null || zone ? (
-              <b>
-                {changedAt !== null
-                  ? zone
-                    ? pt('amTrigZone', { zone: zone.name, time: clock(changedAt, locale) })
-                    : pt('amTrigTime', { time: clock(changedAt, locale) })
-                  : zone?.name}
-              </b>
-            ) : null}
-            {sirensOn.length > 0 && !silenced && changedAt !== null ? <span>{pt('amSirenFor', { time: formatPanelSpan(now - changedAt, spanWords) })}</span> : null}
-            <span>{pt('amIfNotYou')}</span>
-            <span className="dv-pn-actions">
-              <a className="dv-pn-pill is-on" href="tel:112">{pt('amCall')}</a>
-              {canControl && sirensOn.length > 0 ? (
-                <button type="button" className="dv-pn-pill" disabled={silenced || !services} onClick={() => void silence()}>
-                  {silenced ? pt('amSilenced') : pt('amSilence')}
-                </button>
-              ) : null}
-              {cameraItems.length > 0 ? (
-                <button type="button" className="dv-pn-pill" onClick={() => setCameraId(cameraItems[0].entityId)}>{pt('amSeeCamera')}</button>
-              ) : null}
-            </span>
-          </span>
-        </div>
-      ) : null}
-
-      {triggered && canControl ? (
-        <button type="button" className="dv-pn-big dv-pn-wide" onClick={disarm}>{pt('amStop')}</button>
-      ) : null}
-
-      {pending && canControl ? (
-        <button type="button" className="dv-pn-big dv-pn-wide" onClick={disarm}>{t('alarm.action.disarm')}</button>
-      ) : null}
-
-      {!triggered && canControl ? (
-        <div className="dv-pn-modes" role="group" aria-label={pt('amModesAria')}>
-          <button
-            type="button"
-            className={clsx('dv-pn-mode', state === 'disarmed' && 'is-on')}
-            style={state === 'disarmed' ? ({ '--dv-pn-tint': DISARM_RGB } as React.CSSProperties) : undefined}
-            aria-pressed={state === 'disarmed'}
-            disabled={moving || unavailable}
-            onClick={() => {
-              setAskingMode(null);
-              if (armMode) disarm();
-            }}
-          >
-            <ShieldOff size={20} strokeWidth={2} aria-hidden="true" />
-            <span>{pt('amModeDisarm')}</span>
-          </button>
-          {modes.map((mode) => {
-            const look = MODE_LOOK[mode];
-            const on = armMode === mode;
-            return (
-              <button
-                key={mode}
-                type="button"
-                className={clsx('dv-pn-mode', on && 'is-on')}
-                style={on ? ({ '--dv-pn-tint': look.rgb } as React.CSSProperties) : undefined}
-                aria-pressed={on}
-                disabled={moving || unavailable}
-                onClick={() => {
-                  if (!on) pickMode(mode);
-                }}
-              >
-                <look.Icon size={20} strokeWidth={2} aria-hidden="true" />
-                <span>{pt(look.label)}</span>
-              </button>
-            );
-          })}
-        </div>
-      ) : null}
-
-      {askingMode && !triggered && openings.length > 0 ? (
-        <div className="dv-banner dv-pn-banner" role="alert">
-          <RectangleVertical size={18} strokeWidth={2.2} aria-hidden="true" />
-          <span>
-            <b>{openings.length === 1 ? pt('amWarnOne', { name: openings[0].name }) : pt('amWarnMany', { n: openings.length, names: namesOf(openings) })}</b>
-            <span>{pt('amWarnAsk')}</span>
-            <span className="dv-pn-actions">
-              <button
-                type="button"
-                className="dv-pn-pill is-on"
-                onClick={() => {
-                  arm(askingMode);
-                  setAskingMode(null);
-                }}
-              >
-                {pt('amForce')}
-              </button>
-              <button type="button" className="dv-pn-pill" onClick={() => setAskingMode(null)}>{pt('cancel')}</button>
-            </span>
-          </span>
-        </div>
-      ) : null}
-
-      {arming ? (
-        <div className="dv-card dv-pn-count" aria-live="polite">
-          <span>
-            <b>{pt('amExitTitle')}</b>
-            {left !== null ? <span className="dv-t2 text-[13px] font-medium">{pt('amExitLeft', { n: left })}</span> : null}
-          </span>
-          {left !== null && delay ? (
-            <span className="dv-pn-bar" aria-hidden="true"><i style={{ width: `${(left / delay) * 100}%` }} /></span>
-          ) : null}
-          {canControl ? <button type="button" className="dv-pn-pill" onClick={disarm}>{pt('cancel')}</button> : null}
-        </div>
-      ) : null}
-
-      {house.doors.length + house.windows.length + house.motion.length + house.sirens.length > 0 ? (
-        <div className="dv-card dv-pn-rows">
-          {house.doors.length > 0 ? (
-            <HouseRow Icon={DoorClosed} warn={openDoors.length > 0} title={pt('amDoors')} value={openDoors.length > 0 ? pt('amOpenList', { names: namesOf(openDoors) }) : pt('amAllClosed', { n: house.doors.length })} />
-          ) : null}
-          {house.windows.length > 0 ? (
-            <HouseRow Icon={RectangleVertical} warn={openWindows.length > 0} title={pt('amWindows')} value={openWindows.length > 0 ? pt('amOpenList', { names: namesOf(openWindows) }) : pt('amAllClosed', { n: house.windows.length })} />
-          ) : null}
-          {house.motion.length > 0 ? (
-            <HouseRow
-              Icon={Footprints}
-              warn={movingNow.length > 0}
-              title={pt('amMotion')}
-              value={movingNow.length > 0 ? pt('amMotionIn', { names: namesOf(movingNow) }) : house.motion.length === 1 ? pt('amNoMotionOne') : pt('amNoMotion', { n: house.motion.length })}
-            />
-          ) : null}
-          {house.sirens.length > 0 ? (
-            <HouseRow Icon={Bell} warn={sirensOn.length > 0} title={pt('amSiren')} value={sirensOn.length > 0 ? pt('amSirenOn') : pt('amSirenReady')} />
-          ) : null}
-        </div>
-      ) : null}
-
-      {timeline.length > 0 ? (
-        <>
-          <div className="dv-pn-label">{pt('amHistory')}</div>
-          <div className="dv-card dv-pn-rows">
-            {timeline.map((entry) => (
-              <div key={entry.id} className="dv-pn-row">
-                <span className="dv-pn-rt"><span className="dv-t2">{entry.text}</span></span>
-              </div>
-            ))}
-          </div>
-        </>
-      ) : null}
-
-      {canControl && alarmCanTrigger(alarm.supportedFeatures) && !triggered ? (
-        <button
-          type="button"
-          className="dv-pn-sm dv-pn-wide text-[color:var(--dv-red)]"
-          disabled={moving || unavailable}
-          onClick={() => authorization.request('triggered')}
-        >
-          {t('alarm.action.sos')}
-        </button>
-      ) : null}
 
       {authorization.auth.isOpen ? (
         <React.Suspense fallback={<GlassSheetSkeleton title={sheetTitle} onClose={authorization.auth.close} />}>
@@ -458,19 +464,6 @@ export function AlarmPanel({ alarm, haStates, commands, onAuthorizeDeviceAuth, c
         </React.Suspense>
       ) : null}
     </PanelFrame>
-    </div>
-  );
-}
-
-function HouseRow({ Icon, warn, title, value }: { Icon: LucideIcon; warn: boolean; title: string; value: string }) {
-  return (
-    <div className="dv-pn-row">
-      <span className={clsx('dv-pn-row-ic', warn && 'is-warn')} aria-hidden="true"><Icon size={17} strokeWidth={2.2} /></span>
-      <span className="dv-pn-rt">
-        <b>{title}</b>
-        <span className="dv-t2">{value}</span>
-      </span>
-    </div>
   );
 }
 
