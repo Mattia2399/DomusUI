@@ -27,6 +27,9 @@ import {
   LEGACY_STACK_READ_ONLY_MESSAGE,
   LEGACY_STACKS_READ_ONLY,
 } from './legacyStacks';
+import { sectionDefaults } from './dashboardSectionDefaults';
+import { groupEditorFor, useDashboardGroups } from './groups/useDashboardGroups';
+import { groupRoomLookup, useRaggruppa } from './groups/useGroupPicking';
 import { DashboardSidebarPlaceholder, DashboardSidebarSkeleton } from './DashboardSidebarPlaceholder';
 import {
   GridCanvas,
@@ -34,7 +37,7 @@ import {
   type GridCanvasEditorGeometrySnapshot,
 } from './GridCanvas';
 import { HomeAssistantRecoveryBanner } from './HomeAssistantRecoveryBanner';
-import HomeAttentionCenter from '../homeAttention/HomeAttentionCenter';
+import HomeAttentionCenter, { HomeAttentionBanner } from '../homeAttention/HomeAttentionCenter';
 import type { HomeAttentionItem } from '../homeAttention/homeAttentionEngine';
 import {
   CLIMATE_FEATURE_FAN_MODE,
@@ -465,7 +468,7 @@ import { PanelServicesProvider } from '../devices/panels/panelServicesContext';
 import { useDashboardHouseContext } from '../../hooks/useDashboardHouseContext';
 import {
   createOAuthNonce,
-  isAppGalleryNavigationTarget,
+  isIrrigationNavigationTarget,
   isAutomationNavigationTarget,
   isConsumptionDetailNavigationTarget,
   isConsumptionNavigationTarget,
@@ -477,7 +480,7 @@ import {
   isSecurityNavigationTarget,
   isSettingsNavigationTarget,
   normalizeNavigationPathname,
-  resolveAppGalleryFromLocation,
+  resolveIrrigationFromLocation,
   resolveAutomationFromLocation,
   resolveConsumptionDetailFromLocation,
   resolveConsumptionFromLocation,
@@ -490,7 +493,7 @@ import {
 
 const loadConsumptionDashboard = () => import('../../pages/Consumi');
 const loadAutomationsBuilder = () => import('../../pages/AutomationsBuilder');
-const loadAppGallery = () => import('../../pages/AppGallery');
+const loadIrrigationRoute = () => import('../../pages/IrrigationRoute');
 const loadRoomsDashboard = () => import('../../pages/rooms/RoomsPage');
 const loadCasaPage = () => import('../../pages/casa/CasaPage');
 const loadSecurityPage = () => import('../../pages/security/SecurityPage');
@@ -519,7 +522,7 @@ const loadDashboardEditDraftRecoveryModal = () => import('./DashboardEditDraftRe
 
 const ConsumptionDashboardPage = React.lazy(loadConsumptionDashboard);
 const AutomationsBuilder = React.lazy(loadAutomationsBuilder);
-const AppGallery = React.lazy(loadAppGallery);
+const IrrigationRoute = React.lazy(loadIrrigationRoute);
 const RoomsDashboard = React.lazy(loadRoomsDashboard);
 const CasaPage = React.lazy(loadCasaPage);
 const SecurityPage = React.lazy(loadSecurityPage);
@@ -547,7 +550,7 @@ function prefetchDashboardWorkspace(path: string) {
   if (normalizedPath.startsWith('/security')) return void loadSecurityPage();
   if (normalizedPath.startsWith('/consumi')) return void loadConsumptionDashboard();
   if (normalizedPath.startsWith('/automations')) return void loadAutomationsBuilder();
-  if (normalizedPath.startsWith('/irrigation')) return void loadAppGallery();
+  if (normalizedPath.startsWith('/irrigation')) return void loadIrrigationRoute();
   if (normalizedPath.startsWith('/settings/profile')) return void loadModernProfilePage();
   if (normalizedPath.startsWith('/settings')) return void loadSettingsDashboard();
   if (normalizedPath === '/support') return void loadSettingsDashboard();
@@ -1820,8 +1823,8 @@ export function MainBoard() {
   );
   const dashboardHouseContext = useDashboardHouseContext(callHaApi, effectiveRuntimeMode === 'real' && isHaConnected);
   const panelServices = useMemo(
-    () => ({ callApi: callHaApi, callService: callHaService, houseConnected: effectiveRuntimeMode === 'real' && isHaConnected, houseDemo: effectiveRuntimeMode === 'demo', houseContext: dashboardHouseContext }),
-    [callHaApi, callHaService, dashboardHouseContext, effectiveRuntimeMode, isHaConnected],
+    () => ({ callApi: callHaApi, subscribeApi: subscribeHaApi, callService: callHaService, houseConnected: effectiveRuntimeMode === 'real' && isHaConnected, houseDemo: effectiveRuntimeMode === 'demo', houseContext: dashboardHouseContext }),
+    [callHaApi, subscribeHaApi, callHaService, dashboardHouseContext, effectiveRuntimeMode, isHaConnected],
   );
   const commandCoordinator = useDeviceCommandCoordinator({
     entities: haStates,
@@ -2567,11 +2570,10 @@ export function MainBoard() {
   );
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [editConfirm, setEditConfirm] = useState<'enter' | 'exit' | 'refresh' | null>(null);
-  const [pendingStackRemovalId, setPendingStackRemovalId] = useState<string | null>(null);
   const [isConsumptionView, setIsConsumptionView] = useState(resolveConsumptionFromLocation);
   const [isConsumptionDetailView, setIsConsumptionDetailView] = useState(resolveConsumptionDetailFromLocation);
   const [isAutomationView, setIsAutomationView] = useState(resolveAutomationFromLocation);
-  const [isAppGalleryView, setIsAppGalleryView] = useState(resolveAppGalleryFromLocation);
+  const [isIrrigationView, setIsIrrigationView] = useState(resolveIrrigationFromLocation);
   const [isRoomsView, setIsRoomsView] = useState(resolveRoomsFromLocation);
   const [isSecurityView, setIsSecurityView] = useState(resolveSecurityFromLocation);
   const [isSettingsView, setIsSettingsView] = useState(resolveSettingsFromLocation);
@@ -2841,16 +2843,6 @@ export function MainBoard() {
     () => sections.find((section) => section.id === selectedSectionId) ?? null,
     [sections, selectedSectionId],
   );
-
-  const pendingStackRemoval = useMemo(() => {
-    if (!pendingStackRemovalId) return null;
-    const section = sections.find((candidate) => candidate.id === pendingStackRemovalId);
-    if (!section || !['stack-grid', 'stack-horizontal', 'stack-vertical'].includes(section.kind)) return null;
-    return {
-      section,
-      cardCount: widgets.filter((widget) => widget.parentSectionId === pendingStackRemovalId).length,
-    };
-  }, [pendingStackRemovalId, sections, widgets]);
 
   const LIGHT_WIDGET_HEIGHT_OFF = 1;
   const LIGHT_WIDGET_HEIGHT_ON = 2;
@@ -3759,7 +3751,7 @@ export function MainBoard() {
     !isEditMode &&
     !isConsumptionView &&
     !isAutomationView &&
-    !isAppGalleryView &&
+    !isIrrigationView &&
     Boolean(activeDevice);
   const activeMainGuideKind: MainGuidedSetupKind | null = shouldShowWelcomeGuide && !isStarterLayoutChoiceOpen
     ? 'welcome'
@@ -6197,7 +6189,7 @@ export function MainBoard() {
     const nextIsConsumption = isConsumptionNavigationTarget(currentRoute);
     const nextIsConsumptionDetail = nextIsConsumption && isConsumptionDetailNavigationTarget(currentRoute);
     const nextIsAutomation = isAutomationNavigationTarget(currentRoute);
-    const nextIsAppGallery = isAppGalleryNavigationTarget(currentRoute);
+    const nextIsIrrigation = isIrrigationNavigationTarget(currentRoute);
     const nextIsRooms = isRoomsNavigationTarget(currentRoute);
     const nextIsSecurity = isSecurityNavigationTarget(currentRoute);
     const nextIsProfile = isProfileSettingsRoute(currentRoute);
@@ -6206,7 +6198,7 @@ export function MainBoard() {
       isHomeNavigationTarget(currentRoute) ||
       nextIsConsumption ||
       nextIsAutomation ||
-      nextIsAppGallery ||
+      nextIsIrrigation ||
       nextIsRooms ||
       nextIsSecurity ||
       nextIsProfile ||
@@ -6217,7 +6209,7 @@ export function MainBoard() {
     setIsConsumptionView(nextIsConsumption);
     setIsConsumptionDetailView(nextIsConsumptionDetail);
     setIsAutomationView(nextIsAutomation);
-    setIsAppGalleryView(nextIsAppGallery);
+    setIsIrrigationView(nextIsIrrigation);
     setIsRoomsView(nextIsRooms);
     setIsSecurityView(nextIsSecurity);
     setIsSettingsView(nextIsSettings);
@@ -10550,6 +10542,35 @@ export function MainBoard() {
     }, 150);
   };
 
+  // The groups of cards (roadmap 44): their moves live in groups/useDashboardGroups.ts.
+  const groupActions = useDashboardGroups({
+    widgets,
+    setWidgets,
+    setSections,
+    sections,
+    setResponsiveLayouts,
+    responsiveLayouts,
+    widgetLayoutOverrides,
+    setWidgetLayoutOverrides,
+    haStates,
+    beginMutation: beginDashboardEditorMutation,
+    onDissolved: (groupId) => {
+      setSelectedSectionId((current) => (current === groupId ? null : current));
+    },
+  });
+  // "Raggruppa": the dot of every card and the pill with the cards chosen (raggruppa.html).
+  const raggruppa = useRaggruppa({
+    isEditMode: isEditMode && isGridEngine2HomeActive && gridMetricsVersion === 'v2',
+    widgets,
+    actions: groupActions,
+    selectedWidgetId,
+    selectedSectionId,
+    setSelectedWidgetId,
+    setSelectedSectionId,
+    newGroupId: () => `section-group-${nextSectionIdRef.current++}`,
+    roomOf: groupRoomLookup(dashboardHouseContext, haEntityRegistry, haAreas),
+  });
+
   const addSection = (kind: SectionKind) => {
     if (LEGACY_STACKS_READ_ONLY && isLegacyStackKind(kind)) {
       addNotification('info', LEGACY_STACK_READ_ONLY_MESSAGE);
@@ -10560,72 +10581,7 @@ export function MainBoard() {
     const nextY = sections.reduce((maxY, section) => Math.max(maxY, section.layout.y + section.layout.h), 0);
     setSections((prev) => [
       ...prev,
-        {
-          id,
-          kind,
-          layout: createDefaultSectionLayout(kind, id, nextY),
-          ...(kind === 'greeting'
-            ? {
-                showWeather: true,
-                weatherLayout: 'auto',
-                weatherUnit: 'C',
-                weatherShowCondition: true,
-                weatherShowPrecipitation: true,
-                weatherShowWind: true,
-                weatherForecastType: 'daily',
-                weatherForecastDays: 4,
-                weatherForecastDensity: 'comfortable',
-                weatherSecondaryInfo: 'auto',
-              }
-            : {}),
-          ...(kind === 'scenes'
-            ? {
-              scenes: ['music', 'going-out', 'night', 'movie'],
-              title: 'Scenari',
-            }
-          : {}),
-        ...(kind === 'stack-vertical'
-          ? {
-              title: 'Vertical Stack',
-              stackShowBackground: true,
-              stackShowBorder: true,
-              stackShowHeader: true,
-            }
-          : {}),
-        ...(kind === 'stack-horizontal'
-          ? {
-              title: 'Horizontal Stack',
-              stackColumns: 4,
-              stackShowBackground: true,
-              stackShowBorder: true,
-              stackShowHeader: true,
-            }
-          : {}),
-        ...(kind === 'stack-grid'
-          ? {
-              title: 'Grid Stack',
-              stackColumns: 3,
-              stackColumnsMode: 'auto',
-              stackShowBackground: true,
-              stackShowBorder: true,
-              stackShowHeader: true,
-              stackUseFavoritesGrid: false,
-            }
-          : {}),
-        ...(kind === 'weather'
-          ? {
-              weatherLayout: 'auto',
-              weatherUnit: 'C',
-              weatherShowCondition: true,
-              weatherShowPrecipitation: true,
-              weatherShowWind: true,
-              weatherForecastType: 'daily',
-              weatherForecastDays: 4,
-              weatherForecastDensity: 'comfortable',
-              weatherSecondaryInfo: 'auto',
-            }
-          : {}),
-      },
+      { id, kind, layout: createDefaultSectionLayout(kind, id, nextY), ...sectionDefaults(kind, { group: t('home.catalog.section.group') }) },
     ]);
     if (isGridEngine2HomeActive && gridMetricsVersion === 'v2') {
       setResponsiveLayouts((current) => ({ ...current, root: appendGridV2SectionToRoot(current.root, { id, kind }) }));
@@ -10635,70 +10591,11 @@ export function MainBoard() {
     return id;
   };
 
-  const executeSectionRemoval = (id: string, stackCardAction: 'move-to-canvas' | 'delete' = 'delete') => {
+  const executeSectionRemoval = (id: string) => {
     beginDashboardEditorMutation();
-    const removedSection = sections.find((section) => section.id === id) ?? null;
     const remainingSections = sections.filter((section) => section.id !== id);
     const nextWidgets =
-      removedSection && isStackSection(removedSection) && stackCardAction === 'move-to-canvas'
-        ? (() => {
-            const rootOccupied: Array<Pick<GridItem, 'x' | 'y' | 'w' | 'h'>> = [
-              ...remainingSections.map((section) => ({
-                x: section.layout.x,
-                y: section.layout.y,
-                w: section.layout.w,
-                h: section.layout.h,
-              })),
-              ...widgets
-                .filter((widget) => !widget.parentSectionId)
-                .map((widget) => ({
-                  x: widget.layout.x,
-                  y: widget.layout.y,
-                  w: widget.layout.w,
-                  h: widget.layout.h,
-                })),
-            ];
-
-            return widgets.map((widget) => {
-              if (widget.parentSectionId !== id) {
-                return widget;
-              }
-
-              const normalizedSeed = normalizeRootLayout({
-                i: widget.id,
-                x: widget.layout.x,
-                y: widget.layout.y,
-                w: Math.max(1, Math.round(widget.layout.w)),
-                h: Math.max(1, Math.round(widget.layout.h)),
-              });
-              const nextPosition = findFirstFreePosition(
-                rootOccupied,
-                ROOT_CANVAS_COLS,
-                normalizedSeed.w,
-                normalizedSeed.h,
-              );
-              const nextLayout = normalizeRootLayout({
-                ...normalizedSeed,
-                x: nextPosition.x,
-                y: nextPosition.y,
-              });
-
-              rootOccupied.push({
-                x: nextLayout.x,
-                y: nextLayout.y,
-                w: nextLayout.w,
-                h: nextLayout.h,
-              });
-
-              return {
-                ...widget,
-                parentSectionId: undefined,
-                placementPolicy: 'manual' as const,
-                layout: nextLayout,
-              };
-            });
-          })()
-        : widgets.filter((widget) => widget.parentSectionId !== id);
+      widgets.filter((widget) => widget.parentSectionId !== id);
     const retainedWidgetIds = new Set(nextWidgets.map((widget) => widget.id));
     widgets.forEach((widget) => {
       if (!retainedWidgetIds.has(widget.id)) {
@@ -10719,16 +10616,8 @@ export function MainBoard() {
       addNotification('info', LEGACY_STACK_READ_ONLY_MESSAGE);
       return;
     }
-    const hasStackCards = Boolean(
-      section
-      && isStackSection(section)
-      && widgets.some((widget) => widget.parentSectionId === id),
-    );
 
-    if (hasStackCards) {
-      setPendingStackRemovalId(id);
-      return;
-    }
+
 
     executeSectionRemoval(id);
   };
@@ -11347,7 +11236,7 @@ export function MainBoard() {
       const nextIsConsumption = isConsumptionNavigationTarget(normalizedRouteForNavigate);
       const nextIsConsumptionDetail = nextIsConsumption && isConsumptionDetailNavigationTarget(normalizedRouteForNavigate);
       const nextIsAutomation = isAutomationNavigationTarget(normalizedRouteForNavigate);
-      const nextIsAppGallery = isAppGalleryNavigationTarget(normalizedRouteForNavigate);
+      const nextIsIrrigation = isIrrigationNavigationTarget(normalizedRouteForNavigate);
       const nextIsRooms = isRoomsNavigationTarget(normalizedRouteForNavigate);
       const nextIsSecurity = isSecurityNavigationTarget(normalizedRouteForNavigate);
       const nextIsProfile = isProfileSettingsRoute(normalizedRouteForNavigate);
@@ -11356,7 +11245,7 @@ export function MainBoard() {
         isHomeNavigationTarget(normalizedRouteForNavigate) ||
         nextIsConsumption ||
         nextIsAutomation ||
-        nextIsAppGallery ||
+        nextIsIrrigation ||
         nextIsRooms ||
         nextIsSecurity ||
         nextIsProfile ||
@@ -11367,7 +11256,7 @@ export function MainBoard() {
       setIsConsumptionView(nextIsConsumption);
       setIsConsumptionDetailView(nextIsConsumptionDetail);
       setIsAutomationView(nextIsAutomation);
-      setIsAppGalleryView(nextIsAppGallery);
+      setIsIrrigationView(nextIsIrrigation);
       setIsRoomsView(nextIsRooms);
       setIsSecurityView(nextIsSecurity);
       setIsSettingsView(nextIsSettings);
@@ -11516,14 +11405,14 @@ export function MainBoard() {
     : internalNavigationRoute;
   const isConsumptionImmersiveView = isConsumptionView && isConsumptionDetailView;
   const isIrrigationPage =
-    isAppGalleryView && /(?:^|#)\/?irrigation(?:[/?#]|$)/i.test(currentNavigationRoute);
-  const isAppGalleryImmersiveView =
-    isAppGalleryView && !isIrrigationPage && isNestedDashboardNavigationTarget(currentNavigationRoute);
+    isIrrigationView && /(?:^|#)\/?irrigation(?:[/?#]|$)/i.test(currentNavigationRoute);
+  const isIrrigationImmersiveView =
+    isIrrigationView && !isIrrigationPage && isNestedDashboardNavigationTarget(currentNavigationRoute);
   const isImmersiveView =
-    isConsumptionImmersiveView || isAppGalleryImmersiveView;
+    isConsumptionImmersiveView || isIrrigationImmersiveView;
   const isCasaView = currentNavigationRoute.split(/[?#]/, 1)[0].replace(/\/+$/, '').toLowerCase() === '/casa';
   const isDashboardCanvasView =
-    !isConsumptionView && !isAutomationView && !isAppGalleryView && !isRoomsView && !isSecurityView && !isSettingsView && !isCasaView;
+    !isConsumptionView && !isAutomationView && !isIrrigationView && !isRoomsView && !isSecurityView && !isSettingsView && !isCasaView;
   const viewportPreviewGridWidth = resolveDashboardViewportPreviewWidth(viewportPreviewMode);
   const shouldShowMobileSidebarShell =
     // While editing, the header "Modifica" takes the place of this row (dashboard-modifica.html).
@@ -11558,11 +11447,10 @@ export function MainBoard() {
       ? 'offline'
       : 'online';
   const routeAccessState = resolveRouteAccessState(activeNavigationRoute, access, haConnection);
-  // Opening an app from the App Gallery, and back, pushes like a subpage; the
-  // sections inside an app are tabs, so only the gallery and the app count.
+  // Irrigation pushes like a subpage; its sections are tabs, so only the first two parts of the address count.
   usePagePushTransition(
-    'appgallery',
-    isAppGalleryView
+    'irrigation',
+    isIrrigationView
       ? activeNavigationRoute.split(/[?#]/, 1)[0].split('/').filter(Boolean).slice(0, 2).join('/')
       : '',
     routeDepth,
@@ -11827,6 +11715,22 @@ export function MainBoard() {
         data-drawer-open={isMobileSidebarOpen}
         className={`mobile-drawer-push ${isImmersiveView ? 'h-full min-h-0 flex-1 min-w-0 flex overflow-hidden outline-none' : 'h-full min-h-0 flex-1 min-w-0 flex gap-1.5 overflow-hidden outline-none sm:gap-2 md:gap-2.5 lg:gap-4 xl:gap-6'}`}
       >
+        {/* The attention centre runs on every page, so the bell knows «Adesso» anywhere; the banner is only on the Dashboard. */}
+        <HomeAttentionCenter
+          banner={false}
+          onCallApi={callHaApi}
+          onSubscribeApi={subscribeHaApi}
+          runtimeMode={effectiveRuntimeMode}
+          connected={isHaConnected}
+          states={haStates}
+          entityRegistry={haEntityRegistry}
+          deviceRegistry={haDeviceRegistry}
+          areas={haAreas}
+          houseContext={dashboardHouseContext}
+          widgets={widgets}
+          energy={energyPageContext}
+          onOpenItem={handleOpenHomeAttentionItem}
+        />
         <LazyLoadBoundary
           fallback={<SecondaryWorkspaceLoading fn={loaderFunctionOfRoute(activeNavigationRoute)} />}
           mode="section"
@@ -11869,9 +11773,9 @@ export function MainBoard() {
               onNavigate={navigateWithinDashboard}
             />
           </div>
-        ) : isAppGalleryView ? (
-          <div {...{ [PUSH_PAGE_ATTRIBUTE]: 'appgallery' }} className="h-full min-h-0 flex-1 overflow-hidden">
-            <AppGallery
+        ) : isIrrigationView ? (
+          <div {...{ [PUSH_PAGE_ATTRIBUTE]: 'irrigation' }} className="h-full min-h-0 flex-1 overflow-hidden">
+            <IrrigationRoute
               canConfigureApps={access.can('irrigation.manage')}
               currentUserId={haCurrentUser?.id ?? null}
               runtimeMode={effectiveRuntimeMode}
@@ -11922,6 +11826,7 @@ export function MainBoard() {
               onCameraPtzStop={(entityId) => stopCameraPtz(entityId)}
               lockSecurityProfiles={securityLockProfiles}
               onCallApi={callHaApi}
+              onSubscribeApi={subscribeHaApi}
               onNavigate={navigateWithinDashboard}
             />
             </React.Suspense>
@@ -12067,20 +11972,7 @@ export function MainBoard() {
                 onDone={requestToggleEditMode}
               />
             ) : (
-              <HomeAttentionCenter
-                onCallApi={callHaApi}
-                onSubscribeApi={subscribeHaApi}
-                runtimeMode={effectiveRuntimeMode}
-                connected={isHaConnected}
-                states={haStates}
-                entityRegistry={haEntityRegistry}
-                deviceRegistry={haDeviceRegistry}
-                areas={haAreas}
-                houseContext={dashboardHouseContext}
-                widgets={widgets}
-                energy={energyPageContext}
-                onOpenItem={handleOpenHomeAttentionItem}
-              />
+              <HomeAttentionBanner />
             )}
             {isDemoSeedPending ? null : (
             <DeviceExtrasProvider value={deviceExtras.extras}>
@@ -12118,6 +12010,7 @@ export function MainBoard() {
               widgets={widgets}
               runningSceneBySectionId={runningSceneBySectionId}
               selectedWidgetId={selectedWidgetId}
+              groupPick={raggruppa.grid}
               selectedSectionId={selectedSectionId}
               onHoldEditSheet={holdEditSheet}
               // Below 1024 px a tap opens the panel (sheet or window); from 1024 px it is in the column.
@@ -12364,7 +12257,7 @@ export function MainBoard() {
             </DeviceExtrasProvider>
             )}
             {/* Undo and Redo live in the pill on every screen: it stays while a step can still be redone. A chosen card takes its place. */}
-            {editSelectionBar || (canPersistDashboardLayout && (hasUnsavedDashboardEdits || haDashboardLayoutPersistence.pendingRemoteUpdate || canRedoDashboardEdit)) ? (
+            {raggruppa.dock || editSelectionBar || (canPersistDashboardLayout && (hasUnsavedDashboardEdits || haDashboardLayoutPersistence.pendingRemoteUpdate || canRedoDashboardEdit)) ? (
               <GlassEditDock
                 count={dashboardUndoCount}
                 hasChanges={hasUnsavedDashboardEdits}
@@ -12376,6 +12269,7 @@ export function MainBoard() {
                 } : undefined}
                 onDiscard={restartDashboardEditSession}
                 selection={editSelectionBar}
+                pick={raggruppa.dock}
               />
             ) : null}
             {deviceExtras.confirmOff ? (
@@ -12574,6 +12468,7 @@ export function MainBoard() {
               weatherSize={selectedSectionId ? weatherSectionSize(selectedSectionId) : undefined}
               onRemoveSelectedWidget={removeSelectedWidget}
               onRemoveSection={removeSection}
+              sectionGroup={groupEditorFor(selectedSection, widgets, groupActions)}
               />
               </PanelServicesProvider>
               </DeviceExtrasProvider>
@@ -12694,57 +12589,7 @@ export function MainBoard() {
         </React.Suspense>
       ) : null}
 
-      <GlassModal
-        isOpen={Boolean(pendingStackRemoval)}
-        onClose={() => setPendingStackRemovalId(null)}
-        eyebrow={t('home.stack.removeEyebrow')}
-        title={t('home.stack.removeTitle', { name: pendingStackRemoval?.section.title || t('home.stack.fallbackName') })}
-        description={pendingStackRemoval
-          ? t('home.stack.removeDescription', { count: pendingStackRemoval.cardCount })
-          : undefined}
-        variant="responsive"
-        size="md"
-        zIndex={230}
-        showCloseButton={false}
-        backdropClassName="bg-black/60 backdrop-blur-3xl"
-        bodyClassName="hidden"
-        footerClassName="flex-col-reverse items-stretch sm:flex-row sm:items-center"
-        footer={
-          <>
-            <button
-              type="button"
-              onClick={() => setPendingStackRemovalId(null)}
-              className="glass-button w-full rounded-xl px-4 py-2.5 text-sm text-[color:var(--ui-text-secondary)] sm:w-auto"
-            >
-              {t('home.stack.cancel')}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                if (!pendingStackRemovalId) return;
-                const sectionId = pendingStackRemovalId;
-                setPendingStackRemovalId(null);
-                executeSectionRemoval(sectionId, 'delete');
-              }}
-              className="glass-button w-full rounded-xl border-rose-300/45 bg-rose-500/16 px-4 py-2.5 text-sm font-semibold text-rose-100 hover:bg-rose-500/26 sm:w-auto"
-            >
-              {t('home.stack.deleteCards')}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                if (!pendingStackRemovalId) return;
-                const sectionId = pendingStackRemovalId;
-                setPendingStackRemovalId(null);
-                executeSectionRemoval(sectionId, 'move-to-canvas');
-              }}
-              className="glass-button w-full rounded-xl border-blue-300/45 bg-blue-500/16 px-4 py-2.5 text-sm font-semibold text-blue-100 hover:bg-blue-500/26 sm:w-auto"
-            >
-              {t('home.stack.moveCards')}
-            </button>
-          </>
-        }
-      />
+
 
       <GlassModal
         isOpen={isHome2ActivationOpen}

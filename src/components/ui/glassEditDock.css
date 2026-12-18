@@ -69,6 +69,30 @@
   text-overflow: ellipsis;
 }
 
+.glass-edit-dock-act {
+  height: 40px;
+  flex: none;
+  padding: 0 16px;
+  border-radius: 20px;
+  background: var(--ui-accent);
+  color: var(--ui-accent-contrast);
+  font-weight: 600;
+}
+
+.glass-edit-dock-act:disabled {
+  background: var(--ui-fill-secondary);
+  color: var(--ui-text-tertiary);
+}
+
+.glass-edit-dock-act:focus-visible {
+  outline: 2px solid var(--ui-focus-ring);
+  outline-offset: 2px;
+}
+
+.glass-edit-dock-act:not(:disabled):active {
+  transform: scale(0.96);
+}
+
 .glass-edit-dock-discard {
   height: 40px;
   flex: none;

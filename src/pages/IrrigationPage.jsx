@@ -6,7 +6,7 @@ import DeferredGlassLoader from '../components/ui/DeferredGlassLoader';
 import { PageHeader, PageHeaderButton, PageHeaderChip } from '../components/ui/PageHeader';
 import SubPage from '../components/ui/SubPage';
 import './IrrigationPage.css';
-import { IrrigationTodayFacts, IrrigationTodayHero, IrrigationTodayUpcoming, IrrigationTodayZones } from '../components/apps/irrigation/IrrigationToday';
+import { IrrigationTodayFacts, IrrigationTodayConditions, IrrigationTodayWater, IrrigationTodayHero, IrrigationTodayUpcoming, IrrigationTodayZones } from '../components/apps/irrigation/IrrigationToday';
 import { IrrigationRunSheet } from '../components/apps/irrigation/IrrigationRunSheet';
 import { buildIrrigationToday } from '../components/apps/irrigation/irrigationTodayModel';
 import { IrrigationZoneSheet } from '../components/apps/irrigation/IrrigationZoneSheet';
@@ -2134,8 +2134,9 @@ function IrrigationDashboardView({
     onNavigate('/casa');
   };
 
-  // Oggi (docs/design/irrigazione/irrigazione-prototipo.html, pToday): the photo and its small boxes beside
-  // "Prossimi", then the zones, in the columns and tiles of pageKit.css.
+  // Oggi (docs/design/irrigazione/irrigazione-prototipo.html, pToday): on the phone the photo, its small boxes,
+  // "Prossimi" and the zones, one under the other. On tablet and desktop (variant A, «Larga»): the photo and the
+  // zones at the left; "Prossimi", Condizioni and the water of the week in the column at the right.
   const renderOverview = () => (
     <>
       {runtimeMode !== 'demo' && migrationRequired ? <GlassList caption={t('irrigation.migration.title')}>
@@ -2143,17 +2144,6 @@ function IrrigationDashboardView({
           icon={<TriangleAlert />} iconShape="square" tone="warning"
           action={canConfigureApps ? { label: t('irrigation.migration.review'), onPress: openMigrationPreview } : undefined} />
       </GlassList> : null}
-      <div className="page-columns">
-        <div className="page-stack">
-          <IrrigationTodayHero
-            hero={today.hero}
-            commandAvailable={runtimeMode === 'demo' || (irrigationCoreStatus === 'ready' && haConnected)}
-            onAction={handleTodayAction}
-          />
-          <IrrigationTodayFacts facts={todayFacts} />
-        </div>
-        <IrrigationTodayUpcoming items={today.upcoming} iconOf={zoneIconOf} onOpen={() => handleWorkspaceNavigation('calendar')} />
-      </div>
       {runtimeMode !== 'demo' && irrigationCoreState?.legacyAutomations?.length > 0 ? (
         <GlassList ariaLabel={t('irrigation.core.legacyTitle')}>
           <GlassListRow title={t('irrigation.core.legacyTitle')}
@@ -2162,14 +2152,36 @@ function IrrigationDashboardView({
             action={{ label: t('irrigation.core.guideAction'), onPress: () => setLegacyMigrationGuideOpen(true) }} />
         </GlassList>
       ) : null}
-      <IrrigationTodayZones
-        zones={zones}
-        lines={today.zoneLines}
-        onOpenZone={(zone) => {
-          setSelectedZoneId(zone.id);
-          setSelectedZoneDuration(zone.manualDurationMin);
-        }}
-      />
+      <div className="irr-today-layout">
+        <div className="irr-today-hero">
+          <IrrigationTodayHero
+            hero={today.hero}
+            commandAvailable={runtimeMode === 'demo' || (irrigationCoreStatus === 'ready' && haConnected)}
+            onAction={handleTodayAction}
+          />
+        </div>
+        <IrrigationTodayFacts facts={todayFacts} />
+        <div className="irr-today-side">
+          <IrrigationTodayUpcoming items={today.upcoming} iconOf={zoneIconOf} onOpen={() => handleWorkspaceNavigation('calendar')} />
+          <IrrigationTodayConditions facts={todayFacts} />
+          <IrrigationTodayWater
+            fact={todayFacts.find((fact) => fact.id === 'water')}
+            points={consumptionHistory.status === 'available' ? consumptionHistory.points : []}
+            comparison={consumptionComparisonPct === null ? null : t(consumptionComparisonPct <= 0 ? 'irrigation.consumption.lessThan' : 'irrigation.consumption.moreThan', { pct: Math.abs(consumptionComparisonPct) })}
+            onOpen={() => handleWorkspaceNavigation('usage')}
+          />
+        </div>
+        <div className="irr-today-zones">
+          <IrrigationTodayZones
+            zones={zones}
+            lines={today.zoneLines}
+            onOpenZone={(zone) => {
+              setSelectedZoneId(zone.id);
+              setSelectedZoneDuration(zone.manualDurationMin);
+            }}
+          />
+        </div>
+      </div>
     </>
   );
 

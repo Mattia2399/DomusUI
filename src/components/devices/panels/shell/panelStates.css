@@ -69,24 +69,3 @@
   color: var(--control-on-ink);
 }
 
-.panel-state-spin {
-  height: 18px;
-  width: 18px;
-  flex: none;
-  border: 2px solid var(--control-soft-strong);
-  border-top-color: currentColor;
-  border-radius: 50%;
-  animation: panel-state-spin 900ms linear infinite;
-}
-
-@keyframes panel-state-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .panel-state-spin {
-    animation: none;
-  }
-}

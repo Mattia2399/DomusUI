@@ -11,7 +11,6 @@ import {
   GRID_ENGINE_BREAKPOINTS,
   GRID_ENGINE_COLS,
 } from './DashboardGrid';
-import { StackGrid } from './StackGrid';
 import type { DashboardStateShape } from '../../hooks/useDashboardState';
 import type { MockEntityStateMap } from '../../types/ha';
 import { useI18n } from '../../i18n/I18nProvider';
@@ -63,7 +62,6 @@ import {
   resolveClosestParentBreakpointWithLayout,
   scaleLayoutColumns,
 } from './gridEngineGeometry';
-import { resolveGridStackContainerSpan } from './gridStackLayoutSolver';
 import { isCardContextLongPressBlockedTarget } from './cardLongPressTarget';
 import { GridEngineRootRendererSwitch } from './gridEngine2/GridEngineRootRendererSwitch';
 import { calculateGridEngineRootItemPosition } from './gridEngine2/gridEngineRootGeometry';
@@ -84,12 +82,20 @@ import {
   type GridMetricsVersion,
 } from './gridEngine2/gridMetrics';
 import {
+  GRID_V2_WIDTH_CLASS_COLS,
   resolveGridV2EntityCapability,
 } from '../widgets/cardCapabilityRegistry';
 import { isLegacyStackKind, LEGACY_STACKS_READ_ONLY } from './legacyStacks';
+import { groupMembers, groupSceneOf, turnOffGroup, groupMemberSpan } from './groups/dashboardGroups';
+import { GroupPickDot } from './groups/GroupPickDot';
+
+// A group of cards (roadmap 44): its chunk arrives with the first group on the Dashboard.
+const DashboardGroupCard = React.lazy(() => import('./groups/DashboardGroupCard'));
 import { snapGridV2ResizeDestination } from './gridEngine2/gridV2ResizeAdapter';
 import type { GridLayoutMode } from './gridEngine2/model';
 import { solveLayout } from './gridEngine2/solveLayout';
+import { closeLayoutGap, findLayoutGaps, type GridLayoutGap } from './gridEngine2/gridLayoutGaps';
+import { GridEditorGaps } from './gridEngine2/GridEditorGaps';
 import { useDashboardArrangementLayoutMode } from './dashboardArrangement';
 import {
   gridGestureAutoScrollVelocity,
@@ -154,6 +160,8 @@ type GridCanvasProps = {
   runningSceneBySectionId: Partial<Record<string, SceneRunState>>;
   selectedWidgetId: string | null;
   selectedSectionId: string | null;
+  /** In Modifica, the dot of every card that chooses it for a new group (raggruppa.html). */
+  groupPick?: Readonly<{ chosen: readonly string[]; onToggle: (id: string) => void }>;
   widgetTypeLayoutOverrides: WidgetTypeLayoutOverrides;
   widgetLayoutOverrides: WidgetLayoutOverrides;
   responsiveLayouts: DashboardResponsiveLayouts;
@@ -342,6 +350,7 @@ export const SECTION_LABEL_KEYS: Record<SectionKind, TranslationKey> = {
   greeting: 'home.catalog.section.greeting',
   weather: 'home.catalog.section.weather',
   scenes: 'home.catalog.section.scenes',
+  group: 'home.catalog.section.group',
   'stack-vertical': 'home.catalog.section.verticalStack',
   'stack-horizontal': 'home.catalog.section.horizontalStack',
   'stack-grid': 'home.catalog.section.gridStack',
@@ -1265,6 +1274,7 @@ export function GridCanvas({
   runningSceneBySectionId,
   selectedWidgetId,
   selectedSectionId,
+  groupPick,
   widgetTypeLayoutOverrides,
   widgetLayoutOverrides,
   responsiveLayouts,
@@ -1358,8 +1368,6 @@ export function GridCanvas({
   const compactDragArmedElementRef = useRef<HTMLElement | null>(null);
   const hasCanvasDragMovedRef = useRef(false);
   const stableRuntimeGridWidthRef = useRef(0);
-  const resolvedRuntimeStackWidthsRef = useRef<Set<string>>(new Set());
-  const runtimeStackWidthSettleTimersRef = useRef<Map<string, number>>(new Map());
   const lastLiveGridEngineLayoutsRef = useRef<GridLayouts>({});
   const gridEngine2EditorWasRequestedRef = useRef(false);
   const [isMounted, setIsMounted] = useState(false);
@@ -1381,8 +1389,6 @@ export function GridCanvas({
   const gridEngine2OwnsGeometry = gridEngine2Active || gridEngine2EditorRequested;
   useEffect(
     () => () => {
-      runtimeStackWidthSettleTimersRef.current.forEach((timerId) => window.clearTimeout(timerId));
-      runtimeStackWidthSettleTimersRef.current.clear();
     },
     [],
   );
@@ -3055,6 +3061,21 @@ export function GridCanvas({
     widgetTypeLayoutOverrides,
     activeGridMetrics.version,
   ]);
+  // Libera: the empty spaces between the cards, each with × to close it (roadmap 32b).
+  const gridEngine2EditorGaps = useMemo(
+    () => gridEngine2EditorReady && gridEngine2EditorMode === 'manual' && gridEngine2EditorGesture.state.phase === 'IDLE'
+      ? findLayoutGaps(gridEngine2EditorBaseline, gridEngineActiveCols, gridEngine2EditorRuntimeLayout)
+      : [],
+    [gridEngine2EditorReady, gridEngine2EditorMode, gridEngine2EditorGesture.state.phase, gridEngine2EditorBaseline, gridEngineActiveCols, gridEngine2EditorRuntimeLayout],
+  );
+  const closeGridEngine2EditorGap = useCallback((gap: GridLayoutGap) => {
+    commitGridEngine2EditorPreview({
+      source: gridEngine2EditorBaseline,
+      output: closeLayoutGap(gridEngine2EditorBaseline, gap),
+      intent: { type: 'COMPACT' },
+      mode: 'manual',
+    });
+  }, [commitGridEngine2EditorPreview, gridEngine2EditorBaseline]);
   const rootRendererLayout = gridEngine2EditorReady
     ? gridEngine2EditorRuntimeLayout
     : gridEngine2HomeRuntimeLayout ?? runtimeRootRendererLayout;
@@ -3242,125 +3263,6 @@ export function GridCanvas({
       widgetLayoutOverrides,
     ],
   );
-  const handleGridStackGeometryChange = useCallback(
-    (sectionId: string, geometry: { usedCols: number; usedRows: number }) => {
-      if (sectionKindById.get(sectionId) !== 'stack-grid') {
-        return;
-      }
-      const section = sectionById.get(sectionId);
-      const sectionTitle =
-        section?.kind === 'stack-grid' && (section.stackUseFavoritesGrid ?? false)
-          ? FAVORITES_GRID_TITLE
-          : section?.title;
-      const headerVisible =
-        Boolean(section) &&
-        section.stackShowHeader !== false &&
-        typeof sectionTitle === 'string' &&
-        sectionTitle.trim().length > 0;
-      // Stack header is rendered outside StackGrid (in GridCanvas), so
-      // add one root row unit when visible to prevent bottom clipping.
-      const activeLayout = liveGridEngineLayouts[gridEngineActiveBreakpoint] ?? [];
-      const derivedActiveLayout = derivedGridEngineLayouts[gridEngineActiveBreakpoint] ?? [];
-      const layoutSource = activeLayout.length > 0 ? activeLayout : derivedActiveLayout;
-      const currentItem = layoutSource.find((item) => item.i === sectionId);
-      if (!currentItem) {
-        return;
-      }
-      const runtimeStackWidthKey = `${gridEngineActiveBreakpoint}:${sectionId}`;
-      const hasResolvedRuntimeWidth = resolvedRuntimeStackWidthsRef.current.has(runtimeStackWidthKey);
-      // Saved Stacks keep the width they were saved with (legacyStacks.ts).
-      const canAutoFitWidth =
-        !LEGACY_STACKS_READ_ONLY &&
-        section?.stackColumnsMode !== 'manual' &&
-        (isEditMode || !hasResolvedRuntimeWidth);
-      const nextSpan = resolveGridStackContainerSpan({
-        geometry: activeGridMetrics.version === 'v2' && headerVisible
-          ? { ...geometry, usedRows: geometry.usedRows + 1 }
-          : geometry,
-        availableCols: gridEngineActiveCols,
-        currentCols: currentItem.w,
-        // Runtime state changes (for example a Light auto-expanding when it is
-        // switched on) may change the rows used by a stack, but must never
-        // recalculate its saved width. Otherwise neighbouring sections appear
-        // to shrink or grow whenever an entity changes state.
-        widthMode: canAutoFitWidth ? 'auto' : 'manual',
-        headerVisible,
-      });
-      if (!isEditMode && !hasResolvedRuntimeWidth) {
-        const currentTimer = runtimeStackWidthSettleTimersRef.current.get(runtimeStackWidthKey);
-        if (currentTimer !== undefined) {
-          window.clearTimeout(currentTimer);
-        }
-        runtimeStackWidthSettleTimersRef.current.set(
-          runtimeStackWidthKey,
-          window.setTimeout(() => {
-            resolvedRuntimeStackWidthsRef.current.add(runtimeStackWidthKey);
-            runtimeStackWidthSettleTimersRef.current.delete(runtimeStackWidthKey);
-          }, 250),
-        );
-      }
-      const safeRows = nextSpan.h;
-      const safeCols = nextSpan.w;
-      const currentRows = Math.max(1, Math.round(currentItem.h));
-      const currentCols = Math.max(1, Math.round(currentItem.w));
-      if (currentRows === safeRows && currentCols === safeCols) {
-        return;
-      }
-
-      const targetActiveLayout = layoutSource.map((item) =>
-        item.i === sectionId
-          ? {
-              ...item,
-              x: Math.min(Math.max(0, Math.round(item.x)), Math.max(0, gridEngineActiveCols - safeCols)),
-              w: safeCols,
-              h: safeRows,
-            }
-          : item,
-      );
-      const heightTargetLayout = targetActiveLayout.map((item) =>
-        item.i === sectionId
-          ? { ...item, x: currentItem.x, w: currentItem.w }
-          : item,
-      );
-      const alignedActiveLayout = shouldAlignDynamicRootPositions
-        ? alignDynamicRootPositions(layoutSource, heightTargetLayout, new Set([sectionId]))
-        : targetActiveLayout;
-      const nextActiveLayout = alignedActiveLayout.map((item) =>
-        item.i === sectionId
-          ? {
-              ...item,
-              x: Math.min(Math.max(0, Math.round(item.x)), Math.max(0, gridEngineActiveCols - safeCols)),
-              w: safeCols,
-              h: safeRows,
-            }
-          : item,
-      );
-      const committed = updateGridEngineLayouts({
-        ...liveGridEngineLayouts,
-        [gridEngineActiveBreakpoint]: nextActiveLayout,
-      } as ResponsiveLayouts<GridBreakpoint>);
-      // Geometry produced by live entity state is presentation state. Persist
-      // it only while editing the dashboard; normal controls must not mutate
-      // the configured layout.
-      if (isEditMode && !gridEngine2Active) {
-        commitGridEngineLayouts(committed, nextActiveLayout);
-      }
-    },
-    [
-      sectionById,
-      sectionKindById,
-      activeGridMetrics.version,
-      derivedGridEngineLayouts,
-      liveGridEngineLayouts,
-      gridEngineActiveBreakpoint,
-      gridEngineActiveCols,
-      isEditMode,
-      gridEngine2Active,
-      shouldAlignDynamicRootPositions,
-      updateGridEngineLayouts,
-      commitGridEngineLayouts,
-    ],
-  );
   const focusCanvasOverlayItem = useCallback(
     (itemId: string) => {
       if (isCompactEditCardMenuMode) {
@@ -3505,29 +3407,142 @@ export function GridCanvas({
       updateGridEngineLayouts,
     ],
   );
-  const handleStackCompactDragStart = useCallback(
-    (event: Event | null | undefined) => {
-      if (!isCompactEditCardMenuMode) {
-        return;
-      }
-      setIsCanvasTouchLocked(true);
-      updateCanvasAutoScroll(getDragEventClientY(event));
-    },
-    [isCompactEditCardMenuMode, updateCanvasAutoScroll],
+  // A card as the Dashboard draws it, with all its commands: on the grid and inside an opened group.
+  const renderWidgetCard = (widget: Widget, runtimeWidget: Widget, value: number | undefined) => (
+      <WidgetCardRenderer
+        widget={runtimeWidget}
+        dashboardState={state}
+        isEditMode={isEditMode}
+        isInteractive={haConnected || runtimeWidget.dataSource === 'mock'}
+        isSelected={selectedWidgetId === widget.id}
+        gridBreakpoint={gridEngineActiveBreakpoint}
+        gridMetricsVersion={activeGridMetrics.version}
+        value={value}
+        onClick={() => {
+          if (isCompactEditCardMenuMode) {
+            return;
+          }
+          if (isXsLongPressMode) {
+            if (xsSuppressNextCardClickRef.current) {
+              xsSuppressNextCardClickRef.current = false;
+              xsLongPressTriggeredRef.current = false;
+              return;
+            }
+            if (widget.kind === 'light') {
+              onWidgetLightToggle(widget);
+            }
+            if (widget.kind === 'switch') {
+              onWidgetSwitchToggle(widget);
+            }
+            return;
+          }
+          onWidgetClick(widget);
+        }}
+        onLightBrightnessChange={onWidgetBrightnessChange}
+        onLightColorChange={onWidgetLightColorChange}
+        onLightColorTempChange={onWidgetLightColorTempChange}
+        onSwitchToggle={onWidgetSwitchToggle}
+        onOpenPanel={() => onWidgetLongPress(widget)}
+        onToggleOnly={onWidgetToggleOnly}
+        onFanToggle={onWidgetFanToggle}
+        onFanPercentageChange={onWidgetFanPercentageChange}
+        onFanPresetChange={onWidgetFanPresetChange}
+        onFanOscillationChange={onWidgetFanOscillationChange}
+        onFanDirectionChange={onWidgetFanDirectionChange}
+        onHumidifierToggle={onWidgetHumidifierToggle}
+        onHumidifierTargetHumidityChange={onWidgetHumidifierTargetHumidityChange}
+        onHumidifierModeChange={onWidgetHumidifierModeChange}
+        onClimateTargetTempChange={onWidgetClimateTargetTempChange}
+        onClimateTargetRangeChange={onWidgetClimateTargetRangeChange}
+        onClimateTargetHumidityChange={onWidgetClimateTargetHumidityChange}
+        onClimatePowerToggle={onWidgetClimatePowerToggle}
+        onClimateModeChange={onWidgetClimateModeChange}
+        onClimateFanModeChange={onWidgetClimateFanModeChange}
+        onClimatePresetModeChange={onWidgetClimatePresetModeChange}
+        onClimateSwingModeChange={onWidgetClimateSwingModeChange}
+        onClimateSwingHorizontalModeChange={onWidgetClimateSwingHorizontalModeChange}
+        onMediaToggle={onWidgetMediaToggle}
+        onMediaPrevious={onWidgetMediaPrevious}
+        onMediaNext={onWidgetMediaNext}
+        onMediaSeek={onWidgetMediaSeek}
+        onMediaVolumeChange={onWidgetMediaVolumeChange}
+        onMediaShuffle={onWidgetMediaShuffle}
+        onMediaRepeat={onWidgetMediaRepeat}
+        onMediaSelectSource={onWidgetMediaSelectSource}
+        onAlarmDisarm={onWidgetAlarmDisarm}
+        onAlarmArm={onWidgetAlarmArm}
+        onVacuumStartPause={onWidgetVacuumStartPause}
+        onVacuumStop={onWidgetVacuumStop}
+        onVacuumReturnToBase={onWidgetVacuumReturnToBase}
+        onLockToggle={onWidgetLockToggle}
+        onLockOpen={onWidgetLockOpen}
+        onCoverPositionChange={onWidgetCoverPositionChange}
+        onCoverTiltPositionChange={onWidgetCoverTiltPositionChange}
+        onCoverOpen={onWidgetCoverOpen}
+        onCoverStop={onWidgetCoverStop}
+        onCoverClose={onWidgetCoverClose}
+        onMembersOpenPanel={() => onOpenMembersPanel()}
+        liveEntity={haStates[widget.entityId]}
+        switchConsumptionEntity={
+          haConnected && widget.kind === 'switch' && widget.switchConsumptionEntityId
+            ? haStates[widget.switchConsumptionEntityId] ??
+              haStates[widget.switchConsumptionEntityId.toLowerCase()]
+            : undefined
+        }
+        sensorBatteryEntity={
+          haConnected && widget.sensorBatteryEntityId ? haStates[widget.sensorBatteryEntityId] : undefined
+        }
+        sensorHistory={sensorHistoryByEntity[widget.entityId]}
+        houseMembers={houseMembers}
+        onDisplayMetricsChange={
+          selectedWidgetId === widget.id ? onWidgetDisplayMetricsChange : undefined
+        }
+      />
   );
-  const handleStackCompactDragMove = useCallback(
-    (event: Event | null | undefined) => {
-      if (!isCompactEditCardMenuMode) {
-        return;
-      }
-      updateCanvasAutoScroll(getDragEventClientY(event));
-    },
-    [isCompactEditCardMenuMode, updateCanvasAutoScroll],
-  );
-  const handleStackCompactDragStop = useCallback(() => {
-    setIsCanvasTouchLocked(false);
-    stopCanvasAutoScroll();
-  }, [stopCanvasAutoScroll]);
+  const valueOf = (widget: Widget) =>
+    widget.kind === 'sensor'
+      ? haConnected
+        ? haStates[widget.entityId]?.numericValue
+        : undefined
+      : widget.value ?? 0;
+  // A group of cards (roadmap 44): its tile on the grid, and its cards at their own size once opened.
+  const renderGroupSection = (section: DashboardSection) => {
+    const members = groupMembers(widgets, section.id);
+    const widthCols = GRID_V2_WIDTH_CLASS_COLS[gridEngineActiveBreakpoint];
+    const groupScene = groupSceneOf(section, sections);
+    return (
+      <React.Suspense fallback={<div className="dv-tile" aria-busy="true" />}>
+        <DashboardGroupCard
+          section={section}
+          members={members}
+          isEditMode={isEditMode}
+          metrics={{
+            columnWidth: gridEngineColumnWidth * widthCols.U + activeGridMetrics.horizontalGap * Math.max(0, widthCols.U - 1),
+            gapX: activeGridMetrics.horizontalGap,
+            gapY: activeGridMetrics.verticalGap,
+            rowHeight: activeGridMetrics.rowHeight,
+          }}
+          spanOf={(member) => groupMemberSpan(member, widgetLayoutOverrides[member.id]?.xs)}
+          renderMember={(member, span) => renderWidgetCard(
+            member,
+            { ...member, layout: { ...member.layout, i: member.id, x: 0, y: 0, w: span.w === 2 ? widthCols.W : widthCols.U, h: span.h } },
+            valueOf(member),
+          )}
+          stateOf={(member) => (haConnected ? haStates[member.entityId] : undefined)}
+          onAllOff={(on) => turnOffGroup(on, {
+            light: onWidgetLightToggle,
+            switch: onWidgetSwitchToggle,
+            fan: onWidgetFanToggle,
+            media: onWidgetMediaToggle,
+            humidifier: onWidgetHumidifierToggle,
+            climate: onWidgetClimatePowerToggle,
+          })}
+          onBrightness={(lights, value) => lights.forEach((light) => onWidgetBrightnessChange(light, value))}
+          scene={groupScene ? { sceneId: groupScene.sceneId, label: groupScene.label, run: () => void onSceneTrigger(groupScene.section, groupScene.sceneId) } : undefined}
+        />
+      </React.Suspense>
+    );
+  };
   const renderSectionCard = useCallback(
     (
       section: DashboardSection,
@@ -3572,13 +3587,8 @@ export function GridCanvas({
           ? 'border border-white/10'
           : 'border border-transparent';
       const isWeatherClickable = !isEditMode && section.kind === 'weather';
-      const stackHeaderVisible =
-        isStack &&
-        section.stackShowHeader !== false &&
-        typeof sectionTitle === 'string' &&
-        sectionTitle.trim().length > 0;
       // With the Grid Engine 2 editor a section is tapped like a card: no "⋯" (dashboard-modifica.html).
-      const showCompactSectionMenu = isCompactEditCardMenuMode && !gridEngine2EditorReady && (isScenesSection || isStack);
+      const showCompactSectionMenu = isCompactEditCardMenuMode && !gridEngine2EditorReady && isScenesSection;
       const compactSectionMenuLabel = sectionTitle || sectionLabel(section.kind) || t('home.catalog.fallbackSection');
       const hideEditModeBadges =
         section.kind === 'greeting' || section.kind === 'weather' || section.kind === 'scenes' || isStack;
@@ -3598,7 +3608,6 @@ export function GridCanvas({
       // rounded corners would only clip its title.
       const isFlushScenesSection = isScenesSection && !showBackground && !showBorder;
       const sectionRadiusClass = isGreetingSection || isFlushScenesSection ? 'rounded-none' : 'rounded-[2rem]';
-      const stackWidgets = widgets.filter((widget) => widget.parentSectionId === section.id);
       const sectionCompactPreview =
         sectionSpanH <= ROOT_CANVAS_ROW_UNITS ||
         isTabletCanvas ||
@@ -3661,7 +3670,7 @@ export function GridCanvas({
               </button>
             </div>
           ) : null}
-          {!isStack ? (
+          {(
             <SectionCardRenderer
               section={section}
               state={state}
@@ -3694,129 +3703,8 @@ export function GridCanvas({
                 return onSceneTrigger(section, sceneId);
               }}
             />
-          ) : (
-            <div className="flex h-full w-full min-h-0 min-w-0 flex-col">
-              {stackHeaderVisible ? (
-                <div className="flex h-16 shrink-0 items-center justify-between px-3 sm:px-4">
-                  <p className="min-w-0 truncate text-base font-semibold tracking-tight text-white/70">
-                    {sectionTitle}
-                  </p>
-                  <div className="flex shrink-0 items-center gap-2">
-                    {isEditMode && selectedSectionId === section.id && !showCompactSectionMenu ? (
-                      <span className="text-[10px] uppercase tracking-[0.2em] text-blue-200/80 border border-blue-300/30 bg-blue-500/15 px-2 py-1 rounded-full">
-                        {t('home.catalog.activeStack')}
-                      </span>
-                    ) : null}
-                    {showCompactSectionMenu ? (
-                      <button
-                        type="button"
-                        className="widget-action inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-black/35 text-white/85 shadow-[0_10px_24px_rgba(0,0,0,0.28)] backdrop-blur-xl transition hover:bg-white/15 hover:text-white active:scale-95"
-                        onPointerDown={(event) => {
-                          event.stopPropagation();
-                        }}
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          onSelectSection(section.id);
-                          onSelectWidget(null);
-                        }}
-                        aria-label={t('builder.configureNamed', { name: compactSectionMenuLabel })}
-                        title={t('builder.configureSection')}
-                      >
-                        <MoreHorizontal size={18} aria-hidden="true" />
-                      </button>
-                    ) : null}
-                  </div>
-                </div>
-              ) : null}
-              <StackGrid
-                key={`${section.id}:${layoutRevision}`}
-                isEditMode={isEditMode}
-                isXsViewport={isXsViewport}
-                sectionsMounted={stackMounted}
-                state={state}
-                houseMembers={houseMembers}
-                section={section}
-                gridBreakpoint={gridEngineActiveBreakpoint}
-                widgetTypeLayoutOverrides={widgetTypeLayoutOverrides}
-                widgetLayoutOverrides={widgetLayoutOverrides}
-                responsiveLayouts={responsiveLayouts.stacks?.[section.id]}
-                sectionCanvasCols={sectionCanvasCols}
-                availableCanvasCols={gridEngineActiveCols}
-                stackWidgets={stackWidgets}
-                isSelected={isEditMode && selectedSectionId === section.id}
-                stackWidth={Math.max(stackWidth, 1)}
-                availableStackWidth={Math.max(
-                  1,
-                  Math.round(
-                    gridEngineColumnWidth * gridEngineActiveCols +
-                      activeGridMetrics.horizontalGap * Math.max(0, gridEngineActiveCols - 1),
-                  ),
-                )}
-                rootRowHeight={stackRowHeight}
-                rootMargin={[activeGridMetrics.horizontalGap, activeGridMetrics.verticalGap]}
-                gridMetricsVersion={activeGridMetrics.version}
-                selectedWidgetId={selectedWidgetId}
-                onWidgetDisplayMetricsChange={onWidgetDisplayMetricsChange}
-                onSelectWidget={onSelectWidget}
-                onSelectSection={onSelectSection}
-                onWidgetClick={onWidgetClick}
-                onWidgetLongPress={onWidgetLongPress}
-                onWidgetLightToggle={onWidgetLightToggle}
-                onWidgetSwitchToggle={onWidgetSwitchToggle}
-                onWidgetFanToggle={onWidgetFanToggle}
-                onWidgetFanPercentageChange={onWidgetFanPercentageChange}
-                onWidgetFanPresetChange={onWidgetFanPresetChange}
-                onWidgetFanOscillationChange={onWidgetFanOscillationChange}
-                onWidgetFanDirectionChange={onWidgetFanDirectionChange}
-                onWidgetHumidifierToggle={onWidgetHumidifierToggle}
-                onWidgetHumidifierTargetHumidityChange={onWidgetHumidifierTargetHumidityChange}
-                onWidgetHumidifierModeChange={onWidgetHumidifierModeChange}
-                onWidgetBrightnessChange={onWidgetBrightnessChange}
-                onWidgetLightColorChange={onWidgetLightColorChange}
-                onWidgetLightColorTempChange={onWidgetLightColorTempChange}
-                onWidgetClimateTargetTempChange={onWidgetClimateTargetTempChange}
-                onWidgetClimateTargetRangeChange={onWidgetClimateTargetRangeChange}
-                onWidgetClimateTargetHumidityChange={onWidgetClimateTargetHumidityChange}
-                onWidgetClimatePowerToggle={onWidgetClimatePowerToggle}
-                onWidgetClimateModeChange={onWidgetClimateModeChange}
-                onWidgetClimateFanModeChange={onWidgetClimateFanModeChange}
-                onWidgetClimatePresetModeChange={onWidgetClimatePresetModeChange}
-                onWidgetClimateSwingModeChange={onWidgetClimateSwingModeChange}
-                onWidgetClimateSwingHorizontalModeChange={onWidgetClimateSwingHorizontalModeChange}
-                onWidgetMediaToggle={onWidgetMediaToggle}
-                onWidgetMediaPrevious={onWidgetMediaPrevious}
-                onWidgetMediaNext={onWidgetMediaNext}
-                onWidgetMediaSeek={onWidgetMediaSeek}
-                onWidgetMediaVolumeChange={onWidgetMediaVolumeChange}
-                onWidgetMediaShuffle={onWidgetMediaShuffle}
-                onWidgetMediaRepeat={onWidgetMediaRepeat}
-                onWidgetMediaSelectSource={onWidgetMediaSelectSource}
-                onWidgetAlarmDisarm={onWidgetAlarmDisarm}
-                onWidgetAlarmArm={onWidgetAlarmArm}
-                onWidgetVacuumStartPause={onWidgetVacuumStartPause}
-                onWidgetVacuumStop={onWidgetVacuumStop}
-                onWidgetVacuumReturnToBase={onWidgetVacuumReturnToBase}
-                onWidgetLockToggle={onWidgetLockToggle}
-                onWidgetLockOpen={onWidgetLockOpen}
-                onWidgetCoverPositionChange={onWidgetCoverPositionChange}
-                onWidgetCoverTiltPositionChange={onWidgetCoverTiltPositionChange}
-                onWidgetCoverOpen={onWidgetCoverOpen}
-                onWidgetCoverStop={onWidgetCoverStop}
-                onWidgetCoverClose={onWidgetCoverClose}
-                onOpenMembersPanel={onOpenMembersPanel}
-                onWidgetLayoutChange={onWidgetLayoutChange}
-                onStackBreakpointLayoutChange={onStackBreakpointLayoutChange}
-                haConnected={haConnected}
-                haStates={haStates}
-                sensorHistoryByEntity={sensorHistoryByEntity}
-                onGridStackGeometryChange={handleGridStackGeometryChange}
-                onCompactDragStart={handleStackCompactDragStart}
-                onCompactDragMove={handleStackCompactDragMove}
-                onCompactDragStop={handleStackCompactDragStop}
-              />
-            </div>
           )}
-          {showCompactSectionMenu && (!isStack || !stackHeaderVisible) ? (
+          {showCompactSectionMenu ? (
             <button
               type="button"
               className="widget-action absolute right-2 top-2 z-40 inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-black/35 text-white/85 shadow-[0_10px_24px_rgba(0,0,0,0.28)] backdrop-blur-xl transition hover:bg-white/15 hover:text-white active:scale-95"
@@ -3898,7 +3786,6 @@ export function GridCanvas({
       onWidgetVacuumReturnToBase,
       onWidgetVacuumStop,
       onWidgetVacuumStartPause,
-      handleGridStackGeometryChange,
       onSelectWidget,
       isXsViewport,
       runningSceneBySectionId,
@@ -3908,9 +3795,6 @@ export function GridCanvas({
       responsiveLayouts.stacks,
       widgetLayoutOverrides,
       widgetTypeLayoutOverrides,
-      handleStackCompactDragMove,
-      handleStackCompactDragStart,
-      handleStackCompactDragStop,
       widgets,
     ],
   );
@@ -4038,7 +3922,7 @@ export function GridCanvas({
             </div>
           ) : null}
 
-          <div className={`transition-opacity duration-300 ${isRuntimeGridReady ? 'opacity-100' : 'opacity-0'}`}>
+          <div className={`relative transition-opacity duration-300 ${isRuntimeGridReady ? 'opacity-100' : 'opacity-0'}`}>
             {isRuntimeGridReady ? (
             <GridEngineRootRendererSwitch
               enabled={rootRendererEnabled}
@@ -4125,7 +4009,7 @@ export function GridCanvas({
                       aria-hidden={gridEngine2EditorReady ? true : undefined}
                       className={gridEngine2EditorReady ? 'pointer-events-none h-full w-full select-none' : 'contents'}
                     >
-                      {renderSectionCard(
+                      {section.kind === 'group' ? renderGroupSection(section) : renderSectionCard(
                         section,
                         sectionSpanW,
                         sectionSpanH,
@@ -4160,12 +4044,7 @@ export function GridCanvas({
                 );
               })}
               {rootWidgets.map((widget) => {
-                const value =
-                  widget.kind === 'sensor'
-                    ? haConnected
-                      ? haStates[widget.entityId]?.numericValue
-                      : undefined
-                    : widget.value ?? 0;
+                const value = valueOf(widget);
                 const runtimeLayoutItem = rootRendererLayoutMap.get(widget.id);
                 const runtimeSolverSpan = runtimeSolverSpans?.get(widget.id);
                 const runtimeWidget = runtimeLayoutItem
@@ -4193,7 +4072,9 @@ export function GridCanvas({
                     aria-describedby={isEditMode ? 'dashboard-grid-keyboard-help' : undefined}
                     className={`relative h-full w-full min-h-0 min-w-0 overflow-hidden ${
                       isCompactEditCardMenuMode && !gridEngine2EditorReady ? 'compact-edit-hold-target' : ''
-                    } ${compactDragArmedItemId === widget.id ? 'compact-edit-drag-handle' : ''}`}
+                    } ${compactDragArmedItemId === widget.id ? 'compact-edit-drag-handle' : ''} ${
+                      isEditMode && groupPick?.chosen.includes(widget.id) ? 'group-pick-chosen' : ''
+                    }`}
                     style={
                       isXsLongPressMode
                         ? {
@@ -4273,95 +4154,7 @@ export function GridCanvas({
                       aria-hidden={gridEngine2EditorReady ? true : undefined}
                       className={gridEngine2EditorReady ? 'pointer-events-none h-full w-full select-none' : 'contents'}
                     >
-                    <WidgetCardRenderer
-                      widget={runtimeWidget}
-                      dashboardState={state}
-                      isEditMode={isEditMode}
-                      isInteractive={haConnected || runtimeWidget.dataSource === 'mock'}
-                      isSelected={selectedWidgetId === widget.id}
-                      gridBreakpoint={gridEngineActiveBreakpoint}
-                      gridMetricsVersion={activeGridMetrics.version}
-                      value={value}
-                      onClick={() => {
-                        if (isCompactEditCardMenuMode) {
-                          return;
-                        }
-                        if (isXsLongPressMode) {
-                          if (xsSuppressNextCardClickRef.current) {
-                            xsSuppressNextCardClickRef.current = false;
-                            xsLongPressTriggeredRef.current = false;
-                            return;
-                          }
-                          if (widget.kind === 'light') {
-                            onWidgetLightToggle(widget);
-                          }
-                          if (widget.kind === 'switch') {
-                            onWidgetSwitchToggle(widget);
-                          }
-                          return;
-                        }
-                        onWidgetClick(widget);
-                      }}
-                      onLightBrightnessChange={onWidgetBrightnessChange}
-                      onLightColorChange={onWidgetLightColorChange}
-                      onLightColorTempChange={onWidgetLightColorTempChange}
-                      onSwitchToggle={onWidgetSwitchToggle}
-                      onOpenPanel={() => onWidgetLongPress(widget)}
-                      onToggleOnly={onWidgetToggleOnly}
-                      onFanToggle={onWidgetFanToggle}
-                      onFanPercentageChange={onWidgetFanPercentageChange}
-                      onFanPresetChange={onWidgetFanPresetChange}
-                      onFanOscillationChange={onWidgetFanOscillationChange}
-                      onFanDirectionChange={onWidgetFanDirectionChange}
-                      onHumidifierToggle={onWidgetHumidifierToggle}
-                      onHumidifierTargetHumidityChange={onWidgetHumidifierTargetHumidityChange}
-                      onHumidifierModeChange={onWidgetHumidifierModeChange}
-                      onClimateTargetTempChange={onWidgetClimateTargetTempChange}
-                      onClimateTargetRangeChange={onWidgetClimateTargetRangeChange}
-                      onClimateTargetHumidityChange={onWidgetClimateTargetHumidityChange}
-                      onClimatePowerToggle={onWidgetClimatePowerToggle}
-                      onClimateModeChange={onWidgetClimateModeChange}
-                      onClimateFanModeChange={onWidgetClimateFanModeChange}
-                      onClimatePresetModeChange={onWidgetClimatePresetModeChange}
-                      onClimateSwingModeChange={onWidgetClimateSwingModeChange}
-                      onClimateSwingHorizontalModeChange={onWidgetClimateSwingHorizontalModeChange}
-                      onMediaToggle={onWidgetMediaToggle}
-                      onMediaPrevious={onWidgetMediaPrevious}
-                      onMediaNext={onWidgetMediaNext}
-                      onMediaSeek={onWidgetMediaSeek}
-                      onMediaVolumeChange={onWidgetMediaVolumeChange}
-                      onMediaShuffle={onWidgetMediaShuffle}
-                      onMediaRepeat={onWidgetMediaRepeat}
-                      onMediaSelectSource={onWidgetMediaSelectSource}
-                      onAlarmDisarm={onWidgetAlarmDisarm}
-                      onAlarmArm={onWidgetAlarmArm}
-                      onVacuumStartPause={onWidgetVacuumStartPause}
-                      onVacuumStop={onWidgetVacuumStop}
-                      onVacuumReturnToBase={onWidgetVacuumReturnToBase}
-                      onLockToggle={onWidgetLockToggle}
-                      onLockOpen={onWidgetLockOpen}
-                      onCoverPositionChange={onWidgetCoverPositionChange}
-                      onCoverTiltPositionChange={onWidgetCoverTiltPositionChange}
-                      onCoverOpen={onWidgetCoverOpen}
-                      onCoverStop={onWidgetCoverStop}
-                      onCoverClose={onWidgetCoverClose}
-                      onMembersOpenPanel={() => onOpenMembersPanel()}
-                      liveEntity={haStates[widget.entityId]}
-                      switchConsumptionEntity={
-                        haConnected && widget.kind === 'switch' && widget.switchConsumptionEntityId
-                          ? haStates[widget.switchConsumptionEntityId] ??
-                            haStates[widget.switchConsumptionEntityId.toLowerCase()]
-                          : undefined
-                      }
-                      sensorBatteryEntity={
-                        haConnected && widget.sensorBatteryEntityId ? haStates[widget.sensorBatteryEntityId] : undefined
-                      }
-                      sensorHistory={sensorHistoryByEntity[widget.entityId]}
-                      houseMembers={houseMembers}
-                      onDisplayMetricsChange={
-                        selectedWidgetId === widget.id ? onWidgetDisplayMetricsChange : undefined
-                      }
-                    />
+                    {renderWidgetCard(widget, runtimeWidget, value)}
                     </div>
                     {gridEngine2EditorReady ? (
                       <GridEngineEditorInteractionLayer
@@ -4382,6 +4175,13 @@ export function GridCanvas({
                           widget.id,
                           widget.title?.trim() || widget.id,
                         )}
+                      />
+                    ) : null}
+                    {isEditMode && groupPick ? (
+                      <GroupPickDot
+                        name={widget.title?.trim() || widget.id}
+                        checked={groupPick.chosen.includes(widget.id)}
+                        onToggle={() => groupPick.onToggle(widget.id)}
                       />
                     ) : null}
                     {isCompactEditCardMenuMode && !gridEngine2EditorReady ? (
@@ -4406,6 +4206,19 @@ export function GridCanvas({
                 );
               })}
             </GridEngineRootRendererSwitch>
+            ) : null}
+            {isRuntimeGridReady ? (
+              <GridEditorGaps
+                gaps={gridEngine2EditorGaps}
+                geometry={{
+                  width: Math.max(runtimeGridEffectiveWidth, 1),
+                  cols: gridEngineActiveCols,
+                  rowHeight: activeGridMetrics.rowHeight,
+                  gap: [activeGridMetrics.horizontalGap, activeGridMetrics.verticalGap],
+                  padding: GRID_ENGINE_CONTAINER_PADDING[gridEngineActiveBreakpoint],
+                }}
+                onClose={closeGridEngine2EditorGap}
+              />
             ) : null}
           </div>
           {isEditMode && onOpenCatalog ? (

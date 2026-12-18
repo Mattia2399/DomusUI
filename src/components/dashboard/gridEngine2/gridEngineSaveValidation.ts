@@ -116,11 +116,16 @@ function stackStructureFingerprint(dashboard: DashboardLayoutConfiguration) {
     .filter((section) => STACK_KINDS.has(section.kind))
     .map((section) => section.id)
     .sort();
+  const stackIds = new Set(stacks);
+  // Only the suspended Stacks: the cards of a group come and go in the editor (roadmap 44).
   const children = dashboard.widgets
-    .filter((widget) => widget.parentSectionId)
+    .filter((widget) => widget.parentSectionId && stackIds.has(widget.parentSectionId))
     .map((widget) => [widget.id, widget.parentSectionId] as const)
     .sort(([left], [right]) => left.localeCompare(right));
-  return JSON.stringify({ stacks, children, responsive: dashboard.responsiveLayouts.stacks ?? {} });
+  const responsive = Object.fromEntries(Object.entries(dashboard.responsiveLayouts.stacks ?? {})
+    .filter(([id]) => stackIds.has(id))
+    .sort(([left], [right]) => left.localeCompare(right)));
+  return JSON.stringify({ stacks, children, responsive });
 }
 
 function stackMembershipFingerprint(dashboard: DashboardLayoutConfiguration) {
@@ -128,8 +133,9 @@ function stackMembershipFingerprint(dashboard: DashboardLayoutConfiguration) {
     .filter((section) => STACK_KINDS.has(section.kind))
     .map((section) => [section.id, section.kind])
     .sort(([left], [right]) => left.localeCompare(right));
+  const stackIds = new Set(stacks.map(([id]) => id));
   const children = dashboard.widgets
-    .filter((widget) => widget.parentSectionId)
+    .filter((widget) => widget.parentSectionId && stackIds.has(widget.parentSectionId))
     .map((widget) => [widget.id, widget.parentSectionId] as const)
     .sort(([left], [right]) => left.localeCompare(right));
   return JSON.stringify({ stacks, children });
@@ -264,8 +270,9 @@ export function validateGridEngine2DashboardForSave(input: Readonly<{
   // adding writes it only in the width being edited, and the other widths place it when they show it.
   // The width being edited must still hold every card (see the touched breakpoints below).
 
+  // A card inside something belongs to a Stack or to a group (roadmap 44).
   const stackIds = new Set(input.dashboard.sections
-    .filter((section) => STACK_KINDS.has(section.kind))
+    .filter((section) => STACK_KINDS.has(section.kind) || section.kind === 'group')
     .map((section) => section.id));
   for (const widget of input.dashboard.widgets) {
     if (widget.parentSectionId && !stackIds.has(widget.parentSectionId)) {

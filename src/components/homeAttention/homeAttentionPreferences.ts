@@ -22,6 +22,7 @@ export const DEFAULT_HOME_ATTENTION_PREFERENCES: HomeAttentionPreferences = {
     battery: true,
     configuration: true,
     energy: true,
+    irrigation: true,
   },
   batteryWarningThreshold: 20,
   openingWarningMinutes: 10,
@@ -30,7 +31,7 @@ export const DEFAULT_HOME_ATTENTION_PREFERENCES: HomeAttentionPreferences = {
 const BATTERY_THRESHOLDS = new Set([10, 15, 20, 25, 30]);
 const OPENING_THRESHOLDS = new Set([5, 10, 15, 30, 60]);
 /** Added later: a profile saved before it leaves it out, and it reads as on. */
-const OPTIONAL_CATEGORY_KEYS = new Set<HomeAttentionCategory>(['energy']);
+const OPTIONAL_CATEGORY_KEYS = new Set<HomeAttentionCategory>(['energy', 'irrigation']);
 const CATEGORY_KEYS: HomeAttentionCategory[] = [
   'safety',
   'security',
@@ -39,6 +40,7 @@ const CATEGORY_KEYS: HomeAttentionCategory[] = [
   'battery',
   'configuration',
   'energy',
+  'irrigation',
 ];
 
 export function getHomeAttentionStorageKey(runtimeMode: DashboardRuntimeMode) {
@@ -138,8 +140,9 @@ export function isHomeAttentionPreferences(value: unknown): value is HomeAttenti
   return Object.keys(candidate).sort().join() === 'batteryWarningThreshold,categories,enabled,openingWarningMinutes'
     && typeof candidate.enabled === 'boolean'
     && Boolean(candidate.categories) && typeof candidate.categories === 'object'
-    && [[...CATEGORY_KEYS], CATEGORY_KEYS.filter((key) => !OPTIONAL_CATEGORY_KEYS.has(key))]
-      .some((keys) => Object.keys(candidate.categories).sort().join() === keys.sort().join())
+    // Every category the app knows, and all but those added later (a profile saved before reads them as on).
+    && Object.keys(candidate.categories).every((key) => (CATEGORY_KEYS as string[]).includes(key))
+    && CATEGORY_KEYS.every((key) => OPTIONAL_CATEGORY_KEYS.has(key) || key in candidate.categories)
     && Object.values(candidate.categories).every((flag) => typeof flag === 'boolean')
     && BATTERY_THRESHOLDS.has(candidate.batteryWarningThreshold)
     && OPENING_THRESHOLDS.has(candidate.openingWarningMinutes);

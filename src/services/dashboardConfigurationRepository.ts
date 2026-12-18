@@ -1,3 +1,4 @@
+import { restoreRetiredDashboardSection } from './retiredDashboardSection';
 import type { DashboardSection, Widget } from '../types/dashboardModels';
 import type {
   DashboardResponsiveLayouts,
@@ -157,9 +158,10 @@ export function parseDashboardLayout(value: unknown): DashboardLayoutConfigurati
   const storageVersion = Number(value.storageVersion);
   if (!Number.isSafeInteger(storageVersion) || storageVersion < 1) return null;
 
+  const { gridMetricsVersion } = value;
   return {
     storageVersion,
-    sections: value.sections as DashboardSection[],
+    sections: (value.sections as DashboardSection[]).map(restoreRetiredDashboardSection),
     widgets: (value.widgets as Widget[]).map(hydrateWidgetRuntimeDefaults),
     widgetTypeLayoutOverrides: isRecord(value.widgetTypeLayoutOverrides)
       ? value.widgetTypeLayoutOverrides as WidgetTypeLayoutOverrides
@@ -170,12 +172,8 @@ export function parseDashboardLayout(value: unknown): DashboardLayoutConfigurati
     responsiveLayouts: isRecord(value.responsiveLayouts)
       ? value.responsiveLayouts as DashboardResponsiveLayouts
       : {},
-    ...(value.layoutEngine === GRID_ENGINE_2_LAYOUT_ENGINE
-      ? { layoutEngine: GRID_ENGINE_2_LAYOUT_ENGINE }
-      : null),
-    ...(value.gridMetricsVersion === 'legacy' || value.gridMetricsVersion === 'v2'
-      ? { gridMetricsVersion: value.gridMetricsVersion }
-      : null),
+    ...(value.layoutEngine === GRID_ENGINE_2_LAYOUT_ENGINE && { layoutEngine: GRID_ENGINE_2_LAYOUT_ENGINE }),
+    ...((gridMetricsVersion === 'legacy' || gridMetricsVersion === 'v2') && { gridMetricsVersion: gridMetricsVersion }),
   };
 }
 

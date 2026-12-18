@@ -1,4 +1,5 @@
-import { Check, ChevronLeft, Library, Music, Play, Plus, Smartphone, Volume2 } from 'lucide-react';
+import React from 'react';
+import { Check, ChevronLeft, Disc3, Heart, History, Library, ListMusic, MicVocal, Music, Play, Plus, Podcast, Radio, Smartphone, Volume2 } from 'lucide-react';
 import { clsx } from 'clsx';
 import { useMediaPartsWords } from '../../../i18n/mediaPlayerPartsTranslations';
 import { useDevicesTranslations } from '../../../i18n/devicesTranslations';
@@ -34,6 +35,8 @@ export type MediaPlayerPartsProps = {
   canGroup: boolean;
   spotifyDevices: boolean;
   onAction: (action: MediaAction) => void;
+  /** A folder of the library is open: the page above shows its name, and its ‹ goes back one folder. */
+  onLibraryFolder?: (folder: { title: string; back: () => void } | null) => void;
 };
 
 /** The kinds of what the library shows, as Home Assistant names them (MediaClass). */
@@ -48,11 +51,44 @@ const KIND_WORDS: Record<string, 'mediaKindPlaylist' | 'mediaKindAlbum' | 'media
   channel: 'mediaKindRadio',
 };
 
-export default function MediaPlayerParts({ zone, names, titled, model, groupCandidates, volume, live, canGroup, spotifyDevices, onAction }: MediaPlayerPartsProps) {
+/** The sign of each kind when Home Assistant sends no cover: a playlist does not look like an album. */
+const KIND_ICONS: Record<string, typeof Music> = {
+  playlist: ListMusic,
+  album: Disc3,
+  artist: MicVocal,
+  track: Music,
+  music: Music,
+  podcast: Podcast,
+  episode: Podcast,
+  channel: Radio,
+};
+
+/** Folders of Spotify that say more than what they hold. */
+const FOLDER_ICONS: Record<string, typeof Music> = {
+  current_user_saved_tracks: Heart,
+  current_user_recently_played: History,
+};
+
+function itemIcon(item: MediaBrowseItem): typeof Music {
+  return (
+    (item.kind ? KIND_ICONS[item.kind] : undefined) ??
+    FOLDER_ICONS[item.type] ??
+    (item.contents ? KIND_ICONS[item.contents] : undefined) ??
+    (item.canExpand ? Library : Music)
+  );
+}
+
+export default function MediaPlayerParts({ zone, names, titled, model, groupCandidates, volume, live, canGroup, spotifyDevices, onAction, onLibraryFolder }: MediaPlayerPartsProps) {
   const dt = useDevicesTranslations();
   const partWords = useMediaPartsWords();
   const services = usePanelServices();
   const library = useMediaBrowse(services, model, zone === 'library', names.library);
+  const folderTitle = zone === 'library' && library.depth > 1 ? library.level?.title ?? null : null;
+  const libraryBack = library.back;
+  React.useEffect(() => {
+    onLibraryFolder?.(folderTitle ? { title: folderTitle, back: libraryBack } : null);
+  }, [onLibraryFolder, folderTitle, libraryBack]);
+  React.useEffect(() => () => onLibraryFolder?.(null), [onLibraryFolder]);
   const queue = useMediaQueue(services, model, zone === 'queue');
   const playItem = (item: MediaBrowseItem, enqueue: boolean) => {
     void services?.callService('media_player', 'play_media', {
@@ -205,12 +241,16 @@ export default function MediaPlayerParts({ zone, names, titled, model, groupCand
       return (
         <>
           {library.depth > 1 && level ? (
-            <button type="button" className="panel-media-crumb" onClick={library.back}>
-              <ChevronLeft size={16} strokeWidth={2.4} aria-hidden="true" />
-              <span>{partWords('mediaBackTo', { name: library.parentTitle ?? names.library })}</span>
-            </button>
-          ) : null}
-          {zoneTitle(level?.title ?? names.library, null, library.depth > 1)}
+            // On a phone the page above says the folder and goes back; on a wide screen one ‹ with the name does both.
+            titled ? (
+              <button type="button" className="panel-media-crumb is-title" aria-label={partWords('mediaBackTo', { name: library.parentTitle ?? names.library })} onClick={library.back}>
+                <ChevronLeft size={18} strokeWidth={2.4} aria-hidden="true" />
+                <b>{level.title}</b>
+              </button>
+            ) : null
+          ) : (
+            zoneTitle(level?.title ?? names.library)
+          )}
           {library.loading ? (
             <span className="panel-media-wait"><GlassLoader size="sm" /></span>
           ) : library.failed ? (
@@ -228,7 +268,7 @@ export default function MediaPlayerParts({ zone, names, titled, model, groupCand
                     onClick={() => (item.canExpand ? library.openItem(item) : item.canPlay ? playItem(item, false) : undefined)}
                     aria-label={item.canExpand ? undefined : partWords('mediaPlayItem', { name: item.title })}
                   >
-                    {thumb(item.thumbnail, item.canExpand ? Library : Music)}
+                    {thumb(item.thumbnail, itemIcon(item))}
                     <span>
                       <b>{item.title}</b>
                       {kindName(item.kind) ? <span>{kindName(item.kind)}</span> : null}

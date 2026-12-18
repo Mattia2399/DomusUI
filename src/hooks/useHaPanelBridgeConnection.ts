@@ -25,6 +25,7 @@ import {
   parseImageUploadResponse,
 } from '../services/personPicture';
 import { FUNCTION_RESET_API_TYPES } from '../services/functionResetClient';
+import { CAMERA_NATIVE_TYPES, isCameraNativeMessage } from '../components/camera/cameraNativeProtocol';
 
 type HaPanelPayloadBase = {
   type: string;
@@ -99,8 +100,9 @@ const HA_ENTITY_ID_PATTERN = /^[a-z0-9_]+\.[a-z0-9_]+$/;
 const REQUEST_ID_PATTERN = /^ha-panel-(?:call-(?:service|api)|subscribe-api|upload-image)-\d{10,}-[a-z0-9]+$/;
 const MAX_BRIDGE_STATES = 20_000;
 // The only subscriptions: what changes while a page is open. Mirrors the panel bridge.
-const PANEL_SUBSCRIBE_TYPES = new Set(['domusos/irrigation/subscribe', 'domusos/device_timers/subscribe', 'calendar/event/subscribe']);
+const PANEL_SUBSCRIBE_TYPES = new Set(['domusos/irrigation/subscribe', 'domusos/device_timers/subscribe', 'calendar/event/subscribe', 'camera/webrtc/offer']);
 const PANEL_BRIDGE_CAPABILITIES = new Set([
+  'camera_native_v1',
   'shared_configuration',
   'app_configurations',
   'revision_history',
@@ -150,6 +152,7 @@ export function parsePanelLocale(value: unknown): string | null {
 }
 
 export const HA_PANEL_ALLOWED_API_TYPES = new Set([
+  ...CAMERA_NATIVE_TYPES,
   'auth/current_user',
   'auth/list',
   'config/auth/list',
@@ -542,6 +545,7 @@ export function validatePanelApiMessage(message: unknown): message is Record<str
   if (!isRecord(message) || typeof message.type !== 'string' || !HA_PANEL_ALLOWED_API_TYPES.has(message.type)) {
     return false;
   }
+  if (message.type.startsWith('camera/')) return isCameraNativeMessage(message);
   // Start a function again from zero, or bring its copy back: the message carries nothing but its type.
   if (FUNCTION_RESET_API_TYPES.includes(message.type)) {
     return hasExactKeys(message, ['type']);
@@ -1283,6 +1287,7 @@ export function useHaPanelBridgeConnection() {
       await new Promise<void>((resolve, reject) => {
         const timeoutId = globalThis.setTimeout(() => {
           subscriptionCallbacksRef.current.delete(requestId);
+          postToParent({ type: 'ha-panel-unsubscribe-api', requestId });
           rejectPendingRequest(requestId, new Error('Timeout sottoscrizione Home Assistant.'));
         }, REQUEST_TIMEOUT_MS);
         pendingRequestsRef.current.set(requestId, {

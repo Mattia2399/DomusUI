@@ -1,5 +1,6 @@
 import {
   BarChart3,
+  Check,
   Home,
   Lightbulb,
   MonitorSmartphone,
@@ -120,19 +121,22 @@ export function NotificationLiquidItem({
     ? formatDate(notification.createdAt, { hour: '2-digit', minute: '2-digit' })
     : '';
   const isRead = notification.read === true;
+  // A thing of «Adesso» that stopped being true: green, with the thing it was (centro-notifiche.html).
+  const resolved = notification.type === 'resolved';
 
   return (
     <li className="notification-row" data-read={isRead}>
       <GlassListRow
         className="notification-row-main"
         title={<span className="notification-row-title">
-          {meta.labelKey ? t(meta.labelKey) : 'Home Assistant'}
+          {resolved ? t('notifications.context.resolved') : meta.labelKey ? t(meta.labelKey) : 'Home Assistant'}
           {notification.type === 'alert' ? <span className="notification-alert">{t('notifications.item.alert')}</span> : null}
         </span>}
         note={message}
-        icon={<Icon size={17} strokeWidth={2.2} />}
+        icon={resolved ? <Check size={17} strokeWidth={2.4} /> : <Icon size={17} strokeWidth={2.2} />}
         iconShape="square"
         tone={notification.type === 'alert' ? 'danger' : meta.tone}
+        iconColor={resolved ? 'var(--ui-success)' : undefined}
         value={timeLabel || undefined}
         trailing={!isRead ? <span className="notification-unread" aria-hidden="true" /> : undefined}
         ariaLabel={`${isRead ? t('notifications.item.open') : t('notifications.item.markRead')}: ${message}`}

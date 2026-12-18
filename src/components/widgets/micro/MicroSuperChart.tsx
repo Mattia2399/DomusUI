@@ -1,5 +1,5 @@
 import React from 'react';
-import { Area, AreaChart, Bar, BarChart, Line, LineChart, ResponsiveContainer } from 'recharts';
+import { GlassChartPlot } from '../../ui/GlassChartPlot';
 import type { MicroWidget } from '../../../types/dashboardModels';
 import type { MockEntityState } from '../../../types/ha';
 import { useI18n } from '../../../i18n/I18nProvider';
@@ -8,11 +8,6 @@ type MicroSuperChartProps = {
   widget: MicroWidget;
   state?: MockEntityState;
   history?: number[];
-};
-
-type ChartPoint = {
-  index: number;
-  value: number;
 };
 
 function parseNumber(value: unknown) {
@@ -48,60 +43,28 @@ function resolveChartType(widget: MicroWidget): 'line' | 'area' | 'bar' {
 
 function buildSeries(history: number[] | undefined, fallbackValue: number | undefined) {
   const finiteHistory = (history ?? []).filter((value) => Number.isFinite(value));
-  const series =
-    finiteHistory.length >= 2
-      ? finiteHistory.slice(-18)
-      : fallbackValue !== undefined
-        ? [fallbackValue, fallbackValue]
-        : [];
-  return series.map((value, index) => ({ index, value }));
+  return finiteHistory.length >= 2
+    ? finiteHistory.slice(-18)
+    : fallbackValue !== undefined
+      ? [fallbackValue, fallbackValue]
+      : [];
 }
 
-function renderChart(type: 'line' | 'area' | 'bar', data: ChartPoint[]) {
-  if (type === 'area') {
-    return (
-      <AreaChart data={data} margin={{ top: 4, right: 0, left: 0, bottom: 0 }}>
-        <defs>
-          <linearGradient id="micro-superchart-area" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="rgba(125,211,252,0.56)" />
-            <stop offset="100%" stopColor="rgba(56,189,248,0.04)" />
-          </linearGradient>
-        </defs>
-        <Area
-          type="monotone"
-          dataKey="value"
-          stroke="rgba(186,230,253,0.95)"
-          strokeWidth={1.8}
-          fill="url(#micro-superchart-area)"
-          isAnimationActive={false}
-        />
-      </AreaChart>
-    );
-  }
-  if (type === 'bar') {
-    return (
-      <BarChart data={data} margin={{ top: 4, right: 0, left: 0, bottom: 0 }}>
-        <Bar
-          dataKey="value"
-          fill="rgba(125,211,252,0.82)"
-          radius={[3, 3, 0, 0]}
-          isAnimationActive={false}
-          maxBarSize={8}
-        />
-      </BarChart>
-    );
-  }
+/** Bars from the lowest value up, as the bar chart did. */
+function MicroBars({ values }: { values: number[] }) {
+  const low = Math.min(0, ...values);
+  const high = Math.max(...values);
+  const span = high - low || 1;
   return (
-    <LineChart data={data} margin={{ top: 4, right: 0, left: 0, bottom: 0 }}>
-      <Line
-        type="monotone"
-        dataKey="value"
-        stroke="rgba(186,230,253,0.95)"
-        strokeWidth={1.8}
-        dot={false}
-        isAnimationActive={false}
-      />
-    </LineChart>
+    <div className="flex h-full w-full items-end gap-[2px]" aria-hidden="true">
+      {values.map((value, index) => (
+        <span
+          key={index}
+          className="max-w-2 flex-1 rounded-t-[3px] bg-[color:var(--ui-accent)] opacity-80"
+          style={{ height: `${Math.max(4, ((value - low) / span) * 100)}%` }}
+        />
+      ))}
+    </div>
   );
 }
 
@@ -125,9 +88,7 @@ export function MicroSuperChart({ widget, state, history }: MicroSuperChartProps
         </div>
         <div className="h-10 w-full">
           {series.length >= 2 ? (
-            <ResponsiveContainer width="100%" height="100%">
-              {renderChart(chartType, series)}
-            </ResponsiveContainer>
+            chartType === 'bar' ? <MicroBars values={series} /> : <GlassChartPlot points={series} area={chartType === 'area'} className="h-full" />
           ) : (
             <div className="flex h-full w-full items-center justify-center text-[11px] text-[color:var(--ui-text-tertiary)]">{t('card.noData')}</div>
           )}

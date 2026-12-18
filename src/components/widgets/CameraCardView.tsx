@@ -4,6 +4,7 @@ import type { CameraCardModel } from './cameraCardModel';
 import type { WidgetDisplayVariant } from './widgetDisplayVariant';
 import './CameraCard.css';
 import { useI18n } from '../../i18n/I18nProvider';
+import { useAmbientAssetUrl } from '../../theme/ambient/AmbientProvider';
 
 type CameraCardViewProps = {
   model: CameraCardModel;
@@ -34,6 +35,7 @@ export function CameraCardView({
   imageLoading = 'eager',
 }: CameraCardViewProps) {
   const { t } = useI18n();
+  const resolveAssetUrl = useAmbientAssetUrl();
   const [streamFailed, setStreamFailed] = useState(false);
   const [imageFailed, setImageFailed] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -45,7 +47,8 @@ export function CameraCardView({
   const fallbackUrl = !imageFailed
     ? appendSnapshotRefreshKey(model.imageUrl, snapshotRefreshKey)
     : undefined;
-  const visualUrl = streamUrl ?? fallbackUrl;
+  const candidateUrl = streamUrl ?? fallbackUrl;
+  const visualUrl = candidateUrl ? resolveAssetUrl(candidateUrl) : undefined;
   const hasVisual = Boolean(visualUrl);
   const hasDetails = model.isMotionEnabled || Boolean(model.brand || model.model);
 

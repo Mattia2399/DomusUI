@@ -98,6 +98,7 @@ export function MediaPlayer({ model, pictureUrl, groupCandidates, surface = 'scr
   const root = React.useRef<HTMLDivElement | null>(null);
   const closeRef = React.useRef<HTMLButtonElement | null>(null);
   const [zone, setZone] = React.useState<Zone | null>(null);
+  const [libraryFolder, setLibraryFolder] = React.useState<{ title: string; back: () => void } | null>(null);
   const [brokenUrl, setBrokenUrl] = React.useState<string | null>(null);
   const picture = pictureUrl && pictureUrl !== brokenUrl ? pictureUrl : null;
   const modal = surface !== 'column';
@@ -299,10 +300,10 @@ export function MediaPlayer({ model, pictureUrl, groupCandidates, surface = 'scr
                 row
               ) : (
                 <div className="panel-media-page-head">
-                  <button type="button" className="panel-media-round" aria-label={dt('back')} onClick={() => setZone(null)}>
+                  <button type="button" className="panel-media-round" aria-label={dt('back')} onClick={() => (shown === 'library' && libraryFolder ? libraryFolder.back() : setZone(null))}>
                     <ChevronLeft size={20} strokeWidth={2.4} aria-hidden="true" />
                   </button>
-                  <h3>{zoneNames[shown]}</h3>
+                  <h3>{shown === 'library' && libraryFolder ? libraryFolder.title : zoneNames[shown]}</h3>
                 </div>
               )}
               <React.Suspense fallback={<div className="panel-media-zone is-waiting" />}>
@@ -317,6 +318,7 @@ export function MediaPlayer({ model, pictureUrl, groupCandidates, surface = 'scr
                   canGroup={canGroup}
                   spotifyDevices={spotifyDevices}
                   onAction={onAction}
+                  onLibraryFolder={setLibraryFolder}
                 />
               </React.Suspense>
             </section>

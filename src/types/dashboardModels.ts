@@ -14,7 +14,8 @@ export type WidgetKind =
   | 'cover'
   | 'calendar'
   | 'members';
-export type SectionKind = 'greeting' | 'weather' | 'scenes' | 'stack-vertical' | 'stack-horizontal' | 'stack-grid';
+/** Groups are current containers; stack-* values are accepted only from historical archives. */
+export type SectionKind = 'greeting' | 'weather' | 'scenes' | 'group' | 'stack-vertical' | 'stack-horizontal' | 'stack-grid';
 export type WidgetCatalogDestination =
   | { type: 'canvas' }
   | { type: 'stack'; sectionId: string };
@@ -177,6 +178,13 @@ export type DashboardSection = {
   scenesShowBorder?: boolean;
   /** The scenes section shows its title above the scenes (default: shown). */
   scenesShowTitle?: boolean;
+  /**
+   * A group: the one action beside its X when it is open, chosen in its settings
+   * (gruppi-funzioni.html, 16/12). Without it, nothing is beside the X.
+   */
+  groupAction?: 'brightness' | 'allOff' | 'scene' | 'none';
+  /** A group whose action is a scene: which scene of which Scenes section of the Dashboard. */
+  groupScene?: { sectionId: string; sceneId: SceneKey };
   stackColumns?: number;
   stackColumnsMode?: 'auto' | 'manual';
   stackShowBackground?: boolean;
@@ -206,9 +214,7 @@ export const SECTION_CATALOG: Array<{ kind: SectionKind; label: string }> = [
   { kind: 'greeting', label: 'Titolo' },
   { kind: 'weather', label: 'Meteo' },
   { kind: 'scenes', label: 'Scenari' },
-  { kind: 'stack-vertical', label: 'Vertical Stack' },
-  { kind: 'stack-horizontal', label: 'Horizontal Stack' },
-  { kind: 'stack-grid', label: 'Grid Stack' },
+  { kind: 'group', label: 'Gruppo' },
 ];
 
 export const FAVORITES_GRID_TITLE = 'Preferiti';
@@ -222,6 +228,9 @@ export function createDefaultSectionLayout(kind: SectionKind, i: string, y: numb
   }
   if (kind === 'scenes') {
     return { i, x: 0, y, w: 6, h: SCENES_SECTION_ROWS };
+  }
+  if (kind === 'group') {
+    return { i, x: 0, y, w: 3, h: 2 };
   }
   if (kind === 'stack-vertical') {
     return { i, x: 0, y, w: ROOT_CANVAS_COLS, h: 14 };

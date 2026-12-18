@@ -32,6 +32,31 @@
   color: var(--dv-amber);
 }
 
+.dv-ss-ic[data-tint='cyan'],
+.dv-ss-sign[data-tint='cyan'] {
+  --dv-ss-tint: 50 173 230;
+}
+
+.dv-ss-ic[data-tint='yellow'],
+.dv-ss-sign[data-tint='yellow'] {
+  --dv-ss-tint: 255 214 10;
+}
+
+.dv-ss-ic[data-tint='purple'],
+.dv-ss-sign[data-tint='purple'] {
+  --dv-ss-tint: 191 90 242;
+}
+
+.dv-ss-ic:is([data-tint='cyan'], [data-tint='yellow'], [data-tint='purple']),
+.dv-ss-sign:is([data-tint='cyan'], [data-tint='yellow'], [data-tint='purple']) {
+  color: rgb(var(--dv-ss-tint));
+}
+
+.dv-ss-ic[data-tint='sky'] {
+  --dv-ss-tint: 10 132 255;
+  color: var(--dv-blue);
+}
+
 .dv-ss-ic[data-tint='blue'] {
   --dv-ss-tint: 10 132 255;
   color: var(--dv-blue);
@@ -695,7 +720,7 @@
   color: var(--dv-amber);
 }
 
-.dv-ss-sign[data-tint='blue'] {
+.dv-ss-sign:is([data-tint='blue'], [data-tint='sky']) {
   color: var(--dv-blue);
 }
 

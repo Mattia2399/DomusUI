@@ -7,6 +7,8 @@ import type {
 } from '../../settings/deviceContextTypes';
 import type { HaDeviceRegistryEntry, HaEntityRegistryEntry } from '../../../services/haRegistryPresentation';
 import type { MockEntityState, MockEntityStateMap } from '../../../types/ha';
+import { cameraMediaUrls } from '../../camera/cameraMedia';
+export { normalizeCameraState, isCameraOfflineState } from '../../camera/cameraMedia';
 import {
   isRecordObject,
   normalizeLookupToken,
@@ -19,16 +21,6 @@ import {
   toTrimmedString,
 } from './mainBoardValueUtils';
 
-const CAMERA_OFFLINE_STATES = new Set([
-  'off',
-  'offline',
-  'idle',
-  'unavailable',
-  'unknown',
-  'error',
-  'problem',
-  'disconnected',
-]);
 export const CAMERA_PTZ_SERVICE_CANDIDATES = [
   { domain: 'onvif', service: 'ptz' },
   { domain: 'camera', service: 'onvif_ptz' },
@@ -86,15 +78,6 @@ type CameraDerivedActivity = {
   lastSoundDetected?: string;
   lastImageUrl?: string;
 };
-
-export function normalizeCameraState(value: string | undefined) {
-  const normalized = (value ?? '').trim().toLowerCase().replace(/\s+/g, '_');
-  return normalized || 'unknown';
-}
-
-export function isCameraOfflineState(value: string | undefined) {
-  return CAMERA_OFFLINE_STATES.has(normalizeCameraState(value));
-}
 
 function findHaServiceEntry(
   serviceRegistry: HaServiceRegistry | null | undefined,
@@ -528,19 +511,21 @@ export function resolveCameraPreviewUrls(
   haUrl: string,
 ) {
   const rawAttributes = entity?.rawAttributes;
-  const cameraEntityId =
-    toTrimmedString(rawAttributes?.camera_entity_id) ??
-    toTrimmedString(rawAttributes?.entity_id) ??
-    toTrimmedString(fallbackEntityId);
+  // The token belongs to this entity, never to an alias in its attributes.
+  const cameraEntityId = toTrimmedString(fallbackEntityId);
   const snapshotCandidate =
     toTrimmedString(entity?.imageUrl) ??
     toTrimmedString(rawAttributes?.entity_picture) ??
     toTrimmedString(rawAttributes?.camera_url) ??
     toTrimmedString(rawAttributes?.cameraUrl);
+  const media = cameraMediaUrls({
+    entityId: cameraEntityId, state: entity?.state, snapshotUrl: snapshotCandidate,
+    accessToken: rawAttributes?.access_token, entityPicture: rawAttributes?.entity_picture, haUrl,
+  });
   return {
     cameraEntityId,
-    streamUrl: cameraEntityId ? `/api/camera_proxy_stream/${encodeURIComponent(cameraEntityId)}` : undefined,
-    snapshotUrl: resolveRelativeHaUrl(snapshotCandidate, haUrl),
+    streamUrl: resolveRelativeHaUrl(media.streamUrl, haUrl),
+    snapshotUrl: resolveRelativeHaUrl(media.snapshotUrl, haUrl),
   };
 }
 

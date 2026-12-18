@@ -1,0 +1,261 @@
+/*
+ * A group of cards on the Dashboard (docs/design/gruppi/gruppi-card.html, roadmap 44): the U×2 tile
+ * on the surface of the cards, and the group opened from its place over the rest out of focus.
+ */
+
+.dashboard-group-tile {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+
+.dashboard-group-tile.is-lifted {
+  visibility: hidden;
+}
+
+.dashboard-group-tile:focus-visible {
+  outline: 2px solid var(--dv-focus, var(--ui-accent));
+  outline-offset: 2px;
+}
+
+/* The little folder: the first four cards, a dot each, coloured when they are on. */
+.dashboard-group-folder {
+  flex: none;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px;
+  width: 46px;
+  height: 46px;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--dv-field);
+}
+
+.dashboard-group-folder i {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  color: var(--dv-t2);
+  background: var(--dv-tile-off);
+}
+
+.dashboard-group-folder i.is-on {
+  color: var(--dv-tile-on-ink);
+  background: var(--dv-amber);
+}
+
+.dashboard-group-folder i.is-on.is-climate {
+  color: var(--dv-tile-on-ink);
+  background: var(--dv-blue);
+}
+
+.dashboard-group-name {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  line-height: 1.2;
+}
+
+.dashboard-group-name b {
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dashboard-group-name span {
+  overflow: hidden;
+  color: var(--dv-t2);
+  font-size: 12px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Opened: over everything, the rest out of focus. */
+.dashboard-group-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  pointer-events: none;
+}
+
+.dashboard-group-veil {
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+  background: color-mix(in srgb, var(--ui-bg-canvas) 35%, transparent);
+  backdrop-filter: blur(18px) saturate(1.3);
+  -webkit-backdrop-filter: blur(18px) saturate(1.3);
+  opacity: 0;
+  transition: opacity 300ms ease;
+}
+
+.dashboard-group-veil.is-on {
+  opacity: 1;
+}
+
+.dashboard-group-sheet {
+  position: absolute;
+  overflow: hidden;
+  pointer-events: auto;
+  border-radius: 24px;
+  background: var(--dv-sheet);
+  box-shadow: 0 24px 50px -20px var(--ui-shadow-soft), inset 0 0 0 0.5px var(--ui-border);
+  backdrop-filter: blur(30px) saturate(1.6);
+  -webkit-backdrop-filter: blur(30px) saturate(1.6);
+  transition:
+    left 340ms cubic-bezier(0.2, 0.85, 0.25, 1),
+    top 340ms cubic-bezier(0.2, 0.85, 0.25, 1),
+    width 340ms cubic-bezier(0.2, 0.85, 0.25, 1),
+    height 340ms cubic-bezier(0.2, 0.85, 0.25, 1),
+    border-radius 340ms ease;
+}
+
+.dashboard-group-sheet.is-open {
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: 30px;
+  scrollbar-width: none;
+}
+
+.dashboard-group-sheet.is-open::-webkit-scrollbar {
+  display: none;
+}
+
+.dashboard-group-content {
+  display: flex;
+  flex-direction: column;
+  padding: 0 8px 8px;
+  opacity: 0;
+  transition: opacity 180ms ease;
+}
+
+.dashboard-group-sheet.is-open .dashboard-group-content {
+  opacity: 1;
+  transition-delay: 160ms;
+}
+
+.dashboard-group-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 6px 10px 10px;
+  color: var(--dv-text);
+}
+
+.dashboard-group-head > span {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  line-height: 1.15;
+}
+
+.dashboard-group-head h2 {
+  margin: 0;
+  overflow: hidden;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dashboard-group-head > span > span {
+  color: var(--dv-t2);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.dashboard-group-cards {
+  display: grid;
+  grid-auto-flow: row dense;
+}
+
+.dashboard-group-card {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+}
+
+.dashboard-group-empty {
+  margin: 4px 10px 16px;
+  color: var(--dv-t2);
+  font-size: 14px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-group-sheet,
+  .dashboard-group-veil,
+  .dashboard-group-content {
+    transition: none;
+  }
+}
+
+/* What the group says and its one action (gruppi-funzioni.html, 16/12). */
+.dashboard-group-folder {
+  position: relative;
+}
+
+.dashboard-group-folder.has-alert::after {
+  content: '';
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--ui-warning);
+  box-shadow: 0 0 0 2px var(--dv-card);
+}
+
+.dashboard-group-name span.is-alert {
+  color: var(--ui-warning);
+}
+
+.dashboard-group-action {
+  gap: 6px;
+  /* A round chip as tall as the X beside it, not a square button. */
+  height: 40px;
+  min-height: 40px;
+  padding-inline: 14px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.dashboard-group-action.is-open {
+  box-shadow: 0 0 0 2px var(--ui-accent);
+}
+
+.dashboard-group-brightness {
+  margin: 0 6px 10px;
+}
+
+.dashboard-group-alert {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 6px 10px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--ui-warning) 16%, transparent);
+  color: var(--dv-text);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.dashboard-group-alert svg {
+  flex: none;
+  color: var(--ui-warning);
+}

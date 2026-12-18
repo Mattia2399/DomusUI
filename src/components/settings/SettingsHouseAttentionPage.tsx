@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { BatteryLow, BellRing, DoorOpen, EyeOff, Gauge, LockKeyhole, ShieldAlert, WifiOff, Wrench } from 'lucide-react';
+import { BatteryLow, BellRing, DoorOpen, Droplets, EyeOff, Gauge, LockKeyhole, Send, ShieldAlert, Smartphone, WifiOff, Wrench } from 'lucide-react';
 import { GlassList } from '../ui/GlassList';
 import { GlassListRow, type GlassListTone } from '../ui/GlassListRow';
 import { GlassSheet } from '../ui/GlassSheet';
@@ -8,11 +8,14 @@ import { useI18n } from '../../i18n/I18nProvider';
 import type { HomeAttentionCategory } from '../homeAttention/homeAttentionEngine';
 import type { HomeAttentionPreferences } from '../homeAttention/homeAttentionPreferences';
 import type { DashboardRuntimeMode } from '../../security/dashboardAccess';
+import type { AlarmPhone, AvvisiPhones, AvvisiTestState } from './useAvvisiPhones';
 
 /*
- * Impostazioni › Avvisi (impostazioni.html, "attention"): what the Centro attenzione shows at the top of the
- * Dashboard. Only the kinds of alert and the thresholds that exist (homeAttentionPreferences); they are
- * saved in the signed-in user's Profile Core; Demo stays in this browser.
+ * Impostazioni › Avvisi e notifiche (sezioni/avvisi-impostazioni.html, variant A «scelta nel foglio»).
+ * One row per kind of alert says where it arrives; the row opens a sheet with «Dove arriva» and, for
+ * batteries and doors, the threshold. The in-app choice is saved in the signed-in user's profile.
+ * Only the Allarme reaches the phone today (Sicurezza › Avvisi, a house setting); the other kinds say
+ * «In arrivo» until their checks move into the Home Assistant component.
  */
 
 const BATTERY_VALUES = [10, 15, 20, 25, 30] as const;
@@ -35,49 +38,61 @@ export type SettingsHouseAttentionPageProps = {
   onRetry?: () => void;
   legacyAvailable?: boolean;
   onImportLegacy?: () => void;
+  /** The user's own phones; absent in the Demo. */
+  phones?: AvvisiPhones | null;
+  onOpenPhones?: () => void;
+  test?: AvvisiTestState;
+  onTest?: () => void;
+  /** Whether the Allarme reaches this user's phone; only an administrator can know. */
+  alarmPhone?: AlarmPhone;
+  /** Administrators open Sicurezza › Avvisi to change the Allarme phone setting. */
+  onOpenAlarmPhone?: () => void;
 };
+
+type Kind = { id: HomeAttentionCategory; title: string; note: string; icon: ReactNode; tone?: GlassListTone };
 
 export function SettingsHouseAttentionPage({ preferences, onChange, onReset, suppressedCount = 0, onClearSuppressions,
   runtimeMode = 'real', status = 'ready', error, onRetry, legacyAvailable = false, onImportLegacy,
+  phones, onOpenPhones, test = 'idle', onTest, alarmPhone = 'unknown', onOpenAlarmPhone,
 }: SettingsHouseAttentionPageProps) {
   const { t } = useI18n();
-  const [sheet, setSheet] = useState<'battery' | 'opening' | null>(null);
+  const [open, setOpen] = useState<HomeAttentionCategory | null>(null);
   const on = preferences.enabled;
   const device = t(runtimeMode === 'demo' ? 'attention.preferences.demo' : 'attention.preferences.account');
   const disabled = status !== 'ready';
 
-  const rows: Array<{ id: HomeAttentionCategory; title: string; note: string; icon: ReactNode; tone?: GlassListTone }> = [
-    { id: 'security', title: t('settings.house.attention.security'), note: t('settings.attention.category.security.description'), icon: <LockKeyhole size={17} />, tone: 'security' },
-    { id: 'safety', title: t('settings.house.attention.safety'), note: t('settings.attention.category.safety.description'), icon: <ShieldAlert size={17} />, tone: 'danger' },
-    {
-      id: 'opening',
-      title: t('settings.house.attention.opening'),
-      note: t('settings.house.attention.openingNote', { value: minutesLabel(preferences.openingWarningMinutes, t) }),
-      icon: <DoorOpen size={17} />,
-      tone: 'warning',
-    },
-    {
-      id: 'battery',
-      title: t('settings.house.attention.battery'),
-      note: t('settings.house.attention.batteryNote', { value: percentLabel(preferences.batteryWarningThreshold, t) }),
-      icon: <BatteryLow size={17} />,
-      tone: 'energy',
-    },
-    { id: 'availability', title: t('settings.house.attention.availability'), note: t('settings.attention.category.availability.description'), icon: <WifiOff size={17} /> },
-    { id: 'energy', title: t('settings.house.attention.energy'), note: t('settings.house.attention.energyNote'), icon: <Gauge size={17} />, tone: 'energy' },
-    { id: 'configuration', title: t('settings.attention.category.configuration.title'), note: t('settings.attention.category.configuration.description'), icon: <Wrench size={17} />, tone: 'tool' },
+  const kinds: Kind[] = [
+    { id: 'safety', title: t('settings.avvisi.kind.safety'), note: t('settings.attention.category.safety.description'), icon: <ShieldAlert size={17} />, tone: 'danger' },
+    { id: 'security', title: t('settings.avvisi.kind.security'), note: t('settings.attention.category.security.description'), icon: <LockKeyhole size={17} />, tone: 'security' },
+    { id: 'opening', title: t('settings.avvisi.kind.opening'), note: t('settings.house.attention.openingNote', { value: minutesLabel(preferences.openingWarningMinutes, t) }), icon: <DoorOpen size={17} />, tone: 'warning' },
+    { id: 'availability', title: t('settings.avvisi.kind.availability'), note: t('settings.attention.category.availability.description'), icon: <WifiOff size={17} /> },
+    { id: 'battery', title: t('settings.avvisi.kind.battery'), note: t('settings.house.attention.batteryNote', { value: percentLabel(preferences.batteryWarningThreshold, t) }), icon: <BatteryLow size={17} />, tone: 'energy' },
+    { id: 'irrigation', title: t('settings.avvisi.kind.irrigation'), note: t('settings.avvisi.kind.irrigation.note'), icon: <Droplets size={17} />, tone: 'irrigation' },
+    { id: 'energy', title: t('settings.avvisi.kind.energy'), note: t('settings.house.attention.energyNote'), icon: <Gauge size={17} />, tone: 'energy' },
+    { id: 'configuration', title: t('settings.avvisi.kind.configuration'), note: t('settings.attention.category.configuration.description'), icon: <Wrench size={17} />, tone: 'tool' },
   ];
 
-  const setCategory = (category: HomeAttentionCategory, checked: boolean) =>
-    onChange((current) => ({ ...current, categories: { ...current.categories, [category]: checked } }));
-
-  const sheetChoices = sheet === 'battery'
-    ? BATTERY_VALUES.map((value) => ({ value, label: percentLabel(value, t), selected: preferences.batteryWarningThreshold === value }))
-    : OPENING_VALUES.map((value) => ({ value, label: minutesLabel(value, t), selected: preferences.openingWarningMinutes === value }));
-  const choose = (value: number) => {
-    onChange((current) => (sheet === 'battery' ? { ...current, batteryWarningThreshold: value } : { ...current, openingWarningMinutes: value }));
-    setSheet(null);
+  const appOn = (id: HomeAttentionCategory) => on && preferences.categories[id];
+  const phoneOn = (id: HomeAttentionCategory) => id === 'security' && alarmPhone === 'on';
+  const whereLabel = (id: HomeAttentionCategory) => {
+    if (phoneOn(id)) return t(appOn(id) ? 'settings.avvisi.where.both' : 'settings.avvisi.where.phoneOnly');
+    if (!appOn(id)) return t('settings.avvisi.where.never');
+    return t(id === 'security' && alarmPhone === 'unknown' ? 'settings.avvisi.where.inApp' : 'settings.avvisi.where.app');
   };
+  const setApp = (id: HomeAttentionCategory, checked: boolean) =>
+    onChange((current) => ({ ...current, enabled: checked ? true : current.enabled, categories: { ...current.categories, [id]: checked } }));
+
+  const kind = kinds.find((item) => item.id === open) ?? null;
+  const phonesNote = !phones ? null
+    : phones.status === 'loading' ? t('settings.avvisi.phonesLoading')
+      : phones.count === 0 ? t('settings.avvisi.phonesNone')
+        : phones.count === 1 || !phones.name ? phones.name ?? t('settings.avvisi.phonesCount', { count: phones.count })
+          : t('settings.avvisi.phonesMore', { name: phones.name, count: phones.count - 1 });
+  const hasPhone = Boolean(phones && phones.status === 'ready' && phones.count > 0);
+  const testNote = !hasPhone ? t('settings.avvisi.testNeedsPhone')
+    : test === 'sending' ? t('settings.avvisi.testSending')
+      : test === 'sent' ? t('settings.avvisi.testSent')
+        : test === 'failed' ? t('settings.avvisi.testFailed') : t('settings.avvisi.testNote');
 
   return (
     <div className="flex flex-col gap-[22px]" data-testid="settings-attention">
@@ -98,65 +113,57 @@ export function SettingsHouseAttentionPage({ preferences, onChange, onReset, sup
             disabled={disabled} action={{ label: t('attention.preferences.importAction'), onPress: onImportLegacy }} />
         </GlassList>
       ) : null}
+
       <GlassList ariaLabel={t('settings.attention.show')} footer={on ? t('settings.attention.showDescription') : t('settings.attention.disabledDescription')}>
         <GlassListRow
-          title={t('settings.attention.show')}
+          title={t('settings.avvisi.showInApp')}
           icon={<BellRing size={17} />}
           iconShape="square"
           tone="accent"
-          value={<GlassSwitch disabled={disabled} checked={on} label={t('settings.attention.show')} onChange={(enabled) => onChange((current) => ({ ...current, enabled }))} />}
+          value={<GlassSwitch disabled={disabled} checked={on} label={t('settings.avvisi.showInApp')} onChange={(enabled) => onChange((current) => ({ ...current, enabled }))} />}
         />
+        {phones ? (
+          <GlassListRow
+            title={t('settings.avvisi.phones')}
+            note={phonesNote}
+            icon={<Smartphone size={17} />}
+            iconShape="square"
+            value={phones.status === 'ready' ? (phones.count > 0 ? String(phones.count) : t('settings.avvisi.phonesConnect')) : undefined}
+            opens
+            onPress={onOpenPhones}
+          />
+        ) : null}
+        {phones && onTest ? (
+          <GlassListRow
+            title={t('settings.avvisi.test')}
+            note={testNote}
+            icon={<Send size={17} />}
+            iconShape="square"
+            tone="casa"
+            disabled={!hasPhone || test === 'sending'}
+            onPress={onTest}
+          />
+        ) : null}
       </GlassList>
 
-      <GlassList
-        caption={t('settings.house.attention.show')}
-        ariaLabel={t('settings.house.attention.show')}
-        footer={on && !preferences.categories.safety ? `${t('settings.attention.criticalHidden')} ${device}` : device}
-      >
-        {rows.map((row) => (
+      <GlassList caption={t('settings.avvisi.kinds')} ariaLabel={t('settings.avvisi.kinds')} footer={t('settings.avvisi.kindsFooter')}>
+        {kinds.map((item) => (
           <GlassListRow
-            key={row.id}
-            title={row.title}
-            note={row.note}
-            icon={row.icon}
+            key={item.id}
+            title={item.title}
+            note={item.note}
+            icon={item.icon}
             iconShape="square"
-            tone={row.tone}
-            value={
-              <GlassSwitch
-                checked={preferences.categories[row.id]}
-                label={row.title}
-                disabled={disabled || !on}
-                onChange={(checked) => setCategory(row.id, checked)}
-              />
-            }
+            tone={item.tone}
+            value={whereLabel(item.id)}
+            opens
+            disabled={disabled}
+            onPress={() => setOpen(item.id)}
           />
         ))}
       </GlassList>
 
-      <GlassList caption={t('settings.house.attention.thresholds')} ariaLabel={t('settings.house.attention.thresholds')} footer={device}>
-        <GlassListRow
-          title={t('settings.house.attention.batteryThreshold')}
-          icon={<BatteryLow size={17} />}
-          iconShape="square"
-          tone="energy"
-          value={percentLabel(preferences.batteryWarningThreshold, t)}
-          opens
-          disabled={disabled || !on || !preferences.categories.battery}
-          onPress={() => setSheet('battery')}
-        />
-        <GlassListRow
-          title={t('settings.house.attention.openingThreshold')}
-          icon={<DoorOpen size={17} />}
-          iconShape="square"
-          tone="warning"
-          value={minutesLabel(preferences.openingWarningMinutes, t)}
-          opens
-          disabled={disabled || !on || !preferences.categories.opening}
-          onPress={() => setSheet('opening')}
-        />
-      </GlassList>
-
-      <GlassList ariaLabel={t('settings.attention.restoreRecommended')} footer={t('settings.attention.disclaimer')}>
+      <GlassList ariaLabel={t('settings.attention.restoreRecommended')} footer={`${t('settings.attention.disclaimer')} ${device}`}>
         {suppressedCount > 0 && onClearSuppressions ? (
           <GlassListRow
             title={t('settings.attention.snoozed')}
@@ -169,19 +176,69 @@ export function SettingsHouseAttentionPage({ preferences, onChange, onReset, sup
         <GlassListRow disabled={disabled} command title={t('settings.attention.restoreRecommended')} onPress={onReset} />
       </GlassList>
 
-      <GlassSheet
-        isOpen={sheet !== null}
-        onClose={() => setSheet(null)}
-        title={sheet === 'battery' ? t('settings.house.attention.batteryThreshold') : t('settings.house.attention.openingThreshold')}
-      >
-        <GlassList ariaLabel={sheet === 'battery' ? t('settings.house.attention.batteryThreshold') : t('settings.house.attention.openingThreshold')} footer={device}>
-          {sheetChoices.map((choice) => (
-            <GlassListRow disabled={disabled} key={choice.value} role="radio" title={choice.label} selected={choice.selected} onPress={() => choose(choice.value)} />
-          ))}
-        </GlassList>
+      <GlassSheet isOpen={kind !== null} onClose={() => setOpen(null)} title={kind?.title ?? ''}>
+        {kind ? renderKindSheet(kind) : null}
       </GlassSheet>
     </div>
   );
+
+  function renderKindSheet(item: Kind) {
+    const id = item.id;
+    const appIsOn = appOn(id);
+    const phoneIsOn = phoneOn(id);
+    const isAlarm = id === 'security';
+    const phoneNote = !isAlarm ? t('settings.avvisi.soon')
+      : onOpenAlarmPhone ? t('settings.avvisi.alarmHere') : t('settings.avvisi.locked');
+    const thresholds = id === 'battery'
+      ? BATTERY_VALUES.map((value) => ({ value, label: percentLabel(value, t), selected: preferences.batteryWarningThreshold === value }))
+      : id === 'opening'
+        ? OPENING_VALUES.map((value) => ({ value, label: minutesLabel(value, t), selected: preferences.openingWarningMinutes === value }))
+        : null;
+    const chooseThreshold = (value: number) =>
+      onChange((current) => (id === 'battery' ? { ...current, batteryWarningThreshold: value } : { ...current, openingWarningMinutes: value }));
+    const footer = id === 'safety' && !appIsOn ? t('settings.attention.criticalHidden')
+      : phoneIsOn && !appIsOn ? t('settings.avvisi.alarmStays')
+        : undefined;
+    return (
+      <div className="flex flex-col gap-[22px]">
+        <GlassList caption={t('settings.avvisi.where')} ariaLabel={t('settings.avvisi.where')} footer={footer}>
+            <GlassListRow
+              role="radio"
+              title={t('settings.avvisi.opt.both')}
+              note={phoneNote}
+              selected={phoneIsOn && appIsOn}
+              value={isAlarm ? undefined : t('settings.avvisi.soonShort')}
+              opens={isAlarm && Boolean(onOpenAlarmPhone)}
+              disabled={disabled || !isAlarm || !onOpenAlarmPhone}
+              onPress={() => { if (isAlarm && onOpenAlarmPhone) { setOpen(null); onOpenAlarmPhone(); } }}
+            />
+            <GlassListRow
+              role="radio"
+              title={t('settings.avvisi.opt.app')}
+              note={phoneIsOn ? t('settings.avvisi.alarmOff') : t('settings.avvisi.opt.appNote')}
+              selected={appIsOn && !phoneIsOn}
+              disabled={disabled || phoneIsOn}
+              onPress={() => setApp(id, true)}
+            />
+            <GlassListRow
+              role="radio"
+              title={t('settings.avvisi.opt.never')}
+              note={t('settings.avvisi.opt.neverNote')}
+              selected={!appIsOn}
+              disabled={disabled}
+              onPress={() => setApp(id, false)}
+            />
+        </GlassList>
+        {thresholds ? (
+          <GlassList caption={t('settings.avvisi.threshold')} ariaLabel={t('settings.avvisi.threshold')} footer={device}>
+              {thresholds.map((choice) => (
+                <GlassListRow disabled={disabled || !appIsOn} key={choice.value} role="radio" title={choice.label} selected={choice.selected} onPress={() => chooseThreshold(choice.value)} />
+              ))}
+          </GlassList>
+        ) : null}
+      </div>
+    );
+  }
 }
 
 export default SettingsHouseAttentionPage;

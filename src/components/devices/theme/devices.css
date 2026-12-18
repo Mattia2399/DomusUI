@@ -116,32 +116,28 @@
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.5), 0 6px 16px -4px var(--dv-tone-glow);
 }
 
-.dv-tile[data-tone='power'],
-.dv-tone-power {
+.dv-tile[data-tone='power'] {
   --dv-tone: var(--dv-power);
   --dv-tone-ink: var(--dv-power-ink);
   --dv-tone-glow: var(--dv-power-glow);
   --dv-tone-rgb: 48 209 88;
 }
 
-.dv-tile[data-tone='fan'],
-.dv-tone-fan {
+.dv-tile[data-tone='fan'] {
   --dv-tone: #64d2ff;
   --dv-tone-ink: #00263a;
   --dv-tone-glow: rgb(100 210 255 / 0.7);
   --dv-tone-rgb: 100 210 255;
 }
 
-.dv-tile[data-tone='cover'],
-.dv-tone-cover {
+.dv-tile[data-tone='cover'] {
   --dv-tone: #ff9f0a;
   --dv-tone-ink: #3a2000;
   --dv-tone-glow: rgb(255 159 10 / 0.7);
   --dv-tone-rgb: 255 159 10;
 }
 
-.dv-tile[data-tone='humid'],
-.dv-tone-humid {
+.dv-tile[data-tone='humid'] {
   --dv-tone: #5ac8fa;
   --dv-tone-ink: #00263a;
   --dv-tone-glow: rgb(90 200 250 / 0.7);
@@ -466,29 +462,6 @@
 
 /* Pieces of the device panels. */
 
-.dv-option {
-  height: 40px;
-  border: 0;
-  border-radius: 20px;
-  padding: 0 16px;
-  background: var(--dv-icon-off);
-  color: inherit;
-  font-size: 14px;
-  font-weight: 600;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.dv-option.is-on {
-  background: var(--dv-pill-on);
-  color: var(--dv-pill-on-ink);
-}
-
-.dv-option:focus-visible {
-  outline: 2px solid var(--dv-focus);
-  outline-offset: 2px;
-}
-
 .dv-card {
   border-radius: 22px;
   background: var(--dv-icon-off);
@@ -786,8 +759,7 @@
   transform: scale(0.9);
 }
 
-.dv-step:focus-visible,
-.dv-climate-mode:focus-visible {
+.dv-step:focus-visible {
   outline: 2px solid var(--dv-focus);
   outline-offset: 2px;
 }
@@ -795,30 +767,6 @@
 .dv-step[aria-disabled='true'] {
   cursor: default;
   opacity: 0.4;
-}
-
-.dv-climate-mode {
-  display: flex;
-  min-height: 64px;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  border: 0;
-  border-radius: 18px;
-  padding: 6px 4px;
-  background: var(--dv-icon-off);
-  color: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background 220ms ease, color 220ms ease;
-}
-
-.dv-climate-mode.is-on {
-  background: var(--cl-solid);
-  color: #ffffff;
-  box-shadow: 0 10px 24px -12px rgb(0 0 0 / 0.6);
 }
 
 /*
@@ -1126,26 +1074,22 @@
 
 /* Security: green when all is well, amber to check, blue while it sees motion. */
 
-.dv-security.is-ok,
-.dv-security-badge.is-ok {
+.dv-security.is-ok {
   --sec-tint: #30d158;
   --sec-rgb: 48 209 88;
 }
 
-.dv-security.is-warn,
-.dv-security-badge.is-warn {
+.dv-security.is-warn {
   --sec-tint: var(--dv-amber);
   --sec-rgb: 255 159 10;
 }
 
-.dv-security.is-live,
-.dv-security-badge.is-live {
+.dv-security.is-live {
   --sec-tint: var(--dv-blue);
   --sec-rgb: 10 132 255;
 }
 
-.dv-security .dv-security-icon,
-.dv-security-badge {
+.dv-security .dv-security-icon {
   background: rgb(var(--sec-rgb) / 0.16);
   color: var(--sec-tint);
 }
@@ -1887,11 +1831,6 @@
   color: var(--sn-tint);
 }
 
-.dv-sensor-badge {
-  background: rgb(var(--sn-rgb) / 0.2);
-  color: var(--sn-tint);
-}
-
 .dv-spark-wrap {
   display: block;
   height: 26px;
@@ -2126,49 +2065,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.dv-scale {
-  position: relative;
-  display: flex;
-  height: 10px;
-  overflow: visible;
-  border-radius: 5px;
-}
-
-.dv-scale span {
-  height: 100%;
-}
-
-.dv-scale span:first-child {
-  border-radius: 5px 0 0 5px;
-}
-
-.dv-scale span:last-child {
-  border-radius: 0 5px 5px 0;
-}
-
-.dv-scale-zone-0 {
-  background: rgb(100 210 255 / 0.4);
-}
-
-.dv-scale-zone-1 {
-  background: rgb(48 209 88 / 0.55);
-}
-
-.dv-scale-zone-2 {
-  background: rgb(255 159 10 / 0.5);
-}
-
-.dv-scale i {
-  position: absolute;
-  top: 50%;
-  height: 18px;
-  width: 18px;
-  border-radius: 50%;
-  background: var(--dv-pill-on);
-  box-shadow: 0 0 0 3px var(--dv-sheet-ring), 0 4px 10px rgb(0 0 0 / 0.35);
-  transform: translate(-50%, -50%);
-}
-
 /* The light panel. */
 
 .dv-panel {
@@ -2227,7 +2123,6 @@
 .dv-slider-fill,
 .dv-climate,
 .dv-step,
-.dv-climate-mode,
 .dv-swatch,
 .dv-check {
     transition: none;

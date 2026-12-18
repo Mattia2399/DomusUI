@@ -313,6 +313,11 @@ export function saveHomeAttention(callApi: ProfileCallApi, expectedRevision: num
   }, parseProfileSnapshot);
 }
 
+/** The fixed test notification, to the user's own phones that receive notifications (Avvisi e notifiche). */
+export function testSelf(callApi: ProfileCallApi) {
+  return callApi<unknown>({ type: 'domusos/profile/test_self' }, { reportError: false, throwOnError: true });
+}
+
 export function discoverDevices(callApi: ProfileCallApi) {
   return call(callApi, { type: 'domusos/profile/discover_devices' }, parseDiscoveryResult);
 }

@@ -523,3 +523,169 @@
     transform: none;
   }
 }
+
+/* ---------- The layout of Oggi ----------
+ * Phone: photo, small boxes, Prossimi, zones (the side column melts into the page).
+ * Tablet and desktop, variant A of «Larga» (irrigazione-prototipo.html, .wa): photo and zones at the left,
+ * Prossimi, Condizioni and the water of the week at the right. */
+.irr-today-layout {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.irr-today-side {
+  display: contents;
+}
+
+.irr-today-hero,
+.irr-today-zones {
+  min-width: 0;
+}
+
+.irr-wide-only {
+  display: none;
+}
+
+@container page-content (min-width: 760px) {
+  .irr-today-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+    grid-template-areas: 'hero side' 'zones side';
+    grid-template-rows: auto 1fr;
+    align-items: start;
+  }
+
+  .irr-today-hero { grid-area: hero; }
+  .irr-today-zones { grid-area: zones; }
+
+  .irr-today-side {
+    display: flex;
+    min-width: 0;
+    grid-area: side;
+    flex-direction: column;
+    gap: 22px;
+  }
+
+  .irr-narrow-only {
+    display: none;
+  }
+
+  .irr-wide-only {
+    display: flex;
+  }
+
+  .irr-today-zones .page-tiles:not(.is-fill) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container page-content (min-width: 1160px) {
+  .irr-today-zones .page-tiles:not(.is-fill) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.irr-condition-value {
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--ui-text-primary);
+}
+
+.irr-condition-value.is-rain {
+  color: var(--irr-rain);
+}
+
+.irr-conditions .irr-fact-wait {
+  display: block;
+  height: 22px;
+  width: 64px;
+  border-radius: 8px;
+}
+
+.irr-water {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 12px;
+  border: 0;
+  border-radius: 24px;
+  padding: 16px;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.irr-water-head {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.irr-water-head b {
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.irr-water-head b.irr-fact-wait {
+  display: block;
+  height: 25px;
+  width: 72px;
+  border-radius: 8px;
+}
+
+.irr-water-head small {
+  min-width: 0;
+  color: var(--ui-text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.irr-water-chart {
+  display: flex;
+  height: 120px;
+  gap: 4px;
+}
+
+.irr-water-bar {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.irr-water-bar > span {
+  display: flex;
+  width: 56%;
+  min-height: 0;
+  flex: 1;
+  align-items: flex-end;
+}
+
+.irr-water-bar i {
+  display: block;
+  width: 100%;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--fn-accent) 38%, transparent);
+}
+
+.irr-water-bar i.is-last {
+  background: var(--fn-accent);
+}
+
+.irr-water-bar small {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--ui-text-tertiary);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}

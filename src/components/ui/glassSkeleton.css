@@ -118,6 +118,12 @@
   border-radius: 24px;
 }
 
+/* A card that waits in a cell of the dashboard grid takes the height of the cell, however small (82 px on
+   the phone): taller, it would be clipped by the card and lose its rounded corners at the bottom. */
+.glass-skeleton-card.is-cell {
+  min-height: 0;
+}
+
 @keyframes glass-skeleton-pulse {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.55; }

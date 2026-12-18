@@ -160,28 +160,6 @@
   line-height: 1.1;
 }
 
-.cover-card__rail {
-  position: relative;
-  display: block;
-  width: clamp(2.1rem, 18cqi, 3rem);
-  height: 100%;
-  min-height: 4.1rem;
-  overflow: hidden;
-  border: 1px solid var(--ui-border);
-  border-radius: 0.85rem;
-  background:
-    linear-gradient(180deg, rgb(var(--ui-glass-highlight-rgb) / 0.045), var(--ui-shadow-soft)),
-    var(--cover-rail-bg);
-  box-shadow: inset 0 8px 18px var(--ui-shadow-soft);
-}
-
-.cover-card__frame-glow {
-  position: absolute;
-  inset: 0.28rem;
-  border: 1px solid var(--ui-border);
-  border-radius: 0.6rem;
-}
-
 .cover-card__blind {
   position: absolute;
   inset-inline: 0;
@@ -216,12 +194,6 @@
   background-size: 100% 100%, 100% 6px, 100% 100%;
 }
 
-.cover-card[data-cover-device='curtain'] .cover-card__rail,
-.cover-card[data-cover-device='shade'] .cover-card__rail,
-.cover-card[data-cover-device='awning'] .cover-card__rail {
-  border-radius: 1.05rem 1.05rem 1.35rem 1.35rem;
-}
-
 .cover-card[data-cover-device='curtain'] .cover-card__blind,
 .cover-card[data-cover-device='shade'] .cover-card__blind {
   border-bottom-color: rgb(255 255 255 / 0.3);
@@ -251,14 +223,6 @@
     ),
     linear-gradient(180deg, var(--cover-accent), var(--cover-accent-strong));
   background-size: 36px 36px, 100% 100%;
-}
-
-.cover-card[data-cover-device='door'] .cover-card__rail,
-.cover-card[data-cover-device='garage'] .cover-card__rail,
-.cover-card[data-cover-device='gate'] .cover-card__rail,
-.cover-card[data-cover-device='window'] .cover-card__rail,
-.cover-card[data-cover-device='damper'] .cover-card__rail {
-  border-radius: 0.75rem;
 }
 
 .cover-card[data-cover-device='door'] .cover-card__blind,
@@ -311,24 +275,6 @@
     ),
     linear-gradient(180deg, var(--cover-accent), var(--cover-accent-strong));
   background-size: 26px 26px, 100% 100%;
-}
-
-.cover-card__handle-line {
-  position: absolute;
-  inset-inline: 0.3rem;
-  top: calc(var(--cover-card-coverage) - 1px);
-  height: 2px;
-  border-radius: 999px;
-  background: rgb(255 255 255 / 0.58);
-  box-shadow: 0 0 8px rgb(255 255 255 / 0.22);
-  transition: top 420ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.cover-card[data-cover-device='curtain'] .cover-card__handle-line,
-.cover-card[data-cover-device='shade'] .cover-card__handle-line,
-.cover-card[data-cover-device='awning'] .cover-card__handle-line {
-  height: 4px;
-  background: rgb(255 255 255 / 0.46);
 }
 
 .cover-card__edit-handle {
@@ -898,30 +844,4 @@
   to {
     background-position: 0 8px, 0 8px, 0 0;
   }
-}
-
-.cover-controls__visual {
-  container-type: normal;
-}
-
-.cover-controls__rail {
-  width: 100%;
-  height: 100%;
-  min-height: 0;
-  border-width: 6px;
-  border-color: var(--ui-border);
-  border-radius: 1.75rem;
-  background: var(--ui-fill-tertiary);
-  box-shadow:
-    inset 0 10px 28px var(--ui-shadow-soft),
-    0 18px 40px var(--ui-shadow-soft);
-}
-
-.cover-controls__rail .cover-card__frame-glow {
-  inset: 0.75rem;
-  border-radius: 1.2rem;
-}
-
-.cover-controls__rail .cover-card__handle-line {
-  inset-inline: 1rem;
 }

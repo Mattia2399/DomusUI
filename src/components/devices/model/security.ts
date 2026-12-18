@@ -1,5 +1,6 @@
 import type { MockEntityState } from '../../../types/ha';
 import { entityChangedAt, LOW_BATTERY_PCT } from './sensor';
+import { isCameraOfflineState } from '../../camera/cameraMedia';
 
 /*
  * The security devices of a room: door and window contacts, motion,
@@ -56,7 +57,9 @@ export function toSecurityModel(
     entityId,
     name: typeof friendly === 'string' && friendly.trim() ? friendly.trim() : entityId.split('.')[1] ?? entityId,
     kind,
-    available: Boolean(entity) && state !== 'unavailable' && state !== 'unknown' && state !== '',
+    available: Boolean(entity) && (kind === 'camera'
+      ? !isCameraOfflineState(state)
+      : state !== 'unavailable' && state !== 'unknown' && state !== ''),
     active: kind === 'lock' ? lock !== null && lock !== 'locked' && lock !== 'locking' : kind === 'camera' ? false : state === 'on',
     lock,
     canOpen: kind === 'lock' && (features & LOCK_FEATURE_OPEN) !== 0,

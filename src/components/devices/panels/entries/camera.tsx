@@ -10,6 +10,8 @@ import type { PanelControl, PanelEntry, PanelSpec } from '../registry';
 import { relatedControl } from './related';
 import { accentOf, ICON, PanelRows } from './shared';
 import './data.css';
+import { useAmbientAssetUrl } from '../../../../theme/ambient/AmbientProvider';
+import { useCan } from '../../../../security/AccessControlProvider';
 
 /*
  * A camera: its live picture in the middle, and only what Home Assistant exposes
@@ -84,6 +86,8 @@ const appendNonce = (url: string, nonce: number) => {
 
 function useCameraSpec({ camera, roomName, commandsEnabled = true, onPtzMove, onPtzStop, onRelatedAction }: CameraPanelInput): PanelSpec {
   const { t, locale } = useI18n();
+  const resolveAssetUrl = useAmbientAssetUrl();
+  const canViewCamera = useCan('security.view');
   const [nonce, setNonce] = React.useState(0);
   const [imageFailed, setImageFailed] = React.useState(false);
   const [viewerOpen, setViewerOpen] = React.useState(false);
@@ -99,15 +103,16 @@ function useCameraSpec({ camera, roomName, commandsEnabled = true, onPtzMove, on
   React.useEffect(() => {
     setImageFailed(false);
     setNonce(0);
-    setViewerOpen(false);
-  }, [camera.entityId]);
+  }, [camera.entityId, camera.isOffline, camera.snapshotUrl, camera.streamUrl]);
+  React.useEffect(() => setViewerOpen(false), [camera.entityId]);
+  React.useEffect(() => { if (!canViewCamera) setViewerOpen(false); }, [canViewCamera]);
 
-  const visual = camera.snapshotUrl ?? camera.streamUrl ?? null;
-  const visualUrl = visual ? appendNonce(visual, nonce) : null;
+  const visual = !canViewCamera || camera.isOffline ? null : camera.snapshotUrl ?? camera.streamUrl ?? null;
+  const visualUrl = visual ? appendNonce(resolveAssetUrl(visual) ?? visual, nonce) : null;
   const status = [roomName, camera.isOffline ? t('camera.unreachable') : camera.status?.trim() || t('camera.online')].filter(Boolean).join(' · ');
   const related = camera.relatedEntities ?? [];
   const relatedById = new Map(related.map((entity) => [entity.entityId.toLowerCase(), entity]));
-  const canPtz = Boolean(commandsEnabled && camera.supportsPtz && onPtzMove);
+  const canPtz = Boolean(canViewCamera && commandsEnabled && camera.supportsPtz && onPtzMove);
 
   const run = async (request: CameraRelatedAction) => {
     if (!commandsEnabled || !onRelatedAction || busyId) return;
@@ -224,7 +229,7 @@ function useCameraSpec({ camera, roomName, commandsEnabled = true, onPtzMove, on
             {t('camera.preview.streamUnavailable')}
           </span>
         )}
-        {visual && !camera.isOffline ? (
+        {visual && !camera.isOffline && !imageFailed ? (
           <span className="panel-camera-live">
             <i />
             LIVE
@@ -247,7 +252,7 @@ function useCameraSpec({ camera, roomName, commandsEnabled = true, onPtzMove, on
             </button>
           </span>
         ) : null}
-        {viewerOpen ? (
+        {viewerOpen && canViewCamera ? (
           <React.Suspense fallback={<GlassCameraViewerSkeleton title={camera.name} onClose={() => setViewerOpen(false)} />}>
             <CameraViewer
               isOpen
