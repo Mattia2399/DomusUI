@@ -1,5 +1,6 @@
 import type { Widget } from '../../types/dashboardModels';
 import type { MockEntityState } from '../../types/ha';
+import { cameraMediaUrls, isCameraOfflineState, normalizeCameraState } from '../camera/cameraMedia';
 
 const CAMERA_FEATURE_ON_OFF = 1;
 const CAMERA_FEATURE_STREAM = 2;
@@ -42,20 +43,12 @@ function toBoolean(value: unknown) {
   return undefined;
 }
 
-function normalizeCameraState(value: string | undefined) {
-  return (value ?? '').trim().toLowerCase().replace(/\s+/g, '_');
-}
-
-function isUnavailableState(value: string) {
-  return ['unavailable', 'unknown', 'error', 'problem', 'disconnected', 'offline'].includes(value);
-}
-
 function resolveStatusLabel(state: string, fallback?: string) {
   if (state === 'recording') return 'REC';
   if (state === 'streaming') return 'Live';
   if (state === 'idle') return 'Idle';
   if (state === 'off') return 'Spenta';
-  if (isUnavailableState(state)) return 'Offline';
+  if (isCameraOfflineState(state)) return 'Offline';
   return fallback?.trim() || 'Online';
 }
 
@@ -63,7 +56,7 @@ function resolveTone(state: string): CameraCardTone {
   if (state === 'recording') return 'recording';
   if (state === 'streaming') return 'live';
   if (state === 'idle' || state === 'off') return 'idle';
-  if (isUnavailableState(state)) return 'offline';
+  if (isCameraOfflineState(state)) return 'offline';
   return 'live';
 }
 
@@ -96,25 +89,25 @@ export function buildCameraCardModel(widget: Widget, liveEntity?: MockEntityStat
   const attributes = liveEntity?.rawAttributes ?? {};
   const entityId = widget.entityId;
   const state = normalizeCameraState(
-    toTrimmedString(liveEntity?.stateLabel) ??
-      toTrimmedString(liveEntity?.state) ??
-      toTrimmedString(widget.status) ??
-      '',
+    liveEntity ? liveEntity.state : widget.dataSource === 'mock' ? toTrimmedString(widget.status) : undefined,
   );
   const supportedFeatures = liveEntity?.supportedFeatures;
-  const isAvailable = !isUnavailableState(state);
-  const isRecording = state === 'recording' || toBoolean(attributes.is_recording) === true;
-  const isStreaming = state === 'streaming' || toBoolean(attributes.is_streaming) === true;
+  const isAvailable = !isCameraOfflineState(state);
+  const canPlay = isAvailable && state !== 'off';
+  const isRecording = canPlay && (state === 'recording' || toBoolean(attributes.is_recording) === true);
+  const isStreaming = canPlay && (state === 'streaming' || toBoolean(attributes.is_streaming) === true);
   const semanticState = isRecording ? 'recording' : isStreaming ? 'streaming' : state;
   const statusLabel = resolveStatusLabel(semanticState, widget.status);
   const tone = isAvailable ? resolveTone(semanticState) : 'offline';
-  const imageUrl =
+  const snapshotCandidate =
     toTrimmedString(liveEntity?.imageUrl) ??
     toTrimmedString(attributes.entity_picture) ??
     toTrimmedString(attributes.cameraUrl) ??
-    toTrimmedString(attributes.camera_url) ??
-    (entityId ? `/api/camera_proxy/${encodeURIComponent(entityId)}` : undefined);
-  const streamUrl = entityId ? `/api/camera_proxy_stream/${encodeURIComponent(entityId)}` : undefined;
+    toTrimmedString(attributes.camera_url);
+  const { snapshotUrl: imageUrl, streamUrl } = cameraMediaUrls({
+    entityId, state, snapshotUrl: snapshotCandidate, accessToken: attributes.access_token,
+    entityPicture: attributes.entity_picture,
+  });
   const brand = toTrimmedString(attributes.brand);
   const model = toTrimmedString(attributes.model);
   const supportsStream = hasFeature(supportedFeatures, CAMERA_FEATURE_STREAM) || Boolean(streamUrl);
@@ -133,7 +126,7 @@ export function buildCameraCardModel(widget: Widget, liveEntity?: MockEntityStat
     subtitle: resolveSubtitle({ isAvailable, isMotionEnabled, brand, model, supportsStream }),
     tone,
     isAvailable,
-    isLive: isAvailable && (isStreaming || state === 'streaming' || state === ''),
+    isLive: canPlay && isStreaming,
     isRecording,
     isStreaming,
     isMotionEnabled,

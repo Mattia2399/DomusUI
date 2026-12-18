@@ -259,6 +259,15 @@
   padding: 16px 16px calc(40px + env(safe-area-inset-bottom, 0px) + var(--page-hidden-strip, 0px));
 }
 
+/*
+ * What the subpage holds keeps its height and the subpage scrolls: a part squeezed to the height of the
+ * subpage (one with min-height: 100%, as the pages of Irrigazione) would let its content run past the
+ * space at the bottom and touch the edge.
+ */
+.page-subpage > * {
+  flex-shrink: 0;
+}
+
 @container page (max-width: 759.98px) {
   /* Not a glass column here: the page under it moves away and the lights of the page stay. */
   .page-subpage.page-glass {

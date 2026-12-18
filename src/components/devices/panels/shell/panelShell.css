@@ -568,17 +568,11 @@
   font-weight: 600;
 }
 
-.panel-screen-title,
 .panel-screen-note {
   margin: 0;
   font-size: 13px;
 }
 
-.panel-screen-title > b {
-  font-weight: 700;
-}
-
-.panel-screen-title > span,
 .panel-screen-note {
   color: var(--control-ink-2);
   font-weight: 500;

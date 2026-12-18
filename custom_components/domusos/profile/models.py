@@ -48,7 +48,7 @@ DEVICE_KEYS = frozenset({"id", "source", "label", "added_at", "notifications"})
 SELF_EDITABLE_KEYS = frozenset({"notifications", "preferences", "personal_devices"})
 ATTENTION_CATEGORIES = frozenset({"safety", "security", "opening", "availability", "battery", "configuration"})
 # Added later: a profile saved before it may leave it out, and the app reads it as on.
-ATTENTION_OPTIONAL_CATEGORIES = frozenset({"energy"})
+ATTENTION_OPTIONAL_CATEGORIES = frozenset({"energy", "irrigation"})
 
 
 def parse_attention_preferences(value: Any, error: type[Exception] = ValueError) -> dict[str, Any]:

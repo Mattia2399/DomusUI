@@ -66,7 +66,7 @@ export function packInReadingOrder(
 export function assertInventory(dashboard: DashboardLayoutConfiguration) {
   const seen = new Set<string>();
   const stackIds = new Set(dashboard.sections
-    .filter((section) => STACK_KINDS.has(section.kind))
+    .filter((section) => section.kind === 'group' || STACK_KINDS.has(section.kind))
     .map((section) => section.id));
   for (const id of [
     ...dashboard.sections.map((section) => section.id),
@@ -108,7 +108,7 @@ export function widgetV2Override(
  * The v2 span of the sections with a size of their own (saluto-scene-meteo.html, 9/12):
  * the greeting holds its title and the weather on one line, 82 px on the phone and 128
  * where the title is larger; the Meteo card is born Larga (W, 174 high); the scenes are
- * one strip of 82. Other sections: null, their span comes from their own layout.
+ * one strip of 82; a group is a U×2 tile. Other sections: null, their span comes from their own layout.
  */
 export function gridV2SectionSpan(
   section: Pick<DashboardSection, 'kind'>,
@@ -119,6 +119,8 @@ export function gridV2SectionSpan(
   if (section.kind === 'greeting') return { w: cols, h: breakpoint === 'xs' ? 2 : 3 };
   if (section.kind === 'weather') return { w: Math.min(cols, matrix.W), h: 4 };
   if (section.kind === 'scenes') return { w: Math.min(cols, matrix.X), h: 2 };
+  // A group of cards is one U×2 tile: it opens where it is (gruppi-card.html, roadmap 44).
+  if (section.kind === 'group') return { w: Math.min(cols, matrix.U), h: 2 };
   return null;
 }
 

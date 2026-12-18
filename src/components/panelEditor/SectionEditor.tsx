@@ -1,8 +1,28 @@
 import React from 'react';
-import { ChevronLeft, type LucideIcon } from 'lucide-react';
+import {
+  Activity,
+  Blinds,
+  Bot,
+  CalendarDays,
+  Camera,
+  ChevronLeft,
+  Droplets,
+  Fan,
+  Lightbulb,
+  LockKeyhole,
+  Music2,
+  Plus,
+  Shield,
+  Thermometer,
+  ToggleRight,
+  Users,
+  type LucideIcon,
+} from 'lucide-react';
+import { useI18n } from '../../i18n/I18nProvider';
 import { useSectionEditorWords } from '../../i18n/sectionEditorTranslations';
 import type { DashboardStateShape } from '../../hooks/useDashboardState';
-import type { DashboardSection, SceneIconKey, SceneKey, WeatherSecondaryInfo } from '../../types/dashboardModels';
+import type { DashboardSection, SceneIconKey, SceneKey, WeatherSecondaryInfo, Widget, WidgetKind } from '../../types/dashboardModels';
+import type { DashboardGroupEditor } from '../dashboard/groups/useDashboardGroups';
 import { FoldRow, useOneOpen } from '../editor/FoldRow';
 import { IconPicker } from '../editor/IconPicker';
 import type { EditorIcons } from '../editor/editorIcons';
@@ -11,7 +31,7 @@ import { GlassButton } from '../ui/GlassButton';
 import { GlassCombobox } from '../ui/GlassCombobox';
 import { GlassConfirm } from '../ui/GlassConfirm';
 import { GlassList } from '../ui/GlassList';
-import { GlassListRow } from '../ui/GlassListRow';
+import { GlassChoiceRows, GlassListRow } from '../ui/GlassListRow';
 import { GlassSegmented } from '../ui/GlassSegmented';
 import { GlassSelectMenu } from '../ui/GlassSelectMenu';
 import { GlassSkeleton } from '../ui/GlassSkeleton';
@@ -54,6 +74,8 @@ export type SectionEditorProps = {
   onUpdateSection: (id: string, updater: (section: DashboardSection) => DashboardSection) => void;
   /** On a v2 Home, the Meteo card has three sizes on each screen (saluto-scene-meteo.html, B). */
   weatherSize?: { active: WeatherSize | null; pick: (size: WeatherSize) => void };
+  /** A group: its cards, those of the Dashboard it could take, and the moves (roadmap 44). */
+  group?: DashboardGroupEditor;
   onRemove: () => void;
   onDone: () => void;
 };
@@ -73,32 +95,37 @@ export default function SectionEditor(props: SectionEditorProps) {
   const { section } = props;
   const [tab, setTab] = React.useState<Tab>('appearance');
   const [scene, setScene] = React.useState<SceneKey | null>(null);
+  const [adding, setAdding] = React.useState(false);
   React.useEffect(() => {
     setTab('appearance');
     setScene(null);
+    setAdding(false);
   }, [section.id]);
   const update = (updater: (current: DashboardSection) => DashboardSection) => props.onUpdateSection(section.id, updater);
-  const kindName = section.kind === 'scenes' ? words('kindScenes') : section.kind === 'greeting' ? words('kindGreeting') : words('kindWeather');
-  const title = section.kind === 'scenes' ? section.title?.trim() || kindName : kindName;
+  const kindName = section.kind === 'scenes'
+    ? words('kindScenes')
+    : section.kind === 'group' ? words('kindGroup') : section.kind === 'greeting' ? words('kindGreeting') : words('kindWeather');
+  const title = section.kind === 'scenes' || section.kind === 'group' ? section.title?.trim() || kindName : kindName;
+  const detail = Boolean(scene) || adding;
 
   return (
     <div className={`panel-editor ${props.compact ? 'is-sheet' : 'is-column'}`} data-testid="section-editor">
       {/* In the detail of a scene the round ‹ stands in the head, on the row of the title and of Fine. */}
-      <header className={scene ? 'panel-editor-head has-back' : 'panel-editor-head'}>
-        {scene ? (
-          <GlassButton variant="soft" className="panel-editor-back is-round" aria-label={words('back')} onClick={() => setScene(null)}>
+      <header className={detail ? 'panel-editor-head has-back' : 'panel-editor-head'}>
+        {detail ? (
+          <GlassButton variant="soft" className="panel-editor-back is-round" aria-label={words('back')} onClick={() => { setScene(null); setAdding(false); }}>
             <ChevronLeft size={20} strokeWidth={2.4} aria-hidden="true" />
           </GlassButton>
         ) : null}
         <span>
-          <span>{words('edit')}</span>
-          <h3>{title}</h3>
+          <span>{adding ? title : words('edit')}</span>
+          <h3>{adding ? words('groupAddTitle') : title}</h3>
         </span>
         <GlassButton variant="filled" onClick={props.onDone}>
           {words('done')}
         </GlassButton>
       </header>
-      {scene ? null : (
+      {detail || section.kind === 'group' ? null : (
         <GlassSegmented<Tab>
           ariaLabel={words('tabs')}
           options={[
@@ -110,7 +137,13 @@ export default function SectionEditor(props: SectionEditorProps) {
         />
       )}
       <div className="panel-editor-scroll">
-        {section.kind === 'scenes' ? (
+        {section.kind === 'group' ? (
+          adding && props.group ? (
+            <GroupAdd group={props.group} words={words} onDone={() => setAdding(false)} />
+          ) : (
+            <GroupContent {...props} words={words} update={update} onAdd={() => setAdding(true)} />
+          )
+        ) : section.kind === 'scenes' ? (
           scene ? (
             <SceneDetail {...props} words={words} sceneId={scene} update={update} />
           ) : tab === 'appearance' ? (
@@ -146,6 +179,163 @@ function RemoveSection({ words, onRemove }: Pick<PartProps, 'words' | 'onRemove'
 
 function ToggleRow({ title, note, checked, onChange }: { title: string; note?: string; checked: boolean; onChange: (checked: boolean) => void }) {
   return <GlassListRow title={title} note={note} trailing={<GlassSwitch checked={checked} onChange={onChange} label={title} tone="green" />} />;
+}
+
+/* ---------- Gruppo (gruppi-card.html, roadmap 44) ---------- */
+
+const KIND_ICONS: Record<WidgetKind, LucideIcon> = {
+  light: Lightbulb,
+  switch: ToggleRight,
+  fan: Fan,
+  humidifier: Droplets,
+  climate: Thermometer,
+  camera: Camera,
+  sensor: Activity,
+  media: Music2,
+  alarm: Shield,
+  vacuum: Bot,
+  lock: LockKeyhole,
+  cover: Blinds,
+  calendar: CalendarDays,
+  members: Users,
+};
+
+function cardRow(card: Widget) {
+  const Icon = KIND_ICONS[card.kind] ?? Activity;
+  return { id: card.id, name: card.title?.trim() || card.entityId || card.id, icon: <Icon size={17} aria-hidden="true" /> };
+}
+
+function GroupContent({ section, group, words, update, onAdd }: PartProps & { onAdd: () => void }) {
+  const fold = useOneOpen<'name' | 'action'>();
+  const members = group?.members ?? [];
+  const rows = members.map(cardRow);
+  const { t } = useI18n();
+  const choices = groupActionChoices(group, words, (id) => t(`card.scene.${id}`));
+  const chosen = section.groupAction === 'scene' && section.groupScene
+    ? `scene:${section.groupScene.sectionId}:${section.groupScene.sceneId}`
+    : section.groupAction && section.groupAction !== 'scene' ? section.groupAction : 'none';
+  const shown = choices.some((choice) => choice.value === chosen) ? chosen : 'none';
+  const choose = (value: string) => update((current) => {
+    if (value.startsWith('scene:')) {
+      const [, sectionId, sceneId] = value.split(':');
+      return { ...current, groupAction: 'scene', groupScene: { sectionId, sceneId: sceneId as SceneKey } };
+    }
+    return { ...current, groupAction: value as 'none' | 'brightness' | 'allOff', groupScene: undefined };
+  });
+  return (
+    <div className="panel-editor-tab">
+      <FoldRow label={words('name')} value={section.title?.trim() || words('kindGroup')} open={fold.isOpen('name')} onToggle={() => fold.toggle('name')}>
+        <GlassTextInput
+          label={words('name')}
+          value={section.title ?? ''}
+          placeholder={words('kindGroup')}
+          clearLabel={words('clear')}
+          maxLength={60}
+          describeProblem={() => words('nameTooLong')}
+          onCommit={(next) => update((current) => ({ ...current, title: next }))}
+        />
+      </FoldRow>
+      {group ? (
+        <FoldRow
+          label={words('groupAction')}
+          value={choices.find((choice) => choice.value === shown)?.label ?? words('groupActionNone')}
+          open={fold.isOpen('action')}
+          onToggle={() => fold.toggle('action')}
+        >
+          <GlassChoiceRows
+            ariaLabel={words('groupAction')}
+            options={choices}
+            value={shown}
+            onChange={choose}
+            footer={<p className="panel-editor-note">{words('groupActionNote')}</p>}
+          />
+        </FoldRow>
+      ) : null}
+      <section>
+        <h4 className="panel-editor-heading">{words('groupCards', { n: members.length })}</h4>
+        {rows.length ? (
+          <ReorderList
+            label={words('groupCards', { n: members.length })}
+            items={rows}
+            onReorder={(ids) => group?.onOrder(ids)}
+            renderItem={(item) => (
+              <GlassListRow
+                icon={item.icon}
+                iconShape="square"
+                title={item.name}
+                action={{ label: words('groupTakeOut'), ariaLabel: words('groupTakeOutAria', { name: item.name }), onPress: () => group?.onTakeOut(item.id) }}
+              />
+            )}
+          />
+        ) : (
+          <p className="panel-editor-note">{words('groupNone')}</p>
+        )}
+        {rows.length > 1 ? <p className="panel-editor-note">{words('groupOrderNote')}</p> : null}
+        <GlassList ariaLabel={words('groupAdd')}>
+          <GlassListRow icon={<Plus size={17} aria-hidden="true" />} iconShape="square" tone="accent" title={words('groupAdd')} opens onPress={onAdd} />
+        </GlassList>
+      </section>
+      {group ? (
+        <div className="panel-editor-danger">
+          <GlassConfirm danger label={words('groupDissolve')} question={words('groupDissolveConfirm')} confirmLabel={words('groupDissolve')} cancelLabel={words('cancel')} onConfirm={group.onDissolve} />
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** The actions a group can have beside its X, the suggested one marked (gruppi-funzioni.html). */
+function groupActionChoices(group: DashboardGroupEditor | undefined, words: Words, sceneName: (id: SceneKey) => string) {
+  const suggested = (kind: string) => (group?.suggested === kind ? words('groupActionSuggested') : undefined);
+  const choices: { value: string; label: string; note?: string }[] = [];
+  if (group?.actions.includes('brightness')) choices.push({ value: 'brightness', label: words('groupActionBrightness'), note: suggested('brightness') });
+  if (group?.actions.includes('allOff')) choices.push({ value: 'allOff', label: words('groupActionAllOff'), note: suggested('allOff') });
+  for (const scene of group?.actions.includes('scene') ? group.scenes : []) {
+    const name = scene.label ?? sceneName(scene.sceneId);
+    choices.push({ value: `scene:${scene.sectionId}:${scene.sceneId}`, label: words('groupActionScene', { name }) });
+  }
+  choices.push({ value: 'none', label: words('groupActionNone') });
+  return choices;
+}
+
+function GroupAdd({ group, words, onDone }: { group: DashboardGroupEditor; words: Words; onDone: () => void }) {
+  const [picked, setPicked] = React.useState<readonly string[]>([]);
+  const rows = group.candidates.map(cardRow);
+  const toggle = (id: string) => setPicked((current) => (current.includes(id) ? current.filter((entry) => entry !== id) : [...current, id]));
+  return (
+    <div className="panel-editor-tab panel-editor-detail">
+      {rows.length ? (
+        <section>
+          <GlassList ariaLabel={words('groupAddTitle')}>
+            {rows.map((row) => (
+              <GlassListRow
+                key={row.id}
+                icon={row.icon}
+                iconShape="square"
+                title={row.name}
+                selected={picked.includes(row.id)}
+                role="checkbox"
+                onPress={() => toggle(row.id)}
+              />
+            ))}
+          </GlassList>
+          <p className="panel-editor-note">{words('groupAddNote')}</p>
+        </section>
+      ) : (
+        <p className="panel-editor-note">{words('groupAddNone')}</p>
+      )}
+      <GlassButton
+        variant="filled"
+        disabled={picked.length === 0}
+        onClick={() => {
+          group.onAdd(picked);
+          onDone();
+        }}
+      >
+        {words('groupAddConfirm', { n: picked.length })}
+      </GlassButton>
+    </div>
+  );
 }
 
 /* ---------- Scenari ---------- */

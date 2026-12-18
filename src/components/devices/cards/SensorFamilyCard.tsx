@@ -163,7 +163,7 @@ export type SensorFamilyCardProps = {
   onSelect?: () => void;
 };
 
-type Tint = 'green' | 'amber' | 'blue' | null;
+type Tint = 'green' | 'amber' | 'blue' | 'cyan' | 'yellow' | 'purple' | 'sky' | null;
 type Fill = { background: string; ink?: string; ink2?: string; loud?: boolean; all?: boolean };
 type Face = {
   icon: LucideIcon;
@@ -203,6 +203,31 @@ const ORANGE = '#FF9F0A';
 const RED = '#FF453A';
 const BLUE = '#0A84FF';
 const GREY = '#8E8E93';
+const CYAN = '#32ADE6';
+const PURPLE = '#BF5AF2';
+const SKY = '#4DA3FF';
+
+/*
+ * The colour of each family, as on the sensor cards of Stanze (dv-sn-* of devices.css): the icon and the
+ * line of a measure take it instead of grey. Openings, motion, safety, states and devices keep their own.
+ */
+const FAMILY_LOOK: Partial<Record<SensorFamily, { color: string; tint: Exclude<Tint, null> }>> = {
+  temperature: { color: ORANGE, tint: 'amber' },
+  humidity: { color: CYAN, tint: 'cyan' },
+  air: { color: GREEN, tint: 'green' },
+  energy: { color: YELLOW, tint: 'yellow' },
+  water: { color: CYAN, tint: 'cyan' },
+  battery: { color: GREEN, tint: 'green' },
+  light: { color: YELLOW, tint: 'yellow' },
+  weather: { color: CYAN, tint: 'cyan' },
+  signal: { color: SKY, tint: 'sky' },
+  time: { color: SKY, tint: 'sky' },
+  price: { color: GREEN, tint: 'green' },
+  measure: { color: SKY, tint: 'sky' },
+};
+const SOUND_LOOK = { color: PURPLE, tint: 'purple' } as const;
+const lookOf = (model: { family: SensorFamily; deviceClass: string }) =>
+  model.deviceClass === 'sound_pressure' ? SOUND_LOOK : FAMILY_LOOK[model.family];
 const BAND = [GREEN, YELLOW, ORANGE, RED];
 const BATTERY_BAND = [RED, ORANGE, YELLOW, GREEN];
 
@@ -392,6 +417,7 @@ function Spark({ points, color }: { points: SeriesPoint[]; color: string }) {
   if (!line) return <span className="dv-ss-spark" />;
   return (
     <svg className="dv-ss-spark" viewBox="0 0 100 34" preserveAspectRatio="none" aria-hidden="true">
+      <polygon points={line.area} fill={color} opacity={0.16} />
       <polyline points={line.line} fill="none" stroke={color} strokeWidth={2.4} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
     </svg>
   );
@@ -524,11 +550,12 @@ function measureFace(c: Context, icon: LucideIcon): Face {
   const sound = model.deviceClass === 'sound_pressure' && model.value !== null;
   const word = sound ? dt(model.value! < 40 ? 'ssQuiet' : model.value! < T.measure.loud ? 'ssNormal' : 'ssNoisy') : '';
   const trend = trendWord(c);
-  const color = alert ? ORANGE : GREY;
+  const look = lookOf(model);
+  const color = alert ? ORANGE : look?.color ?? GREY;
   const stats = statsLine(c);
   return {
     icon,
-    tint: alert ? 'amber' : null,
+    tint: alert ? 'amber' : look?.tint ?? null,
     mini: word ? `${r.text} · ${lower(word, locale)}` : trend ? `${r.text} · ${trend}` : r.text,
     status: word || upper(trend, locale) || dt('ssStable'),
     body: (
@@ -550,8 +577,6 @@ function measureFace(c: Context, icon: LucideIcon): Face {
 function temperatureFace(c: Context): Face {
   const { model, dt, locale, alert } = c;
   if (model.value === null || model.deviceClass === 'temperature_delta') return measureFace(c, Thermometer);
-  // A boiler or a freezer says its number, with no word on comfort.
-  if (!isRoomTemperature({ name: model.name, value: model.value, unit: model.unit, history: c.history })) return measureFace(c, Thermometer);
   const r = reading(model, locale, 1);
   const celsius = toCelsius(model.value, model.unit);
   const word = dt(
@@ -1054,9 +1079,9 @@ function timeFace(c: Context): Face {
     return {
       ...measureFace(c, Clock),
       mini: text,
-      body: <><Big value={text} word /><Spark points={c.history} color={GREY} /></>,
+      body: <><Big value={text} word /><Spark points={c.history} color={SKY} /></>,
       title: `${model.name} · ${text}`,
-      short: { value: <Big value={text} word />, line: <Spark points={c.history} color={GREY} /> },
+      short: { value: <Big value={text} word />, line: <Spark points={c.history} color={SKY} /> },
     };
   }
   const at = Date.parse(model.state);
@@ -1492,6 +1517,7 @@ export function describeFamilySensor(
   options: { history: SeriesPoint[]; changes: StateChange[]; house: SensorHouse | null; meterKw?: number; now: number; dt: DevicesTranslator; locale: string },
 ) {
   const { history, now, meterKw = T.energy.meterKw } = options;
+  const notRoom = model.family === 'temperature' && !isRoomTemperature({ name: model.name, value: model.value, unit: model.unit, history });
   const prices = model.family === 'price' ? dayPrices(model.attributes, now) : null;
   const alert = model.available
     ? resolveSensorAlert({
@@ -1504,10 +1530,13 @@ export function describeFamilySensor(
       now,
       dayMean: prices ? prices.reduce((sum, value) => sum + value, 0) / prices.length : null,
       meterKw,
-      notRoom: model.family === 'temperature' && !isRoomTemperature({ name: model.name, value: model.value, unit: model.unit, history }),
+      notRoom,
     })
     : null;
-  const face = model.available ? FACES[model.family]({ ...options, model, alert, meterKw }) : null;
+  // The panel of a boiler or a freezer says its number, with no word on comfort (punto 38); the card stays as it is.
+  const face = !model.available ? null
+    : notRoom && model.value !== null ? measureFace({ ...options, model, alert, meterKw }, Thermometer)
+      : FACES[model.family]({ ...options, model, alert, meterKw });
   return { alert, face, reading: reading(model, options.locale, model.family === 'temperature' ? 1 : model.family === 'price' ? 2 : undefined) };
 }
 
@@ -1541,10 +1570,12 @@ export function SensorFamilyCard({
       now,
       dayMean: prices ? prices.reduce((sum, value) => sum + value, 0) / prices.length : null,
       meterKw,
-      notRoom: model.family === 'temperature' && !isRoomTemperature({ name: model.name, value: model.value, unit: model.unit, history }),
     })
     : null;
   const face = model.available ? FACES[model.family]({ model, alert, history, changes, house, meterKw, now, dt, locale }) : null;
+  // The icon keeps the colour of its family when the face leaves it neutral, as on the cards of Stanze;
+  // never over an alert, whose face chooses on purpose.
+  const tint: Tint = face ? face.tint ?? (alert || face.fill ? null : lookOf(model)?.tint ?? null) : null;
   const icon = face?.icon ?? Gauge;
   // 128 px high: U×3 and W×3.
   const short = face !== null && size !== 'mini' && deviceCardRows(format) === 3;
@@ -1575,7 +1606,7 @@ export function SensorFamilyCard({
 
   const head = (name: string, line: React.ReactNode, extra?: { oneLine?: boolean; aside?: React.ReactNode }) => (
     <CardHead
-      icon={<Icon icon={icon} tint={face?.tint ?? null} />}
+      icon={<Icon icon={icon} tint={tint} />}
       name={name}
       status={line}
       oneLine={extra?.oneLine}
@@ -1594,7 +1625,7 @@ export function SensorFamilyCard({
     const right = face.short.right === undefined ? face.expandedBody : face.short.right;
     const top = (
       <span className="dv-ss-top">
-        <span className="dv-ss-sign" data-tint={face.tint ?? undefined} aria-hidden="true">
+        <span className="dv-ss-sign" data-tint={tint ?? undefined} aria-hidden="true">
           <Glyph size={16} strokeWidth={2.2} />
         </span>
         <span className="dv-ss-name">{model.name}</span>

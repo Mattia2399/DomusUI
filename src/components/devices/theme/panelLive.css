@@ -84,8 +84,7 @@
 
 /* A column or a phone: every control reached with a finger. */
 @container (max-width: 520px) {
-  .dv-pn-pill,
-  .dv-panel .dv-option {
+  .dv-pn-pill {
     min-height: 44px;
   }
 }

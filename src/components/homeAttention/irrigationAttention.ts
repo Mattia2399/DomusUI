@@ -43,7 +43,7 @@ export function buildIrrigationAttention(snapshot: IrrigationAttentionSnapshot |
     const attributes = zone ? states[zone.entityId]?.rawAttributes : undefined;
     items.push({
       id: `irrigation:${zone?.id ?? 'core'}`, source: 'ha', feature: 'irrigation', route: '/irrigation',
-      severity: 'warning', category: fault.reason === 'valveUnavailable' ? 'availability' : 'configuration',
+      severity: 'warning', category: 'irrigation',
       ...irrigationFaultText(fault, t), entityId: zone?.entityId || undefined,
       activeSince: timestamp(event?.at) ?? timestamp(attributes?.__last_changed) ?? timestamp(attributes?.last_changed),
     });

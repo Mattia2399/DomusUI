@@ -39,11 +39,6 @@
   flex: 1 1 0;
 }
 
-.dv-binary-active {
-  background: rgb(255 159 10 / 0.2);
-  color: var(--dv-amber);
-}
-
 .dv-size-head {
   display: flex;
   min-width: 0;
@@ -383,67 +378,6 @@
   font-size: 10.5px;
   font-weight: 600;
   color: var(--dv-t3);
-}
-
-.dv-mini-bars {
-  display: flex;
-  height: 42px;
-  max-width: 200px;
-  flex: 1 1 0;
-  align-items: flex-end;
-  gap: 3px;
-}
-
-.dv-mini-bars i {
-  flex: 1 1 0;
-  border-radius: 3px;
-  background: rgb(48 209 88 / 0.75);
-}
-
-.dv-size-chart {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.dv-size-chart svg {
-  display: block;
-  height: 70px;
-  width: 100%;
-  overflow: visible;
-}
-
-.dv-size-chart path.is-area {
-  fill: var(--sn-tint, #ff9f0a);
-  fill-opacity: 0.16;
-  stroke: none;
-}
-
-.dv-size-chart path.is-line {
-  fill: none;
-  stroke: var(--sn-tint, #ff9f0a);
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  vector-effect: non-scaling-stroke;
-}
-
-.dv-tank {
-  position: relative;
-  height: 38px;
-  width: 14px;
-  flex: none;
-  overflow: hidden;
-  border-radius: 7px;
-  box-shadow: inset 0 0 0 2px rgb(90 200 250 / 0.6);
-}
-
-.dv-tank i {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  background: #5ac8fa;
 }
 
 /* Calendar: the day of the month, the events of the day, the week. */
@@ -897,26 +831,6 @@
   background: rgb(0 0 0 / 0.07);
 }
 
-.dv-volume {
-  display: flex;
-  min-width: 0;
-  flex: 1 1 0;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 6px;
-  opacity: 0.85;
-}
-
-.dv-volume .dv-np-track {
-  max-width: 70px;
-  flex: 1 1 0;
-  background: rgb(0 0 0 / 0.12);
-}
-
-.dv-volume .dv-np-fill {
-  background: currentColor;
-}
-
 /* Alarm: green while armed, amber while arming. */
 .dv-alarm.is-armed,
 .dv-alarm.is-pending {
@@ -946,8 +860,7 @@
   color: #ffffff;
 }
 
-.dv-alarm:is(.is-armed, .is-pending, .is-triggered) .dv-status,
-.dv-alarm:is(.is-armed, .is-pending, .is-triggered) .dv-zones {
+.dv-alarm:is(.is-armed, .is-pending, .is-triggered) .dv-status {
   color: rgb(255 255 255 / 0.82);
 }
 
@@ -955,28 +868,6 @@
 .dv-alarm:is(.is-armed, .is-pending, .is-triggered) .dv-size-grid button[aria-checked='true'] {
   background: #ffffff;
   color: #0b0b0f;
-}
-
-.dv-zones {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 14px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--dv-t2);
-}
-
-.dv-zones span {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.dv-zones i {
-  height: 7px;
-  width: 7px;
-  border-radius: 50%;
-  background: var(--dv-zone, #30d158);
 }
 
 @media (prefers-reduced-motion: reduce) {

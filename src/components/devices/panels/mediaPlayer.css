@@ -429,6 +429,25 @@
   border-radius: 50%;
 }
 
+/*
+ * Over the whole screen of a phone: the cover takes what the page leaves, up to almost all its width,
+ * and what is still left goes above and below in equal parts, not all at the bottom.
+ */
+.panel-media.is-screen:not(.is-wide) .panel-media-play {
+  justify-content: center;
+}
+
+.panel-media.is-screen:not(.is-wide) .panel-media-cover {
+  height: auto;
+  max-height: 86cqw;
+  min-height: min(56cqw, 28vh);
+  flex: 1 1 0;
+}
+
+.panel-media.is-screen:not(.is-wide) .panel-media-side {
+  flex: none;
+}
+
 /* Narrow, as the column of the Home: the five keys have to fit. */
 @container panel-media (max-width: 340px) {
   .panel-media .dv-np-btn.is-large {

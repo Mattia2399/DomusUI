@@ -206,8 +206,7 @@
    * pill of the same glass, with a specular sheen and a rim that catches the
    * light. No tint: the glass takes its colour from what is under it.
    */
-  .liquid-glass-tabbar,
-  .liquid-glass-chrome {
+  .liquid-glass-tabbar {
     border-radius: 999px;
     box-shadow:
       0 0 0 0.5px var(--ui-glass-line, rgb(0 0 0 / 0.07)),
@@ -216,8 +215,7 @@
       inset 0 -1px 1px rgb(var(--ui-glass-highlight-rgb, 255 255 255) / 0.08);
   }
 
-  .liquid-glass-tabbar::before,
-  .liquid-glass-chrome::before {
+  .liquid-glass-tabbar::before {
     content: "";
     position: absolute;
     inset: 0;
@@ -228,9 +226,6 @@
   }
 
   /* A floating button keeps its badge, which sits past its edge. */
-  .liquid-glass-chrome {
-    overflow: visible;
-  }
 
   /*
    * The drop under the active tab, in the bottom bar and in the side bar: a
@@ -337,15 +332,13 @@
     min-width: 0;
   }
 
-  .liquid-segmented-thumb,
   .liquid-segmented-option-active {
     background: var(--ui-segment-on, var(--ui-text-primary, #f5f5f7));
     color: var(--ui-segment-on-ink, var(--ui-bg-canvas, #000000));
     @apply relative overflow-hidden rounded-[13px] transition-all duration-200 ease-out;
   }
 
-  .liquid-segmented-option-active:is(:hover, :focus-visible),
-  .liquid-segmented-thumb:is(:hover, :focus-visible) {
+  .liquid-segmented-option-active:is(:hover, :focus-visible) {
     background: var(--ui-segment-on, var(--ui-text-primary, #f5f5f7));
   }
 
@@ -525,15 +518,6 @@
   }
 
   /* Glow per gli stati attivi (Usa queste classi aggiuntive quando un widget è ON) */
-  .glow-active-orange {
-    @apply shadow-[0_0_20px_rgba(255,159,10,0.35)];
-  }
-  .glow-active-blue {
-    @apply shadow-[0_0_20px_rgba(10,132,255,0.35)];
-  }
-  .glow-active-green {
-    @apply shadow-[0_0_20px_rgba(50,215,75,0.35)];
-  }
 
   /* The main action: the solid pill of the board, light in Dark, dark in Light. */
   .glass-button-primary {
@@ -715,17 +699,6 @@
   }
 
   .hide-scrollbar::-webkit-scrollbar {
-    display: none;
-    width: 0;
-    height: 0;
-  }
-
-  .scrollbar-none {
-    -ms-overflow-style: none;
-    scrollbar-width: none;
-  }
-
-  .scrollbar-none::-webkit-scrollbar {
     display: none;
     width: 0;
     height: 0;
@@ -1927,6 +1900,61 @@ button:not(:disabled):active,
 .dashboard-add-tile:focus-visible {
   outline: 2px solid var(--ui-focus-ring);
   outline-offset: 2px;
+}
+
+/*
+ * An empty space between the cards in Libera, only while editing (dashboard-modifica.html, ".gap"):
+ * dashed like "Aggiungi una card", with × to close it. Outside Modifica the space stays as it is.
+ */
+.dashboard-gap-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  pointer-events: none;
+}
+
+.dashboard-gap {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  border: 1.5px dashed var(--ui-text-tertiary);
+  border-radius: 24px;
+  color: var(--ui-text-tertiary);
+  font-size: 13px;
+  font-weight: 600;
+  pointer-events: auto;
+}
+
+.dashboard-gap-x {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  height: 28px;
+  width: 28px;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: var(--control-glass);
+  box-shadow: var(--control-glass-shadow);
+  color: var(--ui-text-secondary);
+  cursor: pointer;
+}
+
+.dashboard-gap-x:focus-visible {
+  outline: 2px solid var(--ui-focus-ring);
+  outline-offset: 2px;
+}
+
+/* A low space keeps only its ×, in the middle. */
+.dashboard-gap.is-low > span {
+  display: none;
+}
+
+.dashboard-gap.is-low > .dashboard-gap-x {
+  position: static;
 }
 
 /*

@@ -8,10 +8,10 @@ import {
 } from 'lucide-react';
 import type { SidebarQuickPath } from '../../hooks/useProfileSettings';
 import type { HaConnectionStatus } from '../../hooks/useHaLiveConnection';
-import { useNotifications } from '../../context/NotificationProvider';
 import { useI18n } from '../../i18n/I18nProvider';
 import { DashboardProfileAvatar } from './DashboardProfileAvatar';
-import { LazyDashboardNotificationsPanel } from './LazyDashboardNotificationsPanel';
+import { AvvisiBadge, AvvisiSheetHost, useAvvisiLabel } from './AvvisiBell';
+import { attentionBridge, useAttentionBridge } from '../homeAttention/attentionBridge';
 import {
   getDashboardNavigationIcon,
   normalizeDashboardNavigationPath,
@@ -75,9 +75,9 @@ export function LeftSidebar({
   onPrefetchEditMode,
 }: LeftSidebarProps) {
   const { t } = useI18n();
-  const [isNotificationsOpen, setIsNotificationsOpen] = React.useState(false);
+  const isNotificationsOpen = useAttentionBridge().open;
+  const avvisiLabel = useAvvisiLabel();
   const [isCompactSidebar, setIsCompactSidebar] = React.useState(false);
-  const { unreadCount } = useNotifications();
 
   React.useEffect(() => {
     const updateSidebarDensity = () => {
@@ -92,7 +92,6 @@ export function LeftSidebar({
     return () => window.removeEventListener('resize', updateSidebarDensity);
   }, []);
 
-  const badgeValue = unreadCount > 99 ? '99+' : `${unreadCount}`;
   const { can } = useAccessControl();
   // Dashboard, then the entries chosen on this device (up to 7); the photo stays at the top.
   const deviceEntries = useNavigationBar();
@@ -121,10 +120,7 @@ export function LeftSidebar({
 
   return (
     <>
-      <LazyDashboardNotificationsPanel
-        isOpen={isNotificationsOpen}
-        onClose={() => setIsNotificationsOpen(false)}
-      />
+      <AvvisiSheetHost />
 
       {/* The glass of the bars, the same as the bar of the phone (DESIGN.md §4). */}
       <aside className={`liquid-glass-navigation relative z-50 rounded-[2rem] ${sidebarWidthClass} h-full min-h-0`}>
@@ -208,21 +204,19 @@ export function LeftSidebar({
           <button
             type="button"
             onClick={() => {
-              setIsNotificationsOpen((prev) => !prev);
+              if (isNotificationsOpen) attentionBridge.closeSheet();
+              else attentionBridge.openSheet();
             }}
             className={`relative ${navButtonSizeClass} flex items-center justify-center transition-colors ${
               isNotificationsOpen
                 ? 'liquid-glass-selection text-[color:var(--ui-accent)]'
                 : 'text-[color:var(--ui-text-secondary)] hover:text-[color:var(--ui-text-primary)] hover:bg-[color:var(--ui-fill-tertiary)]'
             }`}
-            aria-label={t('navigation.notifications.open')}
+            aria-label={avvisiLabel}
+            aria-expanded={isNotificationsOpen}
           >
             <Bell size={utilityIconSize} />
-            {unreadCount > 0 ? (
-              <span className="absolute -right-1 -top-1 min-w-[1.15rem] h-[1.15rem] px-1 rounded-full bg-[color:var(--ui-danger)] text-[10px] font-semibold leading-[1.15rem] text-[color:var(--ui-danger-contrast)] text-center shadow-[0_0_0_2px_var(--ui-bg-elevated)]">
-                {badgeValue}
-              </span>
-            ) : null}
+            <AvvisiBadge />
           </button>
         </div>
 

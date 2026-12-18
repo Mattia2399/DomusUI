@@ -216,15 +216,15 @@ export function resolveAutomationFromLocation() {
   return resolveFromLocation(isAutomationNavigationTarget);
 }
 
-export function isAppGalleryNavigationTarget(path: string) {
+export function isIrrigationNavigationTarget(path: string) {
   const target = parseNavigationTarget(path);
   return target
     ? hasSimpleRoute(target, ['irrigation'])
     : false;
 }
 
-export function resolveAppGalleryFromLocation() {
-  return resolveFromLocation(isAppGalleryNavigationTarget);
+export function resolveIrrigationFromLocation() {
+  return resolveFromLocation(isIrrigationNavigationTarget);
 }
 
 export function isRoomsNavigationTarget(path: string) {

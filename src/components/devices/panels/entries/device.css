@@ -64,16 +64,6 @@
 }
 
 /* What the old screens used. */
-.panel-cover-title {
-  margin: 0;
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.panel-cover-title.is-soft {
-  color: var(--control-ink-2);
-  font-weight: 600;
-}
 
 @media (prefers-reduced-motion: reduce) {
   .dv-cover-shut {

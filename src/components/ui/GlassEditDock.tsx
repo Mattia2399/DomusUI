@@ -1,5 +1,5 @@
 import React from 'react';
-import { Copy, Redo2, SlidersHorizontal, Trash2, TriangleAlert, Undo2 } from 'lucide-react';
+import { Copy, Redo2, SlidersHorizontal, Trash2, TriangleAlert, Undo2, X } from 'lucide-react';
 import { useI18n } from '../../i18n/I18nProvider';
 import { GlassConfirmDialog } from './GlassConfirmDialog';
 import './glassEditDock.css';
@@ -32,6 +32,20 @@ export type GlassEditDockProps = {
   onDiscard: () => void;
   /** The card chosen on a phone or a tablet: the pill shows it instead of the changes. */
   selection?: GlassEditDockSelection;
+  /** Cards chosen with their dot for a new group (raggruppa.html): on every screen, before the rest. */
+  pick?: GlassEditDockPick;
+};
+
+export type GlassEditDockPick = {
+  /** "3 card". */
+  label: string;
+  ariaLabel: string;
+  cancelLabel: string;
+  actionLabel: string;
+  /** From two cards. */
+  canAct: boolean;
+  onAct: () => void;
+  onCancel: () => void;
 };
 
 export type GlassEditDockSelection = {
@@ -44,7 +58,7 @@ export type GlassEditDockSelection = {
   onRemove?: () => void;
 };
 
-export function GlassEditDock({ count, history, hasChanges = true, notice, onDiscard, selection }: GlassEditDockProps) {
+export function GlassEditDock({ count, history, hasChanges = true, notice, onDiscard, selection, pick }: GlassEditDockProps) {
   const { t } = useI18n();
   const [asking, setAsking] = React.useState(false);
   // The bin asks with a second touch, as "Togli la card dalla Dashboard" in the panel; another card asks again.
@@ -53,6 +67,21 @@ export function GlassEditDock({ count, history, hasChanges = true, notice, onDis
   const changesLabel = changes === 1
     ? t('dashboard.edit.changes.one')
     : t('dashboard.edit.changes.many', { count: changes });
+  if (pick) {
+    return (
+      <div className="glass-edit-dock-anchor">
+        <div className="glass-edit-dock is-pick liquid-glass-navigation" role="toolbar" aria-label={pick.ariaLabel}>
+          <button type="button" className="glass-edit-dock-icon" aria-label={pick.cancelLabel} title={pick.cancelLabel} onClick={pick.onCancel}>
+            <X aria-hidden="true" />
+          </button>
+          <span className="glass-edit-dock-name" role="status" aria-live="polite">{pick.label}</span>
+          <button type="button" className="glass-edit-dock-act" disabled={!pick.canAct} onClick={pick.onAct}>
+            {pick.actionLabel}
+          </button>
+        </div>
+      </div>
+    );
+  }
   if (selection) {
     const asked = removeAsked === selection.id;
     return (

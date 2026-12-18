@@ -153,7 +153,7 @@ function WidgetCardRendererComponent(props: WidgetCardRendererProps) {
   });
   return (
     <GridV2MeasuredBox widgetId={widget.id} onDisplayMetricsChange={onDisplayMetricsChange}>
-      <React.Suspense fallback={<GlassSkeleton shape="card" className="h-full w-full" />}>
+      <React.Suspense fallback={<GlassSkeleton shape="card" className="is-cell" />}>
         <GridV2DeviceCard {...props} format={format} controlsEnabled={controlsEnabled} />
       </React.Suspense>
     </GridV2MeasuredBox>

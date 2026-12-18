@@ -1,17 +1,49 @@
-/* Notifications use the grouped rows and sheet of centro-attenzione.html. */
+/* The sheet of the bell: «Adesso» above «Notifiche» (centro-notifiche.html, foglio A). */
 .notifications-content {
   display: flex;
   min-width: 0;
   flex-direction: column;
-  gap: 16px;
+  gap: 22px;
+}
+
+.notifications-part {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.notifications-head {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 4px;
+}
+
+.notifications-head h3 {
+  margin: 0;
+  color: var(--ui-text-primary);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
 }
 
 .notifications-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-end;
   gap: 8px;
+  padding: 0 4px;
+}
+
+.notifications-actions .glass-btn {
+  gap: 6px;
+}
+
+.notifications-clear {
+  color: var(--ui-danger);
 }
 
 .notifications-list {

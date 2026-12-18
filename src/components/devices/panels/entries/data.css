@@ -86,13 +86,6 @@
   outline-offset: 2px;
 }
 
-.panel-camera-ptz {
-  display: flex;
-  width: 100%;
-  align-items: center;
-  justify-content: center;
-}
-
 /* A robot: its battery, what it is doing, how far it has gone. */
 .panel-vacuum {
   display: flex;
@@ -398,11 +391,6 @@
   .panel-sensor .dv-pn-note {
     display: none;
   }
-}
-
-.panel-sensor-rows {
-  width: 100%;
-  text-align: left;
 }
 
 /* The events of a day. */

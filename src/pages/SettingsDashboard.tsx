@@ -42,6 +42,8 @@ import {
   serializeSupportDiagnostics,
 } from '../services/supportDiagnostics';
 import SettingsHouseAttentionPage from '../components/settings/SettingsHouseAttentionPage';
+import { useAvvisiPhones } from '../components/settings/useAvvisiPhones';
+import type { ProfileCallApi } from '../services/profileClient';
 import SettingsDevicesPage from '../components/settings/SettingsDevicesPage';
 import SettingsSystemPage from '../components/settings/SettingsSystemPage';
 import { domusUpdateView, isDomusUpdateEntity, runningVersionOf } from '../services/domusUpdate';
@@ -68,6 +70,7 @@ import {
   DEVICE_NAVIGATION_ROUTE,
   DEVICE_SETTINGS_ROUTE,
   isProfileSettingsRoute,
+  PROFILE_ROUTE,
   resolveLegacySettingsRoute,
 } from '../navigation/settingsRoutes';
 import type { DashboardAppearanceMode, DashboardBackgroundPreset } from '../theme/dashboardTheme';
@@ -674,6 +677,12 @@ export default function SettingsDashboard({
   const routePath = navigationRoute?.split(/[?#]/, 1)[0].replace(/\/+$/, '') || '/settings';
   // An old address shows its new page until MainBoard replaces it (resolveLegacySettingsRoute).
   const settingsPath = resolveLegacySettingsRoute(routePath) ?? routePath;
+  // Avvisi e notifiche: the user's phones, the test notification and whether the Allarme reaches the phone.
+  const avvisiPhones = useAvvisiPhones({
+    callApi: onCallApi as ProfileCallApi | undefined,
+    enabled: settingsPath === '/settings/attention' && isConnected && security.runtimeMode === 'real',
+    isAdmin: Boolean(security.user?.isAdmin),
+  });
   const settingsRegistryRevision = useMemo(() => JSON.stringify([
     haAreas.map((area) => [area.area_id, area.name]),
     haDeviceRegistry.map((device) => [device.id, device.areaId]),
@@ -1102,6 +1111,12 @@ export default function SettingsDashboard({
             onReset={resetAttentionPreferences}
             suppressedCount={attentionSuppressions.length}
             onClearSuppressions={clearAttentionSuppressions}
+            phones={avvisiPhones.phones}
+            onOpenPhones={() => navigateTo(`${PROFILE_ROUTE}/devices`)}
+            test={avvisiPhones.test}
+            onTest={() => void avvisiPhones.sendTest()}
+            alarmPhone={avvisiPhones.alarmPhone}
+            onOpenAlarmPhone={security.user?.isAdmin ? () => navigateTo('/security/settings') : undefined}
           />
         )}
       </SettingsDetailShell>

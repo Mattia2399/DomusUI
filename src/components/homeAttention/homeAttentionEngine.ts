@@ -15,7 +15,8 @@ export type HomeAttentionCategory =
   | 'availability'
   | 'battery'
   | 'configuration'
-  | 'energy';
+  | 'energy'
+  | 'irrigation';
 
 export type HomeAttentionSource = 'ha' | 'demo';
 
@@ -86,6 +87,7 @@ const CATEGORY_ORDER: Record<HomeAttentionCategory, number> = {
   battery: 4,
   configuration: 5,
   energy: 6,
+  irrigation: 7,
 };
 
 function normalize(value: unknown) {

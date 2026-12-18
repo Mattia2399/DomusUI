@@ -6,7 +6,8 @@ import React, {
   useState,
 } from 'react';
 
-const NOTIFICATION_TYPES = ['info', 'warning', 'alert'];
+// «resolved»: a thing of «Adesso» that stopped being true (centro-notifiche.html).
+const NOTIFICATION_TYPES = ['info', 'warning', 'alert', 'resolved'];
 const MAX_NOTIFICATIONS = 40;
 
 const NotificationContext = createContext(undefined);

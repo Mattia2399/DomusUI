@@ -42,6 +42,7 @@ import { lockServiceCall, toSecurityModel, type LockCommand } from '../../compon
 import { buildCameraCardModel } from '../../components/widgets/cameraCardModel';
 import type { CameraViewerItem } from '../../components/camera/CameraViewer';
 import type { CameraPtzDirection } from '../../components/camera/CameraPtzJoystick';
+import type { CameraSubscribe } from '../../components/camera/cameraNativeProtocol';
 import type { Widget } from '../../types/dashboardModels';
 import { PageFrame } from '../../components/ui/PageFrame';
 import { PageHeader, PageHeaderButton } from '../../components/ui/PageHeader';
@@ -116,6 +117,7 @@ export type SecurityPageProps = {
   onCallService?: (domain: string, service: string, data: Record<string, unknown>) => Promise<boolean>;
   /** The websocket of Home Assistant: the history for the activity. */
   onCallApi?: SecurityApiCall;
+  onSubscribeApi?: CameraSubscribe;
   onCameraPtzMove?: (entityId: string, direction: CameraPtzDirection) => void;
   onCameraPtzStop?: (entityId: string) => void;
   onNavigate: (path: string) => void;
@@ -139,6 +141,7 @@ export function SecurityPage({
   deviceAuthUser = null,
   onCallService,
   onCallApi,
+  onSubscribeApi,
   onCameraPtzMove,
   onCameraPtzStop,
   onNavigate,
@@ -715,6 +718,7 @@ export function SecurityPage({
             activeEntityId={activeCamera.entityId}
             onActiveEntityChange={setCameraOpen}
             onClose={() => setCameraOpen(null)}
+            nativeApi={onCallApi ? { callApi: onCallApi, subscribeApi: onSubscribeApi, connected: live } : undefined}
             commandsEnabled={live}
             onPtzMove={onCameraPtzMove}
             onPtzStop={onCameraPtzStop}

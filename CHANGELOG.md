@@ -1,5 +1,38 @@
 # Changelog
 
+## 1.6.2-beta.5 - 2026-12-18
+
+### Dashboard
+
+- Card groups: a small tile with a folder of dots, the room name and a short summary (what is on, the temperature, or an alert such as an open window or a device that does not answer). Tapped, it opens in place over two columns with the real cards inside, fully usable; the rest of the screen is blurred.
+- Group: in Edit, each card has a dot in its corner; with two or more chosen, the pill at the bottom shows Group. The new group takes the place of the first card and the name of the room the cards share.
+- One action next to the close button of an open group, chosen in its settings (the one that fits the group is marked as recommended): Brightness, with the same slider as the light card, Turn off everything, or a scene.
+- The old vertical, horizontal and grid stacks open as groups. Nothing is rewritten until the Dashboard is saved again.
+- In Free layout, while editing, an empty space between cards shows as a dashed box with a ×: the × moves the cards below up, and Undo puts them back.
+- The loading placeholder of a small card fits its cell on the phone.
+
+### Alerts and notifications
+
+- One bell, on every page: a number for what needs fixing now and a dot for unread notifications. Its sheet shows Now (the Attention Center, with Snooze and See) and Notifications; an alert that is solved stays as a notification.
+- Settings › Alerts and notifications: show alerts in the app, my phones, send a test notification, and for each kind of alert where it arrives (phone and app, app only, never) and when (battery level, door open for how long).
+
+### Rooms and sensors
+
+- Rooms and the Dashboard use the same sensor card, with the colour of its kind (temperature, humidity, air, light, sound, energy, water, weather, signal) on the icon and on the line.
+
+### Irrigation
+
+- On tablets and desktops the page uses the width: the photo and the zones on the left, Next, Conditions and Water on the right.
+- The App Gallery name is gone: Irrigation has its own route, and old addresses still work.
+
+### Cameras
+
+- Live video uses the native playback of Home Assistant, with the right availability when a camera is idle.
+
+### Performance
+
+- The chart library is no longer loaded: the CPU chart of Settings and the sidebar sparkline use the chart of Domus. About 100 KB less to download.
+
 ## 1.6.2-beta.4 - 2026-12-16
 
 ### Device panels

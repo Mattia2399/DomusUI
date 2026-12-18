@@ -27,7 +27,7 @@ import { ClimateCard } from '../../components/devices/cards/ClimateCard';
 import { climateIsOn, type ClimateAction, type ClimateModel } from '../../components/devices/model/climate';
 import { climateExtraCall, climateExtrasOf, type ClimateExtraAction } from '../../components/devices/model/climateExtras';
 import { panelKindOfDevice } from '../../components/devices/panels/registry';
-import { SensorCard } from '../../components/devices/cards/SensorCard';
+import { GlassSkeleton } from '../../components/ui/GlassSkeleton';
 import { SceneCard } from '../../components/devices/cards/SceneCard';
 import {
   activeSceneOf,
@@ -56,6 +56,7 @@ import { pickRoomPlayer, type MediaAction, type MediaModel } from '../../compone
 import { useAmbientAssetUrl } from '../../theme/ambient/AmbientProvider';
 import type { CameraViewerItem } from '../../components/camera/CameraViewer';
 import { buildCameraCardModel } from '../../components/widgets/cameraCardModel';
+import { useCan } from '../../security/AccessControlProvider';
 import type { Widget } from '../../types/dashboardModels';
 import {
   findBatterySensor,
@@ -146,6 +147,7 @@ import './rooms.css';
 const SettingsHouseStructurePage = React.lazy(() => import('./SettingsHouseStructurePage'));
 // The code sheet of a lock: only when a lock asks for one.
 const GlassCodeSheet = React.lazy(() => import('../../components/ui/GlassCodeSheet'));
+const RoomSensorCard = React.lazy(() => import('./RoomSensorCard'));
 
 /*
  * The Rooms page, on the Rooms board of the design: the head of the room,
@@ -344,6 +346,7 @@ function RoomsPageView({
   const rt = useRoomsTranslations();
   const dt = useDevicesTranslations();
   const demo = runtimeMode === 'demo';
+  const canViewCameras = useCan('security.view');
   // In demo mode RoomsPage gives the data of the demo; otherwise null.
   const fx = demoFixtures;
   const phone = usePhoneLayout();
@@ -522,8 +525,11 @@ function RoomsPageView({
 
   // Security: a lock shows what it was asked until Home Assistant says it moved.
   const securityIds = React.useMemo(
-    () => Object.keys(states).filter((entityId) => securityKindOf(entityId, states[entityId]) !== null),
-    [states],
+    () => Object.keys(states).filter((entityId) => {
+      const kind = securityKindOf(entityId, states[entityId]);
+      return kind !== null && (kind !== 'camera' || demo || canViewCameras);
+    }),
+    [states, demo, canViewCameras],
   );
   const [lockPending, setLockPending] = React.useState<Record<string, { lock: LockState; from: string; at: number | null }>>({});
   const demoLockTimers = React.useRef(new Map<string, number[]>());
@@ -1154,19 +1160,26 @@ function RoomsPageView({
       onSelect={context.onSelect}
     />
   );
-  const renderSensor = (item: RoomSensorItem, context: { editing: boolean; selected: boolean; onSelect: () => void }) => (
-    <SensorCard
-      model={item.model}
-      history={roomSensorHistory.points[item.id] ?? []}
-      historyLoading={roomSensorHistory.loading && !(item.id in roomSensorHistory.points)}
-      format="U×3"
-      editing={context.editing}
-      selected={context.selected}
-      hiddenItem={item.hidden}
-      onOpenPanel={() => setPanel({ kind: 'sensors', id: item.id })}
-      onSelect={context.onSelect}
-    />
-  );
+  // The same sensor card as the Dashboard (SensorFamilyCard), so a sensor looks alike in both.
+  const renderSensor = (item: RoomSensorItem, context: { editing: boolean; selected: boolean; onSelect: () => void }) => {
+    return (
+      <React.Suspense fallback={<GlassSkeleton shape="card" className="h-full w-full" />}>
+        <RoomSensorCard
+          entityId={item.model.entityId}
+          entity={states[item.model.entityId]}
+          name={item.model.name}
+          battery={item.model.battery}
+          history={roomSensorHistory.points[item.id] ?? []}
+          format="U×3"
+          editing={context.editing}
+          selected={context.selected}
+          hiddenItem={item.hidden}
+          onOpen={() => setPanel({ kind: 'sensors', id: item.id })}
+          onSelect={context.onSelect}
+        />
+      </React.Suspense>
+    );
+  };
   const confirmDevice = confirmOffId ? devices.modelOf(confirmOffId) : null;
 
   const pictureOf = (entityId: string) => roomCameras.find((camera) => camera.entityId === entityId)?.snapshotUrl ?? null;
@@ -1185,8 +1198,8 @@ function RoomsPageView({
   const panelSecurity = panel?.kind === 'security' ? securityModelOf(panel.id) ?? null : null;
   const panelCamera = cameraOpenId ? roomCameras.find((camera) => camera.entityId === cameraOpenId) ?? null : null;
   const panelServices = React.useMemo(
-    () => (onCallApi && onCallService ? { callApi: onCallApi as PanelApiCall, callService: onCallService, houseConnected: haConnected && !demo } : null),
-    [onCallApi, onCallService, haConnected, demo],
+    () => (onCallApi && onCallService ? { callApi: onCallApi as PanelApiCall, subscribeApi: onSubscribeApi, callService: onCallService, houseConnected: haConnected && !demo } : null),
+    [onCallApi, onSubscribeApi, onCallService, haConnected, demo],
   );
   // The states all panels share, with the entity behind the panel.
   const withLive = (entityId: string, render: (live: PanelLive, stale: boolean) => React.ReactNode) => (

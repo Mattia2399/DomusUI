@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  Layers,
   Activity,
   Blinds,
   Bot,
@@ -28,7 +29,6 @@ import type { HaEntityRegistryEntry } from '../../services/haRegistryPresentatio
 import type { DashboardHouseContext } from '../../services/dashboardHouseContext';
 import type { MockEntityStateMap } from '../../types/ha';
 import { SECTION_CATALOG, WIDGET_CATALOG, type SectionKind, type WidgetKind } from '../../types/dashboardModels';
-import { isLegacyStackKind, LEGACY_STACKS_READ_ONLY } from '../dashboard/legacyStacks';
 import { EntityPicker } from '../editor/EntityPicker';
 import { GlassButton } from '../ui/GlassButton';
 import { GlassList } from '../ui/GlassList';
@@ -76,6 +76,7 @@ const SECTION_META: Partial<Record<SectionKind, { label: TranslationKey; descrip
   greeting: { label: 'home.catalog.section.greeting', description: 'home.catalog.description.greeting', icon: Type },
   weather: { label: 'home.catalog.section.weather', description: 'home.catalog.description.weather', icon: CloudSun },
   scenes: { label: 'home.catalog.section.scenes', description: 'home.catalog.description.scenes', icon: Sparkles },
+  group: { label: 'home.catalog.section.group', description: 'home.catalog.description.group', icon: Layers },
 };
 
 export type AddPanelProps = {
@@ -112,7 +113,7 @@ export default function AddPanel(props: AddPanelProps) {
   };
 
   const sectionKinds = SECTION_CATALOG.map((item) => item.kind).filter(
-    (of) => SECTION_META[of] && !(LEGACY_STACKS_READ_ONLY && isLegacyStackKind(of)),
+    (of) => SECTION_META[of],
   );
 
   const head = (title: string, back?: () => void) => (

@@ -156,7 +156,7 @@ export type IrrigationTodayFact = {
 export function IrrigationTodayFacts({ facts }: { facts: IrrigationTodayFact[] }) {
   if (!facts.length) return null;
   return (
-    <div data-testid="irrigation-today-facts" className="irr-facts" data-count={facts.length}>
+    <div data-testid="irrigation-today-facts" className="irr-facts irr-narrow-only" data-count={facts.length}>
       {facts.map(({ id, icon: Icon, label, value, detail, rain, onOpen }) => (
         <button key={id} type="button" onClick={onOpen} disabled={!onOpen} className="irr-fact page-glass">
           <span className="irr-fact-label">
@@ -172,6 +172,69 @@ export function IrrigationTodayFacts({ facts }: { facts: IrrigationTodayFact[] }
         </button>
       ))}
     </div>
+  );
+}
+
+/** Wide screens (variant A): Meteo and Terreno as a list in the column at the right. */
+export function IrrigationTodayConditions({ facts }: { facts: IrrigationTodayFact[] }) {
+  const { t } = useI18n();
+  const rows = facts.filter((fact) => fact.id !== 'water');
+  if (!rows.length) return null;
+  return (
+    <GlassList title={t('irrigation.today.conditions')} className="irr-wide-only irr-conditions">
+      {rows.map(({ id, icon: Icon, label, value, detail, rain, onOpen }) => (
+        <GlassListRow
+          key={id}
+          title={label}
+          note={detail}
+          icon={<Icon size={17} strokeWidth={2} aria-hidden="true" />}
+          tone="irrigation"
+          value={value === null
+            ? <b className="irr-fact-wait glass-skeleton-bone" aria-hidden="true" />
+            : <b className={rain ? 'irr-condition-value is-rain' : 'irr-condition-value'}>{value}</b>}
+          onPress={onOpen}
+        />
+      ))}
+    </GlassList>
+  );
+}
+
+/** Wide screens (variant A): the water of the period with its bars, the way to Consumi. */
+export function IrrigationTodayWater({ fact, points, comparison, onOpen }: {
+  fact: IrrigationTodayFact | undefined;
+  points: { key: string; label: string; value: number }[];
+  comparison: string | null;
+  onOpen: () => void;
+}) {
+  const { t } = useI18n();
+  if (!fact) return null;
+  const max = Math.max(1, ...points.map((point) => point.value)) * 1.12;
+  return (
+    <section className="page-section irr-wide-only" aria-labelledby="irrigation-water-title">
+      <div className="glass-list-head">
+        <h2 id="irrigation-water-title" className="glass-list-title">{fact.label}</h2>
+        <button type="button" className="glass-list-more" onClick={onOpen}>
+          {t('navigation.consumption')}
+          <ChevronRight size={17} strokeWidth={2.4} aria-hidden="true" />
+        </button>
+      </div>
+      <button type="button" className="irr-water page-glass" onClick={onOpen}>
+        <span className="irr-water-head">
+          {fact.value === null ? <b className="irr-fact-wait glass-skeleton-bone" aria-hidden="true" /> : <b>{fact.value}</b>}
+          <small>{[fact.detail, comparison].filter(Boolean).join(' · ')}</small>
+        </span>
+        {fact.value !== null && points.length ? (
+          <span className="irr-water-chart" aria-hidden="true">
+            {points.map((point, index) => (
+              <span key={point.key} className="irr-water-bar">
+                <span><i className={index === points.length - 1 ? 'is-last' : undefined} style={{ height: `${Math.max(3, (point.value / max) * 100)}%` }} /></span>
+                <small>{point.label}</small>
+              </span>
+            ))}
+          </span>
+        ) : null}
+      </button>
+    </section>
   );
 }
 

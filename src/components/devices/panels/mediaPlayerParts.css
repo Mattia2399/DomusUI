@@ -225,6 +225,14 @@ button.panel-media-item,
   font-weight: 600;
 }
 
+/* The name of the open folder, with ‹ to go back one: as big as the title it takes the place of. */
+.panel-media-crumb.is-title {
+  margin-left: -4px;
+  color: var(--control-ink);
+  font-size: 15px;
+  font-weight: 700;
+}
+
 .panel-media-wait {
   display: flex;
   justify-content: center;

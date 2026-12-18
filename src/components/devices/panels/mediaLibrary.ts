@@ -14,6 +14,8 @@ export type MediaBrowseItem = {
   title: string;
   /** "Playlist", "Album", ... as Home Assistant names the class; null when it says nothing useful. */
   kind: string | null;
+  /** For a folder: the class of what it holds ("playlist", "artist"...), to draw it when it has no cover. */
+  contents: string | null;
   thumbnail: string | null;
   canPlay: boolean;
   canExpand: boolean;
@@ -24,6 +26,7 @@ export type MediaBrowseLevel = { id: string | null; type: string | null; title: 
 type BrowseResponse = {
   title?: unknown;
   media_class?: unknown;
+  children_media_class?: unknown;
   media_content_id?: unknown;
   media_content_type?: unknown;
   can_play?: unknown;
@@ -51,6 +54,7 @@ function itemOf(raw: BrowseResponse): MediaBrowseItem | null {
     type,
     title,
     kind: kind && kind !== 'directory' && kind !== 'app' ? kind : null,
+    contents: text(raw.children_media_class),
     thumbnail: usableThumbnail(raw.thumbnail),
     canPlay: raw.can_play === true,
     canExpand: raw.can_expand === true,
@@ -97,11 +101,23 @@ export function useMediaBrowse(services: PanelServices | null, model: MediaModel
         return;
       }
       const level = browseLevelOf(response, title);
+      // A top that holds only one folder (one service, say Spotify) is a step for nothing: open that folder in its place.
+      const only = level.items.length === 1 ? level.items[0] : null;
+      if (replace && only && only.canExpand && !only.canPlay) {
+        void load({ id: only.id, type: only.type }, rootTitle, true);
+        return;
+      }
       setLevels((current) => (replace ? [level] : [...current, level]));
       setState({ status: 'ready', value: null });
     },
-    [services, model.entityId],
+    [services, model.entityId, rootTitle],
   );
+
+  const back = React.useCallback(() => {
+    asked.current += 1;
+    setState({ status: 'ready', value: null });
+    setLevels((current) => current.slice(0, -1));
+  }, []);
 
   React.useEffect(() => {
     if (!open || levels.length > 0) return;
@@ -120,11 +136,7 @@ export function useMediaBrowse(services: PanelServices | null, model: MediaModel
     loading: state.status === 'loading',
     failed: state.status === 'error',
     openItem: (item: MediaBrowseItem) => void load({ id: item.id, type: item.type }, item.title, false),
-    back: () => {
-      asked.current += 1;
-      setState({ status: 'ready', value: null });
-      setLevels((current) => current.slice(0, -1));
-    },
+    back,
     retry: () => {
       const last = levels[levels.length - 1];
       void load(last && last.id && last.type ? { id: last.id, type: last.type } : null, last?.title ?? rootTitle, levels.length <= 1);

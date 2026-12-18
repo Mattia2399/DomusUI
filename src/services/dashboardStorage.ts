@@ -1,3 +1,4 @@
+import { restoreRetiredDashboardContainers } from './retiredDashboardSections';
 import type { DashboardSection, GridItem, SectionKind, Widget, WidgetKind } from '../types/dashboardModels';
 import type {
   DashboardResponsiveLayouts,
@@ -47,6 +48,7 @@ const VALID_SECTION_KINDS: SectionKind[] = [
   'greeting',
   'weather',
   'scenes',
+  'group',
   'stack-vertical',
   'stack-horizontal',
   'stack-grid',
@@ -1162,7 +1164,11 @@ export function hasSavedDashboardLayout(runtimeMode: DashboardRuntimeMode): bool
   return window.localStorage.getItem(getDashboardLayoutStorageKey(runtimeMode)) !== null;
 }
 
-export function loadDashboardLayout(runtimeMode: DashboardRuntimeMode = 'real'): {
+export function loadDashboardLayout(runtimeMode: DashboardRuntimeMode = 'real') {
+  return restoreRetiredDashboardContainers(readDashboardLayout(runtimeMode));
+}
+
+function readDashboardLayout(runtimeMode: DashboardRuntimeMode): {
   sections: DashboardSection[];
   widgets: Widget[];
   widgetTypeLayoutOverrides: WidgetTypeLayoutOverrides;

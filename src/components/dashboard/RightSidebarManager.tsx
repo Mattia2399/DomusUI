@@ -535,6 +535,8 @@ type RightSidebarManagerProps = {
   weatherSize?: SectionEditorProps['weatherSize'];
   onRemoveSelectedWidget: () => void;
   onRemoveSection: (id: string) => void;
+  /** The cards of the selected group and their moves (roadmap 44). */
+  sectionGroup?: SectionEditorProps['group'];
 };
 
 
@@ -614,6 +616,7 @@ export function RightSidebarManager({
   weatherSize,
   onRemoveSelectedWidget,
   onRemoveSection,
+  sectionGroup,
 }: RightSidebarManagerProps) {
   const { locale, t } = useI18n();
   const bt = (value: string) => translateBuilderDetail(locale, value);
@@ -955,49 +958,13 @@ export function RightSidebarManager({
     );
   }
 
-  const isPanelSection = selectedSection?.kind === 'greeting' || selectedSection?.kind === 'weather' || selectedSection?.kind === 'scenes';
+  const isPanelSection = selectedSection?.kind === 'greeting' || selectedSection?.kind === 'weather' || selectedSection?.kind === 'scenes' || selectedSection?.kind === 'group';
   const greetingDefaults = selectedSection?.kind === 'greeting' ? getGreetingDefaults(state) : null;
-  const isStackGridSection = selectedSection?.kind === 'stack-grid';
   const activeCanvasCols = Math.max(1, Math.round(GRID_ENGINE_COLS[activeGridBreakpoint] ?? 1));
-  const stackColumnOptionMax = activeCanvasCols;
-  const stackManualColumnOptions = Array.from({ length: stackColumnOptionMax - STACK_SECTION_MIN_COLUMNS + 1 }, (_, index) => {
-    const option = STACK_SECTION_MIN_COLUMNS + index;
-    return {
-      id: String(option),
-      name: `${option} ${bt('colonne')}`,
-    };
-  });
-  const stackColumnsAutoMode = isStackGridSection && selectedSection?.stackColumnsMode !== 'manual';
-  const stackCanvasColumnOptions = isStackGridSection
-    ? [
-        {
-          id: 'auto',
-          name: bt('Auto (da contenuto)'),
-        },
-        ...stackManualColumnOptions,
-      ]
-    : stackManualColumnOptions;
   const stackShowBackground = selectedSection?.stackShowBackground ?? true;
   const stackShowBorder = selectedSection?.stackShowBorder ?? true;
   const stackShowHeader = selectedSection?.stackShowHeader ?? true;
   const stackUseFavoritesGrid = selectedSection?.stackUseFavoritesGrid ?? false;
-  const isFavoritesGridTitleLocked = isStackGridSection && stackUseFavoritesGrid;
-  const stackCanvasColumns =
-    selectedSection?.kind === 'stack-vertical' || !selectedSection
-      ? 1
-      : Math.max(
-          STACK_SECTION_MIN_COLUMNS,
-          Math.min(
-            stackColumnOptionMax,
-            Math.round(selectedSection.stackColumns ?? selectedSection.layout.w),
-          ),
-        );
-  const stackCanvasColumnSelectionId =
-    selectedSection?.kind === 'stack-vertical' || !selectedSection
-      ? '1'
-      : stackColumnsAutoMode
-        ? 'auto'
-        : String(stackCanvasColumns);
   const layoutEditorCols = activeCanvasCols;
   const selectedWidgetTypeLayoutSpan = selectedWidget
     ? resolveWidgetTypeLayoutSpan(selectedWidget.kind, activeGridBreakpoint, widgetTypeLayoutOverrides)
@@ -1698,192 +1665,11 @@ export function RightSidebarManager({
             haEntityIds={haEntityIds}
             onUpdateSection={onUpdateSection}
             weatherSize={weatherSize}
+            group={sectionGroup}
             onRemove={() => onRemoveSection(selectedSection.id)}
             onDone={onCloseContextSidebar}
           />
         </React.Suspense>
-      ) : selectedSection ? (
-        <div className="flex-1 mt-5 flex flex-col min-h-0">
-          {/* Only the suspended stacks still use this block, until they come back as Groups. */}
-          {selectedSection.kind === 'stack-vertical' ||
-            selectedSection.kind === 'stack-horizontal' ||
-            selectedSection.kind === 'stack-grid' ? (
-            <>
-              <div className="space-y-4 overflow-y-auto glass-scrollbar pr-1">
-                <label className="block">
-                  <p className={BUILDER_LABEL_CLASS}>{bt('Titolo')}</p>
-                  <input
-                    value={isFavoritesGridTitleLocked ? FAVORITES_GRID_TITLE : selectedSection.title ?? ''}
-                    onChange={(event) => {
-                      if (isFavoritesGridTitleLocked) {
-                        return;
-                      }
-                      onUpdateSection(selectedSection.id, (section) => ({
-                        ...section,
-                        title: event.target.value,
-                      }));
-                    }}
-                    disabled={isFavoritesGridTitleLocked}
-                    placeholder="Stack"
-                    className={`w-full rounded-xl border px-3 py-2.5 text-sm outline-none focus:border-blue-300/60 ${
-                      isFavoritesGridTitleLocked
-                        ? 'cursor-not-allowed border-emerald-300/25 bg-emerald-500/10 text-emerald-100/80'
-                        : 'border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] text-[color:var(--ui-text-primary)]'
-                    }`}
-                  />
-                </label>
-                {selectedSection.kind !== 'stack-vertical' ? (
-                  <label className="block">
-                    <p className={BUILDER_LABEL_CLASS}>{bt('Colonne')}</p>
-                    <GlassDropdown
-                      options={stackCanvasColumnOptions}
-                      selected={findDropdownOption(stackCanvasColumnOptions, stackCanvasColumnSelectionId)}
-                      onChange={(option) => {
-                        if (selectedSection.kind === 'stack-grid' && option.id === 'auto') {
-                          onUpdateSection(selectedSection.id, (section) => ({
-                            ...section,
-                            stackColumnsMode: 'auto',
-                          }));
-                          return;
-                        }
-                        const requestedCols = Math.max(
-                          STACK_SECTION_MIN_COLUMNS,
-                          Math.min(stackColumnOptionMax, Math.round(Number(option.id) || STACK_SECTION_MIN_COLUMNS)),
-                        );
-                        onUpdateSection(selectedSection.id, (section) => {
-                          const safeW = Math.max(
-                            STACK_SECTION_MIN_COLUMNS,
-                            Math.min(stackColumnOptionMax, requestedCols),
-                          );
-                          const maxX = Math.max(0, ROOT_CANVAS_COLS - safeW);
-                          return {
-                            ...section,
-                            stackColumns: safeW,
-                            ...(section.kind === 'stack-grid'
-                              ? {
-                                  stackColumnsMode: 'manual' as const,
-                                }
-                              : {}),
-                            layout: {
-                              ...section.layout,
-                              w: safeW,
-                              x: Math.min(section.layout.x, maxX),
-                            },
-                          };
-                        });
-                      }}
-                    />
-                    <p className="mt-2 text-[11px] text-[color:var(--ui-text-secondary)]">
-                      {selectedSection.kind === 'stack-grid'
-                        ? stackColumnsAutoMode
-                          ? bt('Auto: la larghezza viene calcolata dalle card interne.')
-                          : bt('Manuale: imposta quante colonne canvas deve occupare lo stack.')
-                        : t('builder.stackColumns')}
-                    </p>
-                  </label>
-                ) : null}
-                <div className="grid grid-cols-2 gap-3">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onUpdateSection(selectedSection.id, (section) => ({
-                        ...section,
-                        stackShowHeader: !(section.stackShowHeader ?? true),
-                      }))
-                    }
-                    className={`rounded-xl border px-3 py-2 text-xs uppercase tracking-[0.16em] transition-colors ${
-                      stackShowHeader
-                        ? 'liquid-glass-selection border-[color:var(--ui-border-strong)]'
-                        : 'border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] text-[color:var(--ui-text-secondary)] hover:bg-[color:var(--ui-fill-secondary)]'
-                    }`}
-                  >
-                    Header
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onUpdateSection(selectedSection.id, (section) => ({
-                        ...section,
-                        stackShowBackground: !(section.stackShowBackground ?? true),
-                      }))
-                    }
-                    className={`rounded-xl border px-3 py-2 text-xs uppercase tracking-[0.16em] transition-colors ${
-                      stackShowBackground
-                        ? 'liquid-glass-selection border-[color:var(--ui-border-strong)]'
-                        : 'border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] text-[color:var(--ui-text-secondary)] hover:bg-[color:var(--ui-fill-secondary)]'
-                    }`}
-                  >
-                    Background
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onUpdateSection(selectedSection.id, (section) => ({
-                        ...section,
-                        stackShowBorder: !(section.stackShowBorder ?? true),
-                      }))
-                    }
-                    className={`rounded-xl border px-3 py-2 text-xs uppercase tracking-[0.16em] transition-colors ${
-                      stackShowBorder
-                        ? 'liquid-glass-selection border-[color:var(--ui-border-strong)]'
-                        : 'border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] text-[color:var(--ui-text-secondary)] hover:bg-[color:var(--ui-fill-secondary)]'
-                    }`}
-                  >
-                    Border
-                  </button>
-                  {selectedSection.kind === 'stack-grid' ? (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onUpdateSection(selectedSection.id, (section) => {
-                          const nextUseFavoritesGrid = !(section.stackUseFavoritesGrid ?? false);
-                          return {
-                            ...section,
-                            stackUseFavoritesGrid: nextUseFavoritesGrid,
-                            ...(nextUseFavoritesGrid ? { title: FAVORITES_GRID_TITLE } : {}),
-                          };
-                        })
-                      }
-                      className={`col-span-2 rounded-xl border px-3 py-2 text-xs uppercase tracking-[0.16em] transition-colors ${
-                        stackUseFavoritesGrid
-                          ? 'border-emerald-300/40 bg-emerald-500/20 text-emerald-100'
-                          : 'border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] text-[color:var(--ui-text-secondary)] hover:bg-[color:var(--ui-fill-secondary)]'
-                      }`}
-                    >
-                      Usa come grid preferiti
-                    </button>
-                  ) : null}
-                </div>
-                {selectedSection.kind === 'stack-grid' ? (
-                  <p className="text-[11px] text-[color:var(--ui-text-tertiary)]">
-                    Crea una vista automatica delle entita con label Home Assistant "preferiti/favorites", senza spostare le card gia presenti nel canvas.
-                  </p>
-                ) : null}
-                <p className="text-[11px] text-[color:var(--ui-text-tertiary)]">
-                  {selectedSection.kind === 'stack-vertical'
-                    ? bt('Stack verticale con una sola colonna.')
-                    : selectedSection.kind === 'stack-horizontal'
-                      ? bt('Stack orizzontale: usa la griglia derivata dal canvas.')
-                      : stackColumnsAutoMode
-                        ? bt('Stack a griglia: larghezza automatica derivata dalle card interne.')
-                        : bt('Stack a griglia: larghezza manuale impostata dal pannello.')}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => onRemoveSection(selectedSection.id)}
-                className="mt-4 inline-flex items-center justify-center gap-2 rounded-xl border border-rose-300/45 bg-rose-500/16 px-4 py-2.5 text-sm font-semibold text-rose-100 hover:bg-rose-500/26"
-              >
-                <X size={16} />
-                {t('builder.removeStack')}
-              </button>
-            </>
-          ) : (
-            <div className="dashboard-content-surface-soft flex flex-1 items-center justify-center rounded-2xl border-dashed p-6 text-center">
-              <p className="text-sm text-[color:var(--ui-text-secondary)]">{bt('Questa sezione non e configurabile.')}</p>
-            </div>
-          )}
-        </div>
       ) : (
         <React.Suspense
           fallback={<GlassSkeleton shape="rows" className={`${isCompactViewport ? 'mt-3' : 'mt-5'} min-h-0 flex-1`} />}

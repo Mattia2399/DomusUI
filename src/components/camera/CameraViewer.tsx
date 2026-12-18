@@ -18,6 +18,12 @@ import clsx from 'clsx';
 import GlassModal from '../ui/GlassModal';
 import CameraPtzJoystick, { type CameraPtzDirection } from './CameraPtzJoystick';
 import { useI18n } from '../../i18n/I18nProvider';
+import { useAmbientAssetUrl } from '../../theme/ambient/AmbientProvider';
+import { useCan, useAccessControl } from '../../security/AccessControlProvider';
+import { DEMO_ACCESS } from '../../security/accessControl';
+import { usePanelServices } from '../devices/panels/panelServicesContext';
+import type { CameraNativeApi, CameraPlaybackFailure } from './cameraNativeProtocol';
+const NativeCameraVideo = React.lazy(() => import('./NativeCameraVideo'));
 
 export type CameraViewerItem = {
   entityId: string;
@@ -39,6 +45,7 @@ type CameraViewerProps = {
   onActiveEntityChange: (entityId: string) => void;
   onClose: () => void;
   commandsEnabled?: boolean;
+  nativeApi?: CameraNativeApi;
   onPtzMove?: (entityId: string, direction: CameraPtzDirection) => void;
   onPtzStop?: (entityId: string) => void;
 };
@@ -60,18 +67,39 @@ export function CameraViewer({
   onActiveEntityChange,
   onClose,
   commandsEnabled = true,
+  nativeApi,
   onPtzMove,
   onPtzStop,
 }: CameraViewerProps) {
   const { t, locale } = useI18n();
+  const resolveAssetUrl = useAmbientAssetUrl();
+  const canRead = useCan('security.view');
+  const access = useAccessControl();
+  const services = usePanelServices();
+  const isDemo = services?.houseDemo === true || access.profile === DEMO_ACCESS.profile;
+  const api = useMemo(() => isDemo ? undefined : nativeApi ?? (services ? { callApi: services.callApi, subscribeApi: services.subscribeApi, connected: services.houseConnected !== false } : undefined),
+    [isDemo, nativeApi?.callApi, nativeApi?.subscribeApi, nativeApi?.connected, services]);
+  useEffect(() => {
+    if (!isOpen || isDemo || api?.connected === false) return;
+    const refresh = () => access.refresh();
+    const visible = () => { if (document.visibilityState === 'visible') refresh(); };
+    window.addEventListener('focus', refresh); document.addEventListener('visibilitychange', visible);
+    return () => { window.removeEventListener('focus', refresh); document.removeEventListener('visibilitychange', visible); };
+  }, [isOpen, isDemo, api?.connected, access.refresh]);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const imageRef = useRef<HTMLImageElement | null>(null);
   const [isPaused, setIsPaused] = useState(false);
   const [isMuted, setIsMuted] = useState(true);
   const [isPtzVisible, setIsPtzVisible] = useState(false);
   const [activePtzDirection, setActivePtzDirection] = useState<CameraPtzDirection | null>(null);
   const [streamFailed, setStreamFailed] = useState(false);
   const [snapshotFailed, setSnapshotFailed] = useState(false);
+  const [accessDenied, setAccessDenied] = useState(false);
+  const [authUnverified, setAuthUnverified] = useState(false);
+  const [hasFrame, setHasFrame] = useState(false);
+  const [nativeFailed, setNativeFailed] = useState(false);
+  const snapshotRequestRef = useRef<AbortController | null>(null);
   const [refreshNonce, setRefreshNonce] = useState(0);
   const [feedback, setFeedback] = useState('');
   const [isSnapshotBusy, setIsSnapshotBusy] = useState(false);
@@ -91,14 +119,27 @@ export function CameraViewer({
     activeCamera?.supportsPtz && commandsEnabled && onPtzMove && onPtzStop && !activeCamera.isOffline,
   );
   const canUseAudio = Boolean(activeCamera?.videoUrl && activeCamera.supportsAudio);
-  const activeVideoUrl = !isPaused ? appendRefreshKey(activeCamera?.videoUrl, refreshNonce) : undefined;
-  const activeStreamUrl = !isPaused && !streamFailed
-    ? appendRefreshKey(activeCamera?.streamUrl, refreshNonce)
+  const enabled = isOpen && canRead && !accessDenied && !authUnverified && api?.connected !== false && activeCamera && !activeCamera.isOffline;
+  const nativeActive = Boolean(enabled && api && !nativeFailed && (activeCamera?.streamUrl || activeCamera?.snapshotUrl));
+  const mediaUrl = (value: string) => {
+    const resolved = resolveAssetUrl(value);
+    if (!isDemo || !resolved) return resolved;
+    if (/^data:(?:image|video)\//i.test(resolved)) return resolved;
+    try {
+      const url = new URL(resolved, window.location.origin);
+      return url.origin === window.location.origin && (url.protocol === 'blob:' || /^\/(?:demo|images|assets)\//.test(url.pathname)) ? url.href : undefined;
+    } catch { return undefined; }
+  };
+  const snapshotUrl = enabled && activeCamera.snapshotUrl ? mediaUrl(activeCamera.snapshotUrl) : undefined;
+  const activeVideoUrl = enabled && !isPaused && !streamFailed && activeCamera.videoUrl
+    ? appendRefreshKey(mediaUrl(activeCamera.videoUrl), refreshNonce) : undefined;
+  const activeStreamUrl = enabled && !isPaused && !streamFailed && activeCamera.streamUrl
+    ? appendRefreshKey(mediaUrl(activeCamera.streamUrl), refreshNonce)
     : undefined;
   const activeSnapshotUrl = !snapshotFailed
-    ? appendRefreshKey(activeCamera?.snapshotUrl, refreshNonce)
+    ? appendRefreshKey(snapshotUrl, refreshNonce)
     : undefined;
-  const visualUrl = activeVideoUrl ?? activeStreamUrl ?? activeSnapshotUrl;
+  const visualUrl = nativeActive ? undefined : activeVideoUrl ?? activeStreamUrl ?? activeSnapshotUrl;
 
   useEffect(() => {
     setIsPaused(false);
@@ -107,9 +148,74 @@ export function CameraViewer({
     setActivePtzDirection(null);
     setStreamFailed(false);
     setSnapshotFailed(false);
+    setAccessDenied(false);
+    setAuthUnverified(false);
+    setHasFrame(false);
+    setNativeFailed(false);
+    setIsSnapshotBusy(false);
     setRefreshNonce(0);
     setFeedback('');
-  }, [activeCamera?.entityId]);
+    return () => snapshotRequestRef.current?.abort();
+  }, [isOpen, activeCamera?.entityId]);
+
+  useEffect(() => {
+    // Transport recovery never clears an authorization denial.
+    if (accessDenied || authUnverified) return;
+    setStreamFailed(false); setSnapshotFailed(false); setNativeFailed(false);
+  }, [activeCamera?.streamUrl, activeCamera?.snapshotUrl, activeCamera?.videoUrl, activeCamera?.isOffline, canRead, api?.connected, accessDenied, authUnverified]);
+
+  useEffect(() => {
+    // A new server-resolved positive profile, not an entity/token update.
+    if (!access.can('security.view')) return;
+    setAccessDenied(false); setAuthUnverified(false); setNativeFailed(false); setStreamFailed(false); setSnapshotFailed(false);
+  }, [access.profile]);
+
+  useEffect(() => setHasFrame(false), [visualUrl, nativeActive]);
+  useEffect(() => {
+    if (!enabled) { snapshotRequestRef.current?.abort(); setHasFrame(false); }
+  }, [Boolean(enabled)]);
+
+  useEffect(() => {
+    if (!isOpen || nativeActive || !visualUrl || hasFrame) return;
+    const timer = window.setTimeout(() => {
+      if (activeVideoUrl || activeStreamUrl) setStreamFailed(true);
+      else setSnapshotFailed(true);
+    }, 45_000);
+    return () => window.clearTimeout(timer);
+  }, [isOpen, nativeActive, visualUrl, hasFrame, activeStreamUrl, activeVideoUrl]);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (video && activeVideoUrl) video.setAttribute('src', activeVideoUrl);
+    return () => {
+      if (!video) return;
+      video.pause();
+      video.removeAttribute('src');
+      video.load();
+    };
+  }, [activeVideoUrl]);
+
+  // GlassModal keeps its last children during the exit animation. Release the
+  // MJPEG connection immediately, including when reopening before exit ends.
+  useEffect(() => {
+    const image = imageRef.current;
+    if (image && visualUrl && isOpen) image.setAttribute('src', visualUrl);
+    return () => image?.removeAttribute('src');
+  }, [visualUrl, isOpen]);
+
+  // An img error does not expose its HTTP status. Once both visuals failed,
+  // inspect the same authorized snapshot once; never retry the stream in a loop.
+  // Cross-origin fetch may be blocked by CORS: keep the generic player error then.
+  useEffect(() => {
+    if (isDemo || !snapshotFailed || !snapshotUrl || accessDenied) return;
+    const controller = new AbortController();
+    void fetch(appendRefreshKey(snapshotUrl, refreshNonce) ?? snapshotUrl, { cache: 'no-store', signal: controller.signal })
+      .then((response) => {
+        if (!controller.signal.aborted) setAccessDenied(response.status === 401 || response.status === 403);
+        void response.body?.cancel().catch(() => undefined);
+      }).catch(() => undefined);
+    return () => controller.abort();
+  }, [isDemo, snapshotFailed, snapshotUrl, refreshNonce, accessDenied]);
 
   useEffect(() => {
     if (!feedback || typeof window === 'undefined') return undefined;
@@ -153,6 +259,10 @@ export function CameraViewer({
   const refreshVisual = () => {
     setStreamFailed(false);
     setSnapshotFailed(false);
+    setAccessDenied(false);
+    setAuthUnverified(false);
+    setHasFrame(false);
+    setNativeFailed(false);
     setRefreshNonce(Date.now());
     setFeedback(t('camera.viewer.refreshed'));
   };
@@ -169,16 +279,24 @@ export function CameraViewer({
   };
 
   const downloadSnapshot = async () => {
-    const url = activeCamera?.snapshotUrl ?? activeCamera?.streamUrl;
+    const url = snapshotUrl;
     if (!url || !activeCamera || isSnapshotBusy) {
       setFeedback(t('camera.viewer.snapshotUnavailable'));
       return;
     }
     setIsSnapshotBusy(true);
+    const controller = new AbortController();
+    snapshotRequestRef.current = controller;
     try {
-      const response = await fetch(appendRefreshKey(url, Date.now()) ?? url, { cache: 'no-store' });
+      const response = await fetch(appendRefreshKey(url, Date.now()) ?? url, { cache: 'no-store', signal: controller.signal });
+      if (response.status === 401 || response.status === 403) {
+        void response.body?.cancel().catch(() => undefined);
+        setFeedback(t('camera.viewer.accessDenied'));
+        return;
+      }
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const blob = await response.blob();
+      if (controller.signal.aborted) return;
       const objectUrl = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = objectUrl;
@@ -188,9 +306,12 @@ export function CameraViewer({
       URL.revokeObjectURL(objectUrl);
       setFeedback(t('camera.viewer.snapshotSaved'));
     } catch {
-      setFeedback(t('camera.viewer.snapshotUnavailable'));
+      if (!controller.signal.aborted) setFeedback(t('camera.viewer.snapshotUnavailable'));
     } finally {
-      setIsSnapshotBusy(false);
+      if (snapshotRequestRef.current === controller) {
+        snapshotRequestRef.current = null;
+        setIsSnapshotBusy(false);
+      }
     }
   };
 
@@ -206,7 +327,12 @@ export function CameraViewer({
     onPtzMove?.(activeCamera.entityId, direction);
   };
 
-  const isLive = Boolean(activeCamera && !activeCamera.isOffline && !isPaused && (activeVideoUrl || activeStreamUrl));
+  const nativeFailure = (failure: CameraPlaybackFailure) => {
+    setHasFrame(false); setNativeFailed(true);
+    if (failure === 'denied') { setAccessDenied(true); setStreamFailed(true); setSnapshotFailed(true); }
+    if (failure === 'unverified') { setAuthUnverified(true); setStreamFailed(true); setSnapshotFailed(true); }
+  };
+  const isLive = Boolean(hasFrame && enabled && !isPaused && (nativeActive || activeVideoUrl || activeStreamUrl));
   const clock = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', second: '2-digit' }).format(now);
   const arrowClass =
     'absolute top-1/2 z-20 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-md transition hover:bg-black/60';
@@ -229,22 +355,37 @@ export function CameraViewer({
       bodyClassName="flex flex-col gap-3.5"
     >
       <div ref={stageRef} className="camera-frame">
-        {activeCamera && visualUrl && !activeCamera.isOffline ? (
+        {nativeActive && api && activeCamera ? (
+          <React.Suspense fallback={null}>
+            <NativeCameraVideo api={api} entityId={activeCamera.entityId} resolveAssetUrl={resolveAssetUrl}
+              refresh={refreshNonce} paused={isPaused} muted={isMuted} onFrame={() => setHasFrame(true)} onStalled={() => setHasFrame(false)} onFailure={nativeFailure} />
+          </React.Suspense>
+        ) : activeCamera && visualUrl && !activeCamera.isOffline ? (
           activeVideoUrl ? (
             <video
+              key={activeVideoUrl}
               ref={videoRef}
               src={activeVideoUrl}
               className="absolute inset-0 h-full w-full object-cover"
               autoPlay={!isPaused}
               muted={isMuted}
               playsInline
+              onLoadedData={() => setHasFrame(true)}
+              onPlaying={() => setHasFrame(true)}
+              onWaiting={() => setHasFrame(false)}
+              onStalled={() => setHasFrame(false)}
+              onPause={() => setHasFrame(false)}
+              onEnded={() => { setHasFrame(false); setStreamFailed(true); }}
               onError={() => setStreamFailed(true)}
             />
           ) : (
             <img
+              key={visualUrl}
+              ref={imageRef}
               src={visualUrl}
               alt={t('camera.viewer.previewAlt', { name: activeCamera.name })}
               className="absolute inset-0 h-full w-full object-cover"
+              onLoad={() => setHasFrame(true)}
               onError={() => {
                 if (activeStreamUrl) setStreamFailed(true);
                 else setSnapshotFailed(true);
@@ -255,11 +396,18 @@ export function CameraViewer({
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 px-6 text-center text-white/70">
             {activeCamera?.isOffline ? <WifiOff className="h-9 w-9" /> : <Camera className="h-9 w-9" />}
             <p className="m-0 mt-2 text-base font-bold text-white/85">
-              {activeCamera?.isOffline ? t('camera.events.cameraOffline') : t('camera.viewer.previewUnavailable')}
+              {activeCamera?.isOffline ? t('camera.events.cameraOffline') : accessDenied ? t('camera.viewer.accessDenied') : t('camera.viewer.previewUnavailable')}
             </p>
             <p className="m-0 text-[13px] font-medium text-white/60">{t('camera.viewer.checkConnection')}</p>
           </div>
         )}
+
+        {(nativeActive || visualUrl) && !hasFrame ? (
+          <div role="status" className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 px-6 text-center text-white/70">
+            <Camera className="h-9 w-9" />
+            <p className="m-0 mt-2 text-base font-bold text-white/85">{t('camera.viewer.connecting')}</p>
+          </div>
+        ) : null}
 
         {isLive ? (
           <span className="camera-live">

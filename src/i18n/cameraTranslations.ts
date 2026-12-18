@@ -1,5 +1,7 @@
 export const cameraTranslations = {
   it: {
+      'camera.viewer.connecting': 'Connessione alla telecamera…',
+    'camera.viewer.accessDenied': 'Accesso alla telecamera negato da Home Assistant.',
     'camera.fallback': 'Videocamera', 'camera.disconnected': 'Disconnesso', 'camera.online': 'Online', 'camera.unreachable': 'Non raggiungibile', 'camera.imageUnavailable': 'Immagine non disponibile', 'camera.details': 'Dettagli camera', 'camera.motion': 'Movimento', 'camera.open': 'Apri {name}',
     'camera.action.run': 'Esegui', 
     'camera.settings.info': 'Informazioni', 
@@ -9,6 +11,8 @@ export const cameraTranslations = {
     'camera.viewer.eyebrow': 'Videosorveglianza', 'camera.viewer.close': 'Chiudi telecamera', 'camera.viewer.position': '{current} di {total}', 'camera.viewer.playbackUnavailable': 'Riproduzione non disponibile', 'camera.viewer.refreshed': 'Anteprima aggiornata', 'camera.viewer.fullscreenUnavailable': 'Schermo intero non disponibile in questo browser', 'camera.viewer.snapshotUnavailable': 'Snapshot non disponibile', 'camera.viewer.snapshotSaved': 'Snapshot salvato', 'camera.viewer.previewAlt': 'Anteprima {name}', 'camera.viewer.previewUnavailable': 'Anteprima non disponibile', 'camera.viewer.checkConnection': 'Controlla lo stato della camera e la connessione con Home Assistant.', 'camera.viewer.previous': 'Telecamera precedente', 'camera.viewer.next': 'Telecamera successiva', 'camera.viewer.refresh': 'Aggiorna anteprima', 'camera.viewer.saveSnapshot': 'Salva snapshot', 'camera.viewer.nativeFullscreen': 'Schermo intero nativo', 'camera.viewer.refreshShort': 'Aggiorna', 'camera.viewer.snapshotShort': 'Istantanea',
   },
   en: {
+      'camera.viewer.connecting': 'Connecting to the camera…',
+    'camera.viewer.accessDenied': 'Home Assistant denied access to the camera.',
     'camera.fallback': 'Camera', 'camera.disconnected': 'Disconnected', 'camera.online': 'Online', 'camera.unreachable': 'Unreachable', 'camera.imageUnavailable': 'Image unavailable', 'camera.details': 'Camera details', 'camera.motion': 'Motion', 'camera.open': 'Open {name}',
     'camera.action.run': 'Run', 
     'camera.settings.info': 'Information', 
@@ -18,6 +22,8 @@ export const cameraTranslations = {
     'camera.viewer.eyebrow': 'Video surveillance', 'camera.viewer.close': 'Close camera', 'camera.viewer.position': '{current} of {total}', 'camera.viewer.playbackUnavailable': 'Playback unavailable', 'camera.viewer.refreshed': 'Preview refreshed', 'camera.viewer.fullscreenUnavailable': 'Full screen is unavailable in this browser', 'camera.viewer.snapshotUnavailable': 'Snapshot unavailable', 'camera.viewer.snapshotSaved': 'Snapshot saved', 'camera.viewer.previewAlt': '{name} preview', 'camera.viewer.previewUnavailable': 'Preview unavailable', 'camera.viewer.checkConnection': 'Check the camera status and its connection to Home Assistant.', 'camera.viewer.previous': 'Previous camera', 'camera.viewer.next': 'Next camera', 'camera.viewer.refresh': 'Refresh preview', 'camera.viewer.saveSnapshot': 'Save snapshot', 'camera.viewer.nativeFullscreen': 'Native full screen', 'camera.viewer.refreshShort': 'Refresh', 'camera.viewer.snapshotShort': 'Snapshot',
   },
   fr: {
+      'camera.viewer.connecting': 'Connexion à la caméra…',
+    'camera.viewer.accessDenied': 'Home Assistant a refusé l’accès à la caméra.',
     'camera.fallback': 'Caméra', 'camera.disconnected': 'Déconnectée', 'camera.online': 'En ligne', 'camera.unreachable': 'Inaccessible', 'camera.imageUnavailable': 'Image indisponible', 'camera.details': 'Détails de la caméra', 'camera.motion': 'Mouvement', 'camera.open': 'Ouvrir {name}',
     'camera.action.run': 'Exécuter', 
     'camera.settings.info': 'Informations', 

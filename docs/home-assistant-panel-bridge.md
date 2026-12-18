@@ -12,6 +12,7 @@ Il valore `name` in `configuration.yaml` deve essere esattamente `ha-dashboard-b
 ```js
 const PANEL_BRIDGE_PROTOCOL_VERSION = 6;
 const PANEL_BRIDGE_CAPABILITIES = Object.freeze([
+  "camera_native_v1",
   "shared_configuration",
   "app_configurations",
   "revision_history",
@@ -38,6 +39,8 @@ const PANEL_BRIDGE_CAPABILITIES = Object.freeze([
   "person_picture",
 ]);
 const ALLOWED_WS_TYPES = new Set([
+  "camera/capabilities", "camera/stream", "camera/webrtc/get_client_config",
+  "camera/webrtc/offer", "camera/webrtc/candidate",
   "auth/current_user", "auth/list", "config/auth/list", "get_services",
   "weather/get_forecasts", "call_service", "media_player/browse_media",
   "history/history_during_period",
@@ -97,7 +100,7 @@ const ALLOWED_WS_TYPES = new Set([
   "person/list", "person/update", "person/create",
 ]);
 // The only subscriptions: what changes while a page is open.
-const SUBSCRIBE_TYPES = new Set(["domusos/irrigation/subscribe", "domusos/device_timers/subscribe", "calendar/event/subscribe"]);
+const SUBSCRIBE_TYPES = new Set(["domusos/irrigation/subscribe", "domusos/device_timers/subscribe", "calendar/event/subscribe", "camera/webrtc/offer"]);
 const HA_NAME = /^[a-z0-9_]+$/;
 const REQUEST_ID = /^ha-panel-(?:call-(?:service|api)|subscribe-api|upload-image)-\d{10,}-[a-z0-9]+$/;
 // Person pictures: Domus uploads a small square image, stored like the HA frontend does.
@@ -111,6 +114,20 @@ const DASHBOARD_REVISIONS_KEY = "premium-home.dashboard-revisions.v1";
 const DASHBOARD_RESET_MARKER_KEY = "premium-home.dashboard-reset.v1";
 const APP_CONFIGURATIONS_KEY = "domusos.app-configurations.v1";
 const isRecord = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
+const isValidCameraMessage = (value) => {
+  if (!isRecord(value) || typeof value.type !== "string" || typeof value.entity_id !== "string" || !/^camera\.[a-z0-9_]+$/.test(value.entity_id)) return false;
+  const keys = (required, optional = []) => required.every(key => key in value) && Object.keys(value).every(key => required.includes(key) || optional.includes(key));
+  if (value.type === "camera/capabilities" || value.type === "camera/webrtc/get_client_config") return keys(["type", "entity_id"]);
+  if (value.type === "camera/stream") return keys(["type", "entity_id"], ["format"]) && (value.format === undefined || value.format === "hls");
+  if (value.type === "camera/webrtc/offer") return keys(["type", "entity_id", "offer"]) && typeof value.offer === "string" && value.offer.length > 0 && value.offer.length <= 262144;
+  if (value.type !== "camera/webrtc/candidate" || !keys(["type", "entity_id", "session_id", "candidate"]) || typeof value.session_id !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(value.session_id) || !isRecord(value.candidate)) return false;
+  const c = value.candidate;
+  return Object.keys(c).every(key => ["candidate", "sdpMid", "sdpMLineIndex", "usernameFragment"].includes(key))
+    && typeof c.candidate === "string" && c.candidate.length <= 16384
+    && (c.sdpMid == null || typeof c.sdpMid === "string" && c.sdpMid.length <= 256)
+    && (c.sdpMLineIndex == null || Number.isInteger(c.sdpMLineIndex) && c.sdpMLineIndex >= 0 && c.sdpMLineIndex <= 65535)
+    && (c.usernameFragment == null || typeof c.usernameFragment === "string" && c.usernameFragment.length <= 256);
+};
 const toBridgeErrorMessage = (error, fallback) => {
   const candidate = isRecord(error) && isRecord(error.error) ? error.error : error;
   const message = typeof candidate === "string"
@@ -459,6 +476,7 @@ const FUNCTION_RESET_TYPES = new Set([
 ]);
 const isValidWsMessage = (message) => {
   if (!isRecord(message) || typeof message.type !== "string" || !ALLOWED_WS_TYPES.has(message.type)) return false;
+  if (message.type.startsWith("camera/")) return isValidCameraMessage(message);
   if (message.type === "domusos/house/get_topology" || message.type === "domusos/house/get_snapshot") {
     return hasExactKeys(message, ["type"]);
   }
@@ -679,12 +697,18 @@ class HaDashboardBuilderPanel extends HTMLElement {
     this._lastStates = {};
     this._areas = null;
     this._apiSubscriptions = new Map();
+    this._cameraSessions = new Map();
+    this._cameraEpoch = 0;
+    this._cameraSerial = 0;
+    this._cameraDeniedSerial = 0;
+    this._cameraRevision = -1;
     this._isNavigatingHome = false;
     this._onMessage = this._onMessage.bind(this);
   }
 
   set hass(hass) {
     this._hass = hass;
+    this._syncCameraAuthority();
     this._syncToIframe();
   }
 
@@ -702,9 +726,11 @@ class HaDashboardBuilderPanel extends HTMLElement {
   }
 
   disconnectedCallback() {
+    this._cameraEpoch++;
     window.removeEventListener("message", this._onMessage);
     for (const unsubscribe of this._apiSubscriptions.values()) unsubscribe();
     this._apiSubscriptions.clear();
+    this._cameraSessions.clear();
   }
 
   _render() {
@@ -729,6 +755,74 @@ class HaDashboardBuilderPanel extends HTMLElement {
   _postToIframe(payload) {
     if (!this._iframe?.contentWindow) return;
     this._iframe.contentWindow.postMessage(payload, window.location.origin);
+  }
+
+  _stopCameraSessions() {
+    for (const [id, cancel] of this._apiSubscriptions) {
+      if (cancel.camera) { cancel(); this._apiSubscriptions.delete(id); }
+    }
+    this._cameraSessions.clear();
+  }
+
+  _syncCameraAuthority() {
+    const connection = this._hass?.connection || this._hass;
+    const userId = this._hass?.user?.id;
+    const connected = connection?.connected !== false;
+    if (connection === this._cameraConnection && userId === this._cameraUserId && connected === this._cameraConnected) return;
+    this._cameraEpoch++; this._cameraDeniedSerial = 0; this._cameraRevision = -1;
+    this._cameraConnection = connection; this._cameraUserId = userId;
+    this._cameraConnected = connected;
+    this._stopCameraSessions();
+  }
+
+  _assertCameraGrant(grant) {
+    if (!grant) return;
+    this._syncCameraAuthority();
+    if (!this._cameraConnected || grant.epoch !== this._cameraEpoch || grant.serial <= this._cameraDeniedSerial) throw new Error("camera_access_denied");
+    const entity = this._hass?.states?.[grant.entityId];
+    if (!entity || ["unavailable", "unknown", "off", "error", "problem", "disconnected"].includes(entity.state)) throw new Error("camera_unavailable");
+  }
+
+  _observeCameraProfile(profile) {
+    this._syncCameraAuthority();
+    const revision = Number.isSafeInteger(profile?.access?.revision) ? profile.access.revision : 0;
+    if (profile?.principal?.user_id !== this._cameraUserId || revision < this._cameraRevision) throw new Error("camera_access_denied");
+    this._cameraRevision = revision;
+    if (!Array.isArray(profile?.access?.capabilities) || !profile.access.capabilities.includes("security.view")) {
+      this._cameraDeniedSerial = this._cameraSerial;
+      this._stopCameraSessions();
+    }
+  }
+
+  async _requireCameraRead(message) {
+    if (!message.type.startsWith("camera/")) return;
+    this._syncCameraAuthority();
+    const hass = this._hass;
+    const grant = { epoch: this._cameraEpoch, serial: ++this._cameraSerial, entityId: message.entity_id };
+    const entity = this._hass?.states?.[message.entity_id];
+    if (!entity || ["unavailable", "unknown", "off", "error", "problem", "disconnected"].includes(entity.state)) throw new Error("camera_unavailable");
+    let profile;
+    try {
+      const request = { type: "domusos/access/get_self" };
+      profile = hass.connection?.sendMessagePromise
+        ? await hass.connection.sendMessagePromise(request) : await hass.callWS(request);
+    } catch { profile = null; }
+    this._assertCameraGrant(grant);
+    const revision = Number.isSafeInteger(profile?.access?.revision) ? profile.access.revision : 0;
+    if (revision < this._cameraRevision) throw new Error("camera_access_denied");
+    if (profile?.principal?.user_id !== this._cameraUserId || !Array.isArray(profile?.access?.capabilities)
+        || !profile.access.capabilities.includes("security.view")) {
+      this._cameraDeniedSerial = Math.max(this._cameraDeniedSerial, grant.serial);
+      this._cameraRevision = Math.max(this._cameraRevision, revision);
+      this._stopCameraSessions();
+      throw new Error("camera_access_denied");
+    }
+    this._cameraRevision = Math.max(this._cameraRevision, revision);
+    if (message.type === "camera/webrtc/candidate") {
+      const session = this._cameraSessions.get(message.session_id);
+      if (!session || session.epoch !== grant.epoch || session.entityId !== message.entity_id) throw new Error("camera_access_denied");
+    }
+    return grant;
   }
 
   _postContext() {
@@ -881,6 +975,13 @@ class HaDashboardBuilderPanel extends HTMLElement {
 
     if (payload.type === "ha-panel-subscribe-api") {
       const requestId = typeof payload.requestId === "string" ? payload.requestId : "";
+      let actualUnsubscribe;
+      let cancelled = false;
+      const cancel = () => {
+        if (cancelled) return; cancelled = true;
+        for (const [id, session] of this._cameraSessions) if (session.requestId === requestId) this._cameraSessions.delete(id);
+        try { if (actualUnsubscribe) void Promise.resolve(actualUnsubscribe()).catch(() => undefined); } catch { /* Already disconnected. */ }
+      };
       try {
         const message = payload.message;
         if (!REQUEST_ID.test(requestId) ||
@@ -893,21 +994,40 @@ class HaDashboardBuilderPanel extends HTMLElement {
         }
         const previous = this._apiSubscriptions.get(requestId);
         if (previous) previous();
+        if (message.type.startsWith("camera/")) this._syncCameraAuthority();
+        cancel.camera = message.type === "camera/webrtc/offer";
+        this._apiSubscriptions.set(requestId, cancel);
+        const grant = await this._requireCameraRead(message);
+        this._assertCameraGrant(grant);
+        if (cancelled) return;
         const unsubscribe = await this._hass.connection.subscribeMessage((subscriptionEvent) => {
+          if (cancelled) return;
+          try { this._assertCameraGrant(grant); } catch { cancel(); return; }
+          if (cancel.camera && subscriptionEvent?.type === "session") {
+            const sessionId = subscriptionEvent.session_id;
+            if (typeof sessionId !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(sessionId)) { cancel(); return; }
+            const previousSession = this._cameraSessions.get(sessionId);
+            if (previousSession && previousSession.requestId !== requestId) { cancel(); return; }
+            this._cameraSessions.set(sessionId, { epoch: grant.epoch, entityId: message.entity_id, requestId });
+          }
           this._postToIframe({
             type: "ha-panel-subscribe-api-event",
             requestId,
             event: subscriptionEvent,
           });
         }, message);
-        this._apiSubscriptions.set(requestId, unsubscribe);
+        try { this._assertCameraGrant(grant); } catch { cancel(); }
+        if (cancelled) { try { void Promise.resolve(unsubscribe()).catch(() => undefined); } catch { /* Already disconnected. */ } return; }
+        actualUnsubscribe = unsubscribe;
         this._postToIframe({ type: "ha-panel-subscribe-api-result", requestId, ok: true });
       } catch (error) {
+        cancel();
+        if (this._apiSubscriptions.get(requestId) === cancel) this._apiSubscriptions.delete(requestId);
         this._postToIframe({
           type: "ha-panel-subscribe-api-result",
           requestId,
           ok: false,
-          error: toBridgeErrorMessage(error, "Sottoscrizione Home Assistant fallita."),
+          error: payload.message?.type?.startsWith("camera/") ? (error?.message === "camera_access_denied" || ["unauthorized", "forbidden", "access_denied"].includes(error?.code) ? "camera_access_denied" : "camera_unavailable") : toBridgeErrorMessage(error, "Sottoscrizione Home Assistant fallita."),
         });
       }
       return;
@@ -954,6 +1074,12 @@ class HaDashboardBuilderPanel extends HTMLElement {
         if (!REQUEST_ID.test(requestId) || !isValidWsMessage(message)) {
           throw new Error("Messaggio call-api non ammesso.");
         }
+        if (message.type === "camera/webrtc/offer") throw new Error("Usare il canale sottoscrizioni.");
+        const grant = await this._requireCameraRead(message);
+        this._assertCameraGrant(grant);
+        const readsProfile = message.type === "domusos/access/get_self";
+        if (readsProfile) this._syncCameraAuthority();
+        const profileEpoch = this._cameraEpoch;
         let result;
         if (this._hass?.connection?.sendMessagePromise) {
           result = await this._hass.connection.sendMessagePromise(message);
@@ -961,6 +1087,12 @@ class HaDashboardBuilderPanel extends HTMLElement {
           result = await this._hass.callWS(message);
         } else {
           throw new Error("Canale API websocket Home Assistant non disponibile.");
+        }
+        this._assertCameraGrant(grant);
+        if (readsProfile) {
+          this._syncCameraAuthority();
+          if (profileEpoch !== this._cameraEpoch) throw new Error("camera_access_denied");
+          this._observeCameraProfile(result);
         }
         this._postToIframe({
           type: "ha-panel-call-api-result",
@@ -973,7 +1105,7 @@ class HaDashboardBuilderPanel extends HTMLElement {
           type: "ha-panel-call-api-result",
           requestId,
           ok: false,
-          error: toBridgeErrorMessage(error, "Richiesta API Home Assistant fallita."),
+          error: payload.message?.type?.startsWith("camera/") ? (error?.message === "camera_access_denied" || ["unauthorized", "forbidden", "access_denied"].includes(error?.code) ? "camera_access_denied" : "camera_unavailable") : toBridgeErrorMessage(error, "Richiesta API Home Assistant fallita."),
         });
       }
     }

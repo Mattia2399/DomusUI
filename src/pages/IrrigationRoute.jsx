@@ -12,7 +12,7 @@ function navigateTo(path) {
 }
 
 /**
- * @typedef {Object} AppGalleryProps
+ * @typedef {Object} IrrigationRouteProps
  * @property {boolean=} canConfigureApps
  * @property {string | null=} currentUserId
  * @property {'real' | 'demo'=} runtimeMode
@@ -33,9 +33,9 @@ function navigateTo(path) {
 /**
  * Legacy module boundary used by MainBoard. The gallery and its preview apps
  * are gone; this boundary now loads only the Irrigation function.
- * @param {AppGalleryProps} [props]
+ * @param {IrrigationRouteProps} [props]
  */
-export function AppGallery({
+export function IrrigationRoute({
   canConfigureApps = false,
   currentUserId = null,
   runtimeMode = 'real',
@@ -82,4 +82,4 @@ export function AppGallery({
   );
 }
 
-export default AppGallery;
+export default IrrigationRoute;
