@@ -178,6 +178,15 @@ const it = {
 
   lvReadOnly: 'Solo lettura: non puoi comandarla da qui.',
   snTrendHour: '{value} nell’ultima ora',
+  snGusts: 'Raffiche fino a {value}',
+  snWindMost: 'Più spesso da',
+  snWindNow: 'Adesso da',
+  snCompass: 'N,NNE,NE,ENE,E,ESE,SE,SSE,S,SSO,SO,OSO,O,ONO,NO,NNO',
+  snPriceCheap: 'Conviene',
+  snPriceMid: 'Nella media',
+  snPriceDear: 'Costa',
+  snBatteryLow: 'Bassa',
+  snTomorrow: 'domani',
 };
 
 type PanelsCatalog = Record<keyof typeof it, string>;
@@ -355,6 +364,15 @@ const en: PanelsCatalog = {
 
   lvReadOnly: 'Read only: you cannot command it from here.',
   snTrendHour: '{value} in the last hour',
+  snGusts: 'Gusts up to {value}',
+  snWindMost: 'Most often from',
+  snWindNow: 'Now from',
+  snCompass: 'N,NNE,NE,ENE,E,ESE,SE,SSE,S,SSW,SW,WSW,W,WNW,NW,NNW',
+  snPriceCheap: 'Cheap',
+  snPriceMid: 'Average',
+  snPriceDear: 'Expensive',
+  snBatteryLow: 'Low',
+  snTomorrow: 'tomorrow',
 };
 
 const fr: PanelsCatalog = {
@@ -529,6 +547,15 @@ const fr: PanelsCatalog = {
 
   lvReadOnly: 'Lecture seule : vous ne pouvez pas la commander d’ici.',
   snTrendHour: '{value} sur la dernière heure',
+  snGusts: 'Rafales jusqu’à {value}',
+  snWindMost: 'Le plus souvent du',
+  snWindNow: 'Maintenant du',
+  snCompass: 'N,NNE,NE,ENE,E,ESE,SE,SSE,S,SSO,SO,OSO,O,ONO,NO,NNO',
+  snPriceCheap: 'Avantageux',
+  snPriceMid: 'Dans la moyenne',
+  snPriceDear: 'Cher',
+  snBatteryLow: 'Faible',
+  snTomorrow: 'demain',
 };
 
 const catalogs: Record<AppLocale, PanelsCatalog> = { it, en, fr };

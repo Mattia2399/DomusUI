@@ -156,3 +156,45 @@ export function toHistoryTimestampMs(value: unknown) {
   }
   return undefined;
 }
+
+export function toStringArray(value: unknown) {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  return value
+    .map((entry) => toTrimmedString(entry))
+    .filter((entry): entry is string => Boolean(entry));
+}
+
+export function almostEqual(value: number | undefined, expected: number | undefined, tolerance = 0.15) {
+  if (!Number.isFinite(value) || !Number.isFinite(expected)) {
+    return false;
+  }
+  return Math.abs((value as number) - (expected as number)) <= tolerance;
+}
+
+export function hueAlmostEqual(value: number | undefined, expected: number | undefined, tolerance = 1.2) {
+  if (!Number.isFinite(value) || !Number.isFinite(expected)) {
+    return false;
+  }
+  const distance = Math.abs((value as number) - (expected as number)) % 360;
+  return Math.min(distance, 360 - distance) <= tolerance;
+}
+
+export function resolveHaAssetUrl(candidate: string | undefined, haUrl: string) {
+  if (!candidate) {
+    return undefined;
+  }
+  if (/^https?:\/\//i.test(candidate) || candidate.startsWith('data:')) {
+    return candidate;
+  }
+  if (candidate.startsWith('/')) {
+    const base = normalizeHassUrl(haUrl);
+    return base ? `${base}${candidate}` : candidate;
+  }
+  return candidate;
+}
+
+export function clampNumber(value: number, min: number, max: number) {
+  return Math.max(min, Math.min(max, value));
+}

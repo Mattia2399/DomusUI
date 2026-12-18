@@ -18,14 +18,17 @@ import { batteryBand, type SensorAlertReason, type SensorFamily } from '../../mo
 import { isRoomTemperature } from '../../model/roomAir';
 import { changeOver, hourlyIncrease, hourlyMeans, hourlyYes, startOfDay, yesSpans } from '../../model/sensorFigures';
 import {
-  chartKindOf,
+  chartOf,
   dailyBars,
-  idealBandOf,
   periodsOf,
+  priceColorOf,
+  pricesOfDay,
   scaleOf,
+  STATE_COLORS,
   statisticsToPoints,
   type SensorPanelPeriod,
 } from '../../model/sensorPanel';
+import { SensorBars, SensorChartLegend, SensorLineChart, SensorWindRose, windWords, type ChartLegendItem } from './sensorChart';
 import { useEntityRegistry, usePanelHouseContext, usePanelTechnicalEntities, useSensorSeries } from '../panelData';
 import { dashboardHouseLookups } from '../../../../services/dashboardHouseContext';
 import { usePanelServices } from '../panelServicesContext';
@@ -129,6 +132,10 @@ function containsEntityReference(value: unknown, entityId: string, depth = 0): b
 
 const GIVEN_HOURS: Partial<Record<SensorPanelPeriod, number>> = { '24h': 24, '7d': 168, '30d': 720 };
 
+// The names a sensor of the gusts goes by, in the languages of the integrations.
+const GUST_WORDS = /gust|raffic|rafale|böe|boe/i;
+const NO_POINTS: SeriesPoint[] = [];
+
 function useSensorSpec({ entityId, name, history, givenSeries, givenChanges, givenBattery, roomName, haStates, fallbackEntity, stale = false }: SensorPanelInput): PanelSpec {
   const sp = usePanelSpecTranslations();
   const dt = useSensorFamilyTranslations();
@@ -148,8 +155,6 @@ function useSensorSpec({ entityId, name, history, givenSeries, givenChanges, giv
   const batteryValue = batteryId ? Number(haStates[batteryId]?.state) : Number.NaN;
   const battery = Number.isFinite(batteryValue) ? batteryValue : givenBattery ?? null;
   const model = toFamilySensorModel(entityId, entity, { name, battery, fallbackFamily: entityId.startsWith('binary_sensor.') ? 'device' : 'measure' });
-  // The point under the finger on the line, while it slides.
-  const [touched, setTouched] = useState<number | null>(null);
   const [period, setPeriod] = useState<SensorPanelPeriod>(() =>
     model ? periodsOf(model.family, model.attributes, false)[0] ?? '24h' : '24h',
   );
@@ -163,6 +168,14 @@ function useSensorSpec({ entityId, name, history, givenSeries, givenChanges, giv
   }, [givenSeries === undefined, history, period]);
   const historyPeriods = Boolean(model && ['opening', 'motion', 'safety', 'device'].includes(model.family));
   const series = useSensorSeries(entityId, period, fallback, { historyPeriods });
+  // The gusts of a wind: another wind sensor of the same station that says it is the gusts.
+  const deviceId = technicalEntities.find((entry) => entry.entityId === entityId)?.deviceId;
+  const gustId = model?.deviceClass === 'wind_speed' && deviceId && !GUST_WORDS.test(`${entityId} ${model.name}`)
+    ? technicalEntities.find((entry) => entry.entityId !== entityId && entry.deviceId === deviceId
+      && String(haStates[entry.entityId]?.rawAttributes?.device_class ?? '') === 'wind_speed'
+      && GUST_WORDS.test(`${entry.entityId} ${entry.name ?? ''} ${entry.originalName ?? ''}`))?.entityId ?? null
+    : null;
+  const gustSeries = useSensorSeries(gustId ?? entityId, period, NO_POINTS, { skip: !gustId });
   const house = useMemo(() => buildSensorHouse(haStates), [haStates]);
 
 
@@ -188,8 +201,12 @@ function useSensorSpec({ entityId, name, history, givenSeries, givenChanges, giv
 
   const tint = FAMILY_RGB[model.family];
   const Icon = face?.icon ?? Gauge;
-  const chart = chartKindOf(model.family);
-  const isWord = !model.available || model.value === null || chart === 'strip' || model.family === 'motion';
+  // A boiler or a freezer has no ideal of a room behind its line.
+  const roomAir = model.family !== 'temperature' || isRoomTemperature({ name: model.name, value: model.value, unit: model.unit, history: series.points });
+  const shape = chartOf({ family: model.family, deviceClass: model.deviceClass, stateClass: model.attributes.state_class, unit: model.unit, value: model.value, roomAir });
+  // The way the chart is read: a line and what grows from it, bars, a strip, a rose, or nothing.
+  const chart = shape.shape === 'bars' || shape.shape === 'price' ? 'bars' : shape.shape === 'strip' || shape.shape === 'none' || shape.shape === 'rose' ? shape.shape : 'line';
+  const isWord = !model.available || model.value === null || chart === 'strip' || chart === 'none' || model.family === 'motion';
   const spans = { min: pt('spanMin'), hour: pt('spanHour'), day: pt('spanDay') };
   const span = (ms: number) => formatPanelSpan(ms, spans);
   const unitText = reading.unit === '°' || reading.unit === '%' ? reading.unit : reading.unit ? ` ${reading.unit}` : '';
@@ -230,14 +247,26 @@ function useSensorSpec({ entityId, name, history, givenSeries, givenChanges, giv
   const timelineStart = period === '7d' && historyPeriods ? now - 7 * 86_400_000 : dayStart;
   const timelineLength = now - timelineStart || 1;
   const longPeriod = period !== '24h' && !givenSeries;
-  const usesChange = model.family === 'water' || (model.family === 'energy' && model.deviceClass !== 'power');
+  // A total that grows: each bar is what its hour or its day added.
+  const usesChange = shape.sum === true;
   const linePoints = longPeriod ? statisticsToPoints(series.rows) : series.points;
+  // The gusts over a long period are the strongest of each hour or day.
+  const gustPoints = !gustId
+    ? []
+    : longPeriod
+      ? gustSeries.rows.flatMap((row) => (row.max ?? row.mean) !== null ? [{ t: row.t, v: (row.max ?? row.mean) as number }] : [])
+      : gustSeries.points;
   const stats = seriesStats(linePoints);
   const longMin = longPeriod && series.rows.length > 0 ? Math.min(...series.rows.map((row) => row.min ?? row.mean ?? Infinity)) : null;
   const longMax = longPeriod && series.rows.length > 0 ? Math.max(...series.rows.map((row) => row.max ?? row.mean ?? -Infinity)) : null;
 
+  // The prices of the day from the attributes of the market, with tomorrow when it is known.
+  const dayPrices = shape.shape === 'price' && period === '24h' ? pricesOfDay(model.attributes) : { today: [], tomorrow: [] };
+  const marketHours = [...dayPrices.today, ...dayPrices.tomorrow];
   const bars = chart !== 'bars'
     ? []
+    : marketHours.length > 0
+      ? marketHours
     : model.family === 'motion'
       ? period === '7d'
         ? Array.from({ length: 7 }, (_, index) => {
@@ -265,28 +294,46 @@ function useSensorSpec({ entityId, name, history, givenSeries, givenChanges, giv
     : [];
   const wordsSeen = [...new Set(wordParts.map((part) => part.state))];
 
-  // A boiler or a freezer has no ideal of a room behind its line.
-  const roomAir = model.family !== 'temperature' || isRoomTemperature({ name: model.name, value: model.value, unit: model.unit, history: series.points });
-  const band = chart === 'line' && roomAir ? idealBandOf(model.family, model.deviceClass, model.unit) : null;
-  const lineValues = linePoints.map((point) => point.v);
-  const yLow = Math.min(...lineValues, ...(band ?? []), model.value ?? Infinity);
-  const yHigh = Math.max(...lineValues, ...(band ?? []), model.value ?? -Infinity);
-  const pad = (yHigh - yLow) * 0.12 || 1;
-  // What cannot be negative is not drawn below zero.
-  const y0 = yLow >= 0 ? Math.max(0, yLow - pad) : yLow - pad;
-  const y1 = yHigh + pad;
-  const yOf = (value: number) => (1 - (value - y0) / (y1 - y0)) * 100;
+  const band = chart === 'line' ? shape.band ?? null : null;
   const t0 = linePoints[0]?.t ?? 0;
   const timeSpan = (linePoints[linePoints.length - 1]?.t ?? 1) - t0 || 1;
-  const coordinates = linePoints.map((point) => `${(((point.t - t0) / timeSpan) * 100).toFixed(2)},${yOf(point.v).toFixed(2)}`);
-  // The highest and the lowest of the line, written beside their own points: the same numbers as Minimum and Maximum.
-  const extremeOf = (pick: (a: number, b: number) => boolean) => linePoints.reduce<SeriesPoint | null>((best, point) => (best === null || pick(point.v, best.v) ? point : best), null);
-  const highest = extremeOf((a, b) => a > b);
-  const lowest = extremeOf((a, b) => a < b);
-  const touchedPoint = touched !== null ? linePoints[touched] ?? null : null;
-  const xOf = (point: SeriesPoint) => Math.min(76, Math.max(0, ((point.t - t0) / timeSpan) * 100 - 6));
+  const pointTime = (time: number) => period === '24h'
+    ? clock(time, locale)
+    : `${new Date(time).toLocaleDateString(locale, { weekday: 'short', day: 'numeric' })}${period === '7d' ? ` ${clock(time, locale)}` : ''}`;
+  // The hours of a price and its colours: green when it pays, orange when it costs.
+  const barsLow = bars.length > 0 ? Math.min(...bars) : 0;
+  const barColors = shape.shape === 'price' ? bars.map((value) => priceColorOf(value, barsLow, Math.max(...bars))) : undefined;
+  const compass = pt('snCompass').split(',');
+  const wind = chart === 'rose' ? windWords(linePoints.map((point) => point.v), model.value, compass) : null;
+  // The hour or the day of a bar: the last bar is the hour, or the day, of now.
+  const barTime = (index: number) => {
+    if (marketHours.length > 0) {
+      const hour = new Date(startOfDay(now) + (index % 24) * 3_600_000);
+      return `${index >= 24 ? `${pt('snTomorrow')} ` : ''}${clock(hour.getTime(), locale)}`;
+    }
+    const fromEnd = bars.length - 1 - index;
+    if (period === '24h') {
+      const hour = Math.floor(now / 3_600_000) * 3_600_000 - fromEnd * 3_600_000;
+      return `${clock(hour, locale)}–${clock(hour + 3_600_000, locale)}`;
+    }
+    return new Date(now - fromEnd * 86_400_000).toLocaleDateString(locale, { weekday: 'short', day: 'numeric' });
+  };
+  const stateWord = (state: string) => state.replace(/_/g, ' ').replace(/^./, (first) => first.toLocaleUpperCase(locale));
+  const legend: ChartLegendItem[] = shape.zones?.every((zone) => zone.word)
+    ? shape.zones.map((zone) => ({ key: zone.word as string, label: dt(zone.word as never), color: zone.color }))
+    : barColors
+      ? [
+          { key: 'cheap', label: pt('snPriceCheap'), color: priceColorOf(0, 0, 3) },
+          { key: 'mid', label: pt('snPriceMid'), color: priceColorOf(1.5, 0, 3) },
+          { key: 'dear', label: pt('snPriceDear'), color: priceColorOf(3, 0, 3) },
+        ]
+      : wordsSeen.length > 1
+        ? wordsSeen.map((state, index) => ({ key: state, label: stateWord(state), color: STATE_COLORS[index % STATE_COLORS.length] }))
+        : [];
 
-  const hasChart = chart === 'line' ? linePoints.length > 1 : chart === 'bars' ? bars.some((value) => value > 0) : yesParts.length > 0 || wordParts.length > 0;
+  const hasChart = chart === 'line' || chart === 'rose'
+    ? linePoints.length > 1
+    : chart === 'bars' ? bars.some((value) => value > 0) : chart === 'none' ? false : yesParts.length > 0 || wordParts.length > 0;
   const bandEdge = (value: number) => formatNumber(value, locale);
   const chartTitle = chart === 'strip' && period === '24h'
     ? pt('snToday')
@@ -297,7 +344,13 @@ function useSensorSpec({ entityId, name, history, givenSeries, givenChanges, giv
   const trendMin = Math.max(0.1, Math.abs(model.value ?? 0) * 0.01);
   const trend = Math.abs(hourChange) >= trendMin ? hourChange : 0;
   // A line of the last 24 hours starts when it starts, not at midnight: its hours are its own.
-  const axis = period === '24h' && chart === 'line' && linePoints.length > 1
+  const axis = chart === 'rose'
+    ? []
+    : marketHours.length > 24
+    ? ['0:00', '12:00', pt('snTomorrow'), '12:00', '24:00']
+    : marketHours.length > 0
+    ? ['0:00', '6:00', '12:00', '18:00', '24:00']
+    : period === '24h' && chart === 'line' && linePoints.length > 1
     ? [0, 1, 2, 3].map((part) => clock(t0 + (timeSpan * part) / 4, locale)).concat(pt('snNowWord'))
     : period === '24h'
     ? ['0:00', '6:00', '12:00', '18:00', pt('snNowWord')]
@@ -310,8 +363,12 @@ function useSensorSpec({ entityId, name, history, givenSeries, givenChanges, giv
       ? model.family === 'motion'
         ? [[pt('snPassages'), String(barsTotal)], ...(model.changedAt !== null ? [[pt('snLast'), clock(model.changedAt, locale)] as [string, string]] : [])]
         : usesChange
-          ? [[pt('snTotal'), withUnit(barsTotal)], [pt('snPeak'), withUnit(barTop)]]
-          : [[pt('snPeak'), withUnit(barTop)]]
+          ? [[pt('snTotal'), withUnit(barsTotal)], [dt('statAvg'), withUnit(barsTotal / Math.max(1, bars.length))], [pt('snPeak'), withUnit(barTop)]]
+          : shape.shape === 'price' && bars.length > 0
+            ? [[dt('statMin'), withUnit(barsLow)], [dt('statMax'), withUnit(barTop)], [dt('statAvg'), withUnit(barsTotal / bars.length)]]
+            : [[pt('snPeak'), withUnit(barTop)]]
+      : chart === 'rose'
+        ? [...(wind?.most ? [[pt('snWindMost'), wind.most] as [string, string]] : []), ...(wind?.now ? [[pt('snWindNow'), wind.now] as [string, string]] : [])]
       : yesParts.length > 0
         ? [[pt('snTimes'), String(yesParts.length)], [pt('snTimeOn'), span(yesTotal)]]
         : [];
@@ -453,49 +510,27 @@ function useSensorSpec({ entityId, name, history, givenSeries, givenChanges, giv
       {!hasChart ? (
               series.loading ? <GlassSkeleton shape="chart" label={pt('snLoading')} /> : <p className="dv-pn-empty">{pt('snNoData')}</p>
             ) : chart === 'line' ? (
-              <div
-                className="dv-chart"
-                role="img"
-                aria-label={chartTitle}
-                data-testid="sensor-panel-line"
-                onPointerMove={(event) => {
-                  const box = event.currentTarget.getBoundingClientRect();
-                  const at = t0 + Math.min(1, Math.max(0, (event.clientX - box.left) / (box.width || 1))) * timeSpan;
-                  let nearest = 0;
-                  linePoints.forEach((point, index) => { if (Math.abs(point.t - at) < Math.abs(linePoints[nearest].t - at)) nearest = index; });
-                  setTouched(nearest);
-                }}
-                onPointerLeave={() => setTouched(null)}
-                onPointerUp={(event) => { if (event.pointerType !== 'mouse') setTouched(null); }}
-                onPointerCancel={() => setTouched(null)}
-              >
-                <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-                  {band ? <rect x="0" y={Math.max(0, yOf(band[1])).toFixed(2)} width="100" height={Math.max(0, yOf(band[0]) - yOf(band[1])).toFixed(2)} className="dv-chart-band" /> : null}
-                  <polygon points={`0,100 ${coordinates.join(' ')} 100,100`} className="dv-chart-area" />
-                  <polyline points={coordinates.join(' ')} className="dv-chart-line" />
-                </svg>
-                {band && yOf(band[1]) >= 0 ? <span className="dv-chart-band-name" style={{ top: `${yOf(band[1]).toFixed(2)}%` }}>{chartTitle}</span> : null}
-                {touchedPoint ? (
-                  <>
-                    <i className="dv-chart-scrub" style={{ left: `${(((touchedPoint.t - t0) / timeSpan) * 100).toFixed(2)}%` }} />
-                    <span className="dv-chart-dot is-touched" style={{ top: `${yOf(touchedPoint.v).toFixed(2)}%`, left: `${(((touchedPoint.t - t0) / timeSpan) * 100).toFixed(2)}%` }} />
-                    <span className="dv-chart-tip" style={{ left: `clamp(48px, ${(((touchedPoint.t - t0) / timeSpan) * 100).toFixed(2)}%, calc(100% - 48px))` }}>
-                      {period === '24h' ? clock(touchedPoint.t, locale) : `${new Date(touchedPoint.t).toLocaleDateString(locale, { weekday: 'short', day: 'numeric' })} ${clock(touchedPoint.t, locale)}`} · {withUnit(touchedPoint.v)}
-                    </span>
-                  </>
-                ) : null}
-                {!touchedPoint && highest && lowest && highest.v !== lowest.v ? (
-                  <>
-                    <span className="dv-chart-y is-high" style={{ top: `max(0px, calc(${yOf(highest.v).toFixed(2)}% - 18px))`, left: `${xOf(highest).toFixed(2)}%` }}>{withUnit(highest.v)}</span>
-                    <span className="dv-chart-y is-low" style={{ top: `min(calc(100% - 14px), calc(${yOf(lowest.v).toFixed(2)}% + 5px))`, left: `${xOf(lowest).toFixed(2)}%` }}>{withUnit(lowest.v)}</span>
-                  </>
-                ) : null}
-                {model.value !== null && !touchedPoint ? <span className="dv-chart-dot" style={{ top: `${yOf(model.value).toFixed(2)}%` }} /> : null}
-              </div>
+              <SensorLineChart
+                points={linePoints}
+                chart={shape}
+                value={model.value}
+                gusts={gustPoints}
+                title={chartTitle}
+                bandName={band && band[0] > 0 ? chartTitle : undefined}
+                touchLabel={(point) => `${pointTime(point.t)} · ${withUnit(point.v)}`}
+                withUnit={withUnit}
+                words={{ limit: pt('snLimit'), low: pt('snBatteryLow'), gusts: (value) => pt('snGusts', { value }) }}
+              />
+            ) : chart === 'rose' ? (
+              <SensorWindRose degrees={linePoints.map((point) => point.v)} value={model.value} compass={compass} title={chartTitle} />
             ) : chart === 'bars' ? (
-              <div className="dv-pn-bars" role="img" aria-label={chartTitle} data-testid="sensor-panel-bars">
-                {bars.map((value, index) => <i key={index} style={{ height: `${(value / barTop) * 100}%` }} />)}
-              </div>
+              <SensorBars
+                values={bars}
+                colors={barColors}
+                current={marketHours.length > 0 ? new Date(now).getHours() : undefined}
+                title={chartTitle}
+                touchLabel={(index) => `${barTime(index)} · ${model.family === 'motion' ? String(bars[index]) : withUnit(bars[index])}`}
+              />
             ) : (
               <div className="dv-pn-strip" role="img" aria-label={chartTitle} data-testid="sensor-panel-strip">
                 {yesParts.map((part) => (
@@ -507,13 +542,14 @@ function useSensorSpec({ entityId, name, history, givenSeries, givenChanges, giv
                     style={{
                       left: `${((part.start - timelineStart) / timelineLength) * 100}%`,
                       width: `${((part.end - part.start) / timelineLength) * 100}%`,
-                      opacity: 0.4 + (0.6 * (wordsSeen.indexOf(part.state) + 1)) / wordsSeen.length,
+                      background: STATE_COLORS[wordsSeen.indexOf(part.state) % STATE_COLORS.length],
                     }}
                   />
                 ))}
               </div>
             )}
-            {hasChart ? <div className="dv-pn-axis" aria-hidden="true">{axis.map((label) => <span key={label}>{label}</span>)}</div> : null}
+            {hasChart && axis.length > 0 ? <div className="dv-pn-axis" aria-hidden="true">{axis.map((label) => <span key={label}>{label}</span>)}</div> : null}
+            {hasChart ? <SensorChartLegend items={legend} /> : null}
     </div>
   ) : null;
   const figureTiles = figures.length > 0 ? (

@@ -1,9 +1,12 @@
 import React from 'react';
-import { Activity, Expand, Info, Move, RefreshCw, Video } from 'lucide-react';
+import { Expand, Info, Lock, Move, Video, WifiOff } from 'lucide-react';
+import clsx from 'clsx';
 import { useI18n } from '../../../../i18n/I18nProvider';
 import CameraPtzJoystick, { type CameraPtzDirection } from '../../../camera/CameraPtzJoystick';
 import { GlassButton } from '../../../ui/GlassButton';
 import { GlassSkeleton } from '../../../ui/GlassSkeleton';
+import CameraClock from '../../../camera/CameraClock';
+import { CameraPictureMessage } from '../../../camera/CameraPictureMessage';
 import { GlassCameraViewerSkeleton } from '../../../ui/GlassCameraViewerSkeleton';
 import { GlassValueRows } from '../../../ui/GlassListRow';
 import type { PanelControl, PanelEntry, PanelSpec } from '../registry';
@@ -14,8 +17,9 @@ import { useAmbientAssetUrl } from '../../../../theme/ambient/AmbientProvider';
 import { useCan } from '../../../../security/AccessControlProvider';
 
 /*
- * A camera: its live picture in the middle, and only what Home Assistant exposes
- * around it. What is missing disappears: nothing here is a decorative control.
+ * A camera: its picture in the middle at 16:9, the events of the day under it, and
+ * only what Home Assistant exposes around it (pannello-videocamera.html, version A).
+ * What is missing disappears: nothing here is a decorative control.
  */
 
 export type CameraRelatedEntityCategory = 'detection' | 'diagnostic' | 'control' | 'action' | 'media' | 'other';
@@ -90,7 +94,9 @@ function useCameraSpec({ camera, roomName, commandsEnabled = true, onPtzMove, on
   const canViewCamera = useCan('security.view');
   const [nonce, setNonce] = React.useState(0);
   const [imageFailed, setImageFailed] = React.useState(false);
+  const [loaded, setLoaded] = React.useState(false);
   const [viewerOpen, setViewerOpen] = React.useState(false);
+  const [moving, setMoving] = React.useState(false);
   const [ptzDirection, setPtzDirection] = React.useState<CameraPtzDirection | null>(null);
   const [busyId, setBusyId] = React.useState<string | null>(null);
 
@@ -102,9 +108,13 @@ function useCameraSpec({ camera, roomName, commandsEnabled = true, onPtzMove, on
   );
   React.useEffect(() => {
     setImageFailed(false);
+    setLoaded(false);
     setNonce(0);
   }, [camera.entityId, camera.isOffline, camera.snapshotUrl, camera.streamUrl]);
-  React.useEffect(() => setViewerOpen(false), [camera.entityId]);
+  React.useEffect(() => {
+    setViewerOpen(false);
+    setMoving(false);
+  }, [camera.entityId]);
   React.useEffect(() => { if (!canViewCamera) setViewerOpen(false); }, [canViewCamera]);
 
   const visual = !canViewCamera || camera.isOffline ? null : camera.snapshotUrl ?? camera.streamUrl ?? null;
@@ -112,7 +122,12 @@ function useCameraSpec({ camera, roomName, commandsEnabled = true, onPtzMove, on
   const status = [roomName, camera.isOffline ? t('camera.unreachable') : camera.status?.trim() || t('camera.online')].filter(Boolean).join(' · ');
   const related = camera.relatedEntities ?? [];
   const relatedById = new Map(related.map((entity) => [entity.entityId.toLowerCase(), entity]));
-  const canPtz = Boolean(canViewCamera && commandsEnabled && camera.supportsPtz && onPtzMove);
+  const canPtz = Boolean(canViewCamera && commandsEnabled && camera.supportsPtz && onPtzMove && !camera.isOffline);
+  const retry = () => {
+    setImageFailed(false);
+    setLoaded(false);
+    setNonce((value) => value + 1);
+  };
 
   const run = async (request: CameraRelatedAction) => {
     if (!commandsEnabled || !onRelatedAction || busyId) return;
@@ -124,51 +139,24 @@ function useCameraSpec({ camera, roomName, commandsEnabled = true, onPtzMove, on
     }
   };
 
+  const joystick = (size: 'default' | 'hero') => (
+    <CameraPtzJoystick
+      size={size}
+      activeDirection={ptzDirection}
+      onDirectionStart={(direction) => {
+        setPtzDirection(direction);
+        onPtzMove?.(direction);
+      }}
+      onDirectionStop={() => {
+        setPtzDirection(null);
+        onPtzStop?.();
+      }}
+    />
+  );
   const controls: PanelControl[] = [];
   if (canPtz) {
-    const joystick = (size: 'default' | 'hero') => (
-      <CameraPtzJoystick
-        size={size}
-        activeDirection={ptzDirection}
-        onDirectionStart={(direction) => {
-          setPtzDirection(direction);
-          onPtzMove?.(direction);
-        }}
-        onDirectionStop={() => {
-          setPtzDirection(null);
-          onPtzStop?.();
-        }}
-      />
-    );
-    controls.push({ id: 'ptz', icon: <Move {...ICON} />, label: t('camera.preview.showPtzShort'), looks: ['pad'], big: () => joystick('hero'), group: joystick('default') });
-  }
-  const events = (camera.historyEntries ?? []).slice(0, 6);
-  if (events.length > 0 || camera.historyStatus === 'loading' || camera.historyStatus === 'error' || camera.historyStatus === 'offline') {
-    const eventRows = events.map((event) => [
-      relatedById.get(event.entityId.toLowerCase())?.name ?? event.state,
-      new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(event.timestampMs),
-    ] as const);
-    const noEvents = camera.historyStatus === 'loading' ? (
-      <GlassSkeleton shape="rows" label={t('camera.events.loading')} />
-    ) : (
-      <>
-        <p className="panel-screen-note">{camera.historyError || t('camera.events.historyUnavailable')}</p>
-        {camera.onRefreshHistory ? (
-          <GlassButton variant="soft" className="panel-group-action" onClick={camera.onRefreshHistory}>
-            {t('camera.events.retry')}
-          </GlassButton>
-        ) : null}
-      </>
-    );
-    controls.push({
-      id: 'events',
-      icon: <Activity {...ICON} />,
-      label: t('camera.events.title'),
-      value: events.length > 0 ? events.length : undefined,
-      looks: ['rows'],
-      big: () => (events.length > 0 ? <GlassValueRows size="hero" rows={eventRows.map(([title, value], index) => ({ key: String(index), title, value }))} /> : noEvents),
-      group: events.length > 0 ? <PanelRows rows={eventRows} /> : noEvents,
-    });
+    // On a phone the cross takes the place of the events, under the picture that keeps showing where it looks.
+    controls.push({ id: 'ptz', icon: <Move {...ICON} />, label: t('camera.panel.move'), on: moving, onPress: () => setMoving((value) => !value), group: joystick('default') });
   }
   if (commandsEnabled && onRelatedAction) {
     let shown = 0;
@@ -209,6 +197,52 @@ function useCameraSpec({ camera, roomName, commandsEnabled = true, onPtzMove, on
     });
   }
 
+  const events = canViewCamera ? (camera.historyEntries ?? []).slice(0, 6) : [];
+  const eventRows = events.map((event) => [
+    relatedById.get(event.entityId.toLowerCase())?.name ?? event.state,
+    new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(event.timestampMs),
+  ] as const);
+  const eventsShown = canViewCamera && (events.length > 0 || camera.historyStatus === 'loading' || camera.historyStatus === 'error' || camera.historyStatus === 'offline');
+  const eventsBlock = eventsShown ? (
+    <section className="panel-camera-events" aria-label={t('camera.events.title')}>
+      <h3>{t('camera.events.title')}</h3>
+      {events.length > 0 ? (
+        <GlassValueRows rows={eventRows.map(([title, value], index) => ({ key: String(index), title, value }))} />
+      ) : camera.historyStatus === 'loading' ? (
+        <GlassSkeleton shape="rows" count={3} label={t('camera.events.loading')} />
+      ) : (
+        <div className="panel-camera-events-note">
+          <p className="panel-screen-note">{camera.historyError || t('camera.events.historyUnavailable')}</p>
+          {camera.onRefreshHistory ? (
+            <GlassButton variant="soft" className="panel-group-action" onClick={camera.onRefreshHistory}>
+              {t('camera.events.retry')}
+            </GlassButton>
+          ) : null}
+        </div>
+      )}
+    </section>
+  ) : null;
+
+  const openViewer = () => setViewerOpen(true);
+  let message: React.ReactNode = null;
+  if (!canViewCamera) {
+    message = <CameraPictureMessage icon={<Lock size={26} aria-hidden="true" />} title={t('camera.state.deniedTitle')} hint={t('camera.state.deniedHint')} />;
+  } else if (camera.isOffline) {
+    message = <CameraPictureMessage icon={<WifiOff size={28} aria-hidden="true" />} title={t('camera.state.offlineTitle', { name: camera.name })} hint={t('camera.state.offlineHint')} />;
+  } else if (!visualUrl) {
+    message = <CameraPictureMessage icon={<Video size={28} aria-hidden="true" />} title={t('camera.preview.streamUnavailable')} />;
+  } else if (imageFailed) {
+    message = <CameraPictureMessage icon={<Video size={28} aria-hidden="true" />} title={t('camera.imageUnavailable')} hint={t('camera.state.offlineHint')} action={{ label: t('camera.state.retry'), onPress: retry }} />;
+  } else if (!loaded) {
+    message = (
+      <div className="camera-message is-waiting" role="status">
+        <i className="camera-spinner" aria-hidden="true" />
+        <b>{t('camera.state.connecting', { name: camera.name })}</b>
+      </div>
+    );
+  }
+  const showing = Boolean(visualUrl && loaded && !imageFailed);
+
   const entityId = camera.entityId ?? 'camera.preview';
   return {
     owner: entityId,
@@ -217,41 +251,45 @@ function useCameraSpec({ camera, roomName, commandsEnabled = true, onPtzMove, on
     layout: 'camera',
     heroName: status,
     accent: accentOf('255 69 58'),
-    tint: !camera.isOffline,
+    // A camera has no colour of its own: the red belongs to the alarm.
+    tint: false,
     heroKind: 'data',
     hero: (
       <div className="panel-camera">
-        {visualUrl && !imageFailed ? (
-          <img src={visualUrl} alt={camera.name} onError={() => setImageFailed(true)} />
-        ) : (
-          <span className="panel-camera-empty">
-            <Video size={28} aria-hidden="true" />
-            {t('camera.preview.streamUnavailable')}
-          </span>
-        )}
-        {visual && !camera.isOffline && !imageFailed ? (
-          <span className="panel-camera-live">
-            <i />
-            LIVE
-          </span>
-        ) : null}
-        {visual ? (
-          <span className="panel-camera-tools">
+        <div className={clsx('camera-picture dashboard-theme-dark', !showing && 'is-empty')} onClick={showing ? openViewer : undefined}>
+          {visualUrl && !imageFailed ? (
+            <img
+              src={visualUrl}
+              alt={camera.name}
+              onLoad={() => setLoaded(true)}
+              onError={() => setImageFailed(true)}
+            />
+          ) : null}
+          {message}
+          {showing ? (
+            <>
+              <span className="camera-tag is-live">
+                <i aria-hidden="true" />
+                LIVE
+              </span>
+              <CameraClock className="camera-tag is-clock" />
+            </>
+          ) : null}
+          {visual && !imageFailed ? (
             <button
               type="button"
-              aria-label={t('camera.viewer.refresh')}
-              onClick={() => {
-                setImageFailed(false);
-                setNonce((value) => value + 1);
+              className="camera-glass-button camera-picture-open"
+              aria-label={t('camera.preview.fullscreen')}
+              onClick={(event) => {
+                event.stopPropagation();
+                openViewer();
               }}
             >
-              <RefreshCw size={16} aria-hidden="true" />
+              <Expand size={18} strokeWidth={2.2} aria-hidden="true" />
             </button>
-            <button type="button" aria-label={t('camera.preview.fullscreen')} onClick={() => setViewerOpen(true)}>
-              <Expand size={16} aria-hidden="true" />
-            </button>
-          </span>
-        ) : null}
+          ) : null}
+        </div>
+        {moving && canPtz ? <div className="panel-camera-ptz">{joystick('hero')}</div> : eventsBlock}
         {viewerOpen && canViewCamera ? (
           <React.Suspense fallback={<GlassCameraViewerSkeleton title={camera.name} onClose={() => setViewerOpen(false)} />}>
             <CameraViewer

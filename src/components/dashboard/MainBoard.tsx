@@ -1,8 +1,62 @@
+import { useLockAlarmCommands } from './mainboard/useLockAlarmCommands';
+import { useLockAlarmActivityController } from './mainboard/useLockAlarmActivityController';
+import { useLockAlarmPendingController } from './mainboard/useLockAlarmPendingController';
+import {
+  isGuestServiceAccountMemberCandidate,
+  normalizeMovementLocationKey,
+  formatMovementLocationLabel,
+  classifyTrackerDeviceKind,
+  readMovementCoordinates,
+  buildMovementZoneCoordinateLookup,
+} from './mainboard/mainBoardPeopleModel';
+import {
+  HA_ACTIVITY_REFRESH_MS,
+  resolveActivityWindowHours,
+  resolveActivityMaxEntries,
+  type ActivityTimelineEntry,
+  type ActivityTimelineStatus,
+  DEFAULT_ACTIVITY_WINDOW_HOURS,
+  DEFAULT_ACTIVITY_MAX_ENTRIES,
+} from './mainboard/mainBoardActivityModel';
+import {
+  normalizeLockState,
+  isLockLockedState,
+  translateLockState,
+  LOCK_FEATURE_OPEN,
+} from './mainboard/mainBoardLockModel';
+import {
+  ALARM_CARD_MODE_KEYS,
+} from './mainboard/mainBoardAlarmModel';
+import {
+  buildFallbackCoverAttributes,
+  resolveCoverCapabilities,
+} from './mainboard/mainBoardCoverModel';
+import { VACUUM_COMMAND_TTL_MS, normalizeVacuumState, translateVacuumState } from './mainboard/mainBoardVacuumModel';
+import {
+  buildFallbackVacuumAttributes,
+  buildVacuumDeviceContext,
+  resolveVacuumMapUrl,
+  resolveVacuumCapabilities,
+  isDemoVacuumEntity,
+  VACUUM_DEMO_MAP_URL,
+} from './mainboard/mainBoardVacuumDeviceModel';
+import {
+  almostEqual,
+  resolveHaAssetUrl,
+  normalizeLookupToken,
+  normalizeLower,
+  resolveRelativeHaUrl,
+  toBoolean,
+  toFiniteNumber,
+  toHistoryTimestampMs,
+  toTimestampMs,
+  toStringArray,
+  toTrimmedString,
+} from './mainboard/mainBoardValueUtils';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '../../i18n/I18nProvider';
 import { HomeAttentionPreferencesProvider } from '../homeAttention/HomeAttentionPreferencesProvider';
 import type { ActiveDevice, SensorConnectionState } from '../settings/types';
-import type { LockActivityEntry, LockActivityKind } from '../settings/lockPanelTypes';
 import { useLocation, useNavigate } from 'react-router';
 import { useDashboardState } from '../../hooks/useDashboardState';
 import DeferredGlassLoader from '../ui/DeferredGlassLoader';
@@ -40,19 +94,11 @@ import { HomeAssistantRecoveryBanner } from './HomeAssistantRecoveryBanner';
 import HomeAttentionCenter, { HomeAttentionBanner } from '../homeAttention/HomeAttentionCenter';
 import type { HomeAttentionItem } from '../homeAttention/homeAttentionEngine';
 import {
-  CLIMATE_FEATURE_FAN_MODE,
-  CLIMATE_FEATURE_PRESET_MODE,
-  CLIMATE_FEATURE_SWING_HORIZONTAL_MODE,
-  CLIMATE_FEATURE_SWING_MODE,
-  CLIMATE_FEATURE_TARGET_HUMIDITY,
-  CLIMATE_FEATURE_TARGET_TEMPERATURE,
-  CLIMATE_FEATURE_TARGET_TEMPERATURE_RANGE,
-  CLIMATE_FEATURE_TURN_OFF,
-  CLIMATE_FEATURE_TURN_ON,
   CLIMATE_LIVING_ROOM_MOCK_ENTITY_ID,
   createLivingRoomClimateMock,
   resolveMockClimateAction,
 } from './mainboard/mainBoardClimateMock';
+import { resolveClimateCapabilities } from './mainboard/mainBoardClimateModel';
 import {
   resolveLightCapabilities,
 } from './mainboard/mainBoardLightModel';
@@ -81,35 +127,22 @@ import {
   resolveSensorMeta,
   sameNumberSeries,
 } from './mainboard/mainBoardSensorModel';
-import {
-  isRecordObject,
-  normalizeLookupToken,
-  normalizeLower,
-  resolveRelativeHaUrl,
-  toBoolean,
-  toFiniteNumber,
-  toHistoryTimestampMs,
-  toTimestampMs,
-  toTrimmedString,
-} from './mainboard/mainBoardValueUtils';
 import { AmbientBackground, AmbientProvider } from '../../theme/ambient/AmbientProvider';
 import {
   useLightSwitchPendingController,
 } from './mainboard/useLightSwitchPendingController';
 import { useLightSwitchCommands } from './mainboard/useLightSwitchCommands';
-import { useFanCommands, enrichFanPending } from './mainboard/useFanCommands';
-import { createFanStateMocks } from '../widgets/fanMock';
+import { useFanCommands, useFanControllerState, enrichFanPending } from './mainboard/useFanCommands';
 import { DEMO_RELATED_STATES, DEMO_STOVE_ENTITY_ID, DEMO_STOVE_STATE } from '../../demo/demoRelatedFixtures';
 import { getSceneIconNode, SCENES_CATALOG } from '../widgets/ScenesCard';
 import { PUSH_PAGE_ATTRIBUTE, routeDepth, usePagePushTransition } from '../ui/usePagePushTransition';
-import { resolveFanModel, type FanPending } from '../widgets/fanModel';
-import { useHumidifierCommands, enrichHumidifierPending } from './mainboard/useHumidifierCommands';
-import { createHumidifierStateMocks } from '../widgets/humidifierMock';
+import { resolveFanModel } from '../widgets/fanModel';
+import { useHumidifierCommands, useHumidifierControllerState, enrichHumidifierPending } from './mainboard/useHumidifierCommands';
 import { createCalendarStateMocks } from '../widgets/calendarMock';
 import { useCalendarAgenda } from '../../hooks/useCalendarAgenda';
 import { useCalendarCardAgendas } from '../../hooks/useCalendarCardAgendas';
 import { CALENDAR_UPCOMING_EVENTS_ATTRIBUTE, type CalendarAgendaEvent } from '../../services/calendarClient';
-import { resolveHumidifierModel, type HumidifierPending } from '../widgets/humidifierModel';
+import { resolveHumidifierModel } from '../widgets/humidifierModel';
 import {
   CLIMATE_PENDING_TTL_MS,
   hasClimatePendingValues,
@@ -117,17 +150,17 @@ import {
   useClimateCoverPendingController,
 } from './mainboard/useClimateCoverPendingController';
 import { useClimateCoverCommandTransport } from './mainboard/useClimateCoverCommandTransport';
-import {
-  VACUUM_COMMAND_TTL_MS,
-  normalizeVacuumState,
-  translateVacuumState,
-} from './mainboard/mainBoardVacuumModel';
-import { useVacuumCommands } from './mainboard/useVacuumCommands';
+import { useVacuumCommands, useVacuumDemoController } from './mainboard/useVacuumCommands';
 import {
   MEDIA_COMMAND_TTL_MS,
+  inferMediaOutputKind,
+  formatMediaPlayerEntityLabel,
+  resolveLiveMediaPosition,
+  resolveMediaCapabilities,
   resolveMediaState,
   resolveMediaRepeatMode,
   type MediaRepeatMode,
+  type MediaOutputKind,
 } from './mainboard/mainBoardMediaModel';
 import { useMediaCommands } from './mainboard/useMediaCommands';
 import type { WidgetDisplayMetrics } from '../widgets/widgetDisplayVariant';
@@ -142,17 +175,12 @@ import {
   createCameraStateMocks,
 } from '../widgets/cameraMock';
 import {
-  buildVacuumDeviceSnapshot,
-  buildVacuumRelatedEntity,
   enrichVacuumEntity,
   parseVacuumMappedAreas,
   type VacuumDeviceInfo,
   type VacuumMappedArea,
   type VacuumRelatedEntityInfo,
 } from '../widgets/vacuumDeviceModel';
-import {
-  createVacuumStateMocks,
-} from '../widgets/vacuumMock';
 import {
   isCompactViewportNow,
   isDesktopViewportNow,
@@ -251,6 +279,7 @@ import {
 } from '../../hooks/useConsumptionConfig';
 import { useProfileSettings, type SidebarQuickPath } from '../../hooks/useProfileSettings';
 import { resolveApplicationRoutePath } from '../../navigation/applicationRoutes';
+import { useEmbeddedRouteSync } from './mainboard/useEmbeddedRouteSync';
 import { isProfileSettingsRoute, resolveLegacySettingsRoute } from '../../navigation/settingsRoutes';
 import { useSettingsPageTransition } from '../settings/useSettingsPageTransition';
 import { loadHaStateTranslations } from '../../services/haStateTranslations';
@@ -331,7 +360,6 @@ import {
   parseHaAuthUsers,
   parseHaLogbookEvents,
   type HaAuthUser,
-  type HaLogbookEvent,
 } from '../../services/haIdentityPresentation';
 import {
   buildHouseMemberPresences,
@@ -432,23 +460,6 @@ import { ALARM_SERVICE_BY_STATE } from '../security/alarmCommandModel';
 import { useLockCodeGate } from '../security/useLockCodeGate';
 import {
   clampPercent,
-  COVER_FEATURE_CLOSE,
-  COVER_FEATURE_CLOSE_TILT,
-  COVER_FEATURE_OPEN,
-  COVER_FEATURE_OPEN_TILT,
-  COVER_FEATURE_SET_POSITION,
-  COVER_FEATURE_SET_TILT_POSITION,
-  COVER_FEATURE_STOP,
-  COVER_FEATURE_STOP_TILT,
-  coverSupportsClose,
-  coverSupportsCloseTilt,
-  coverSupportsOpen,
-  coverSupportsOpenTilt,
-  coverSupportsSetPosition,
-  coverSupportsSetTiltPosition,
-  coverSupportsStop,
-  coverSupportsStopTilt,
-  coverSupportsTilt,
   normalizeCoverState,
   resolveCoverPosition,
   resolveCoverPositionAttribute,
@@ -606,78 +617,18 @@ function fingerprintDashboardEditorInventory(snapshot: DashboardEditorSnapshot) 
     widgets: snapshot.widgets.map((widget) => [widget.id, widget.kind, widget.parentSectionId ?? null]),
   });
 }
-
-const MEDIA_FEATURE_PAUSE = 1;
-const MEDIA_FEATURE_SEEK = 2;
-const MEDIA_FEATURE_VOLUME_SET = 4;
-const MEDIA_FEATURE_VOLUME_MUTE = 8;
-const MEDIA_FEATURE_PREVIOUS_TRACK = 16;
-const MEDIA_FEATURE_NEXT_TRACK = 32;
-const MEDIA_FEATURE_TURN_ON = 128;
-const MEDIA_FEATURE_TURN_OFF = 256;
-const MEDIA_FEATURE_PLAY_MEDIA = 512;
-const MEDIA_FEATURE_VOLUME_STEP = 1024;
-const MEDIA_FEATURE_SELECT_SOURCE = 2048;
-const MEDIA_FEATURE_STOP = 4096;
-const MEDIA_FEATURE_CLEAR_PLAYLIST = 8192;
-const MEDIA_FEATURE_PLAY = 16384;
-const MEDIA_FEATURE_SHUFFLE_SET = 32768;
-const MEDIA_FEATURE_SELECT_SOUND_MODE = 65536;
-const MEDIA_FEATURE_BROWSE_MEDIA = 131072;
-const MEDIA_FEATURE_REPEAT_SET = 262144;
-const MEDIA_FEATURE_GROUPING = 524288;
-const MEDIA_FEATURE_ANNOUNCE = 1048576;
-const MEDIA_FEATURE_ENQUEUE = 2097152;
-const MEDIA_FEATURE_SEARCH_MEDIA = 4194304;
-const LOCK_FEATURE_OPEN = 1;
-const VACUUM_FEATURE_PAUSE = 4;
-const VACUUM_FEATURE_STOP = 8;
-const VACUUM_FEATURE_RETURN_HOME = 16;
-const VACUUM_FEATURE_FAN_SPEED = 32;
-const VACUUM_FEATURE_SEND_COMMAND = 256;
-const VACUUM_FEATURE_LOCATE = 512;
-const VACUUM_FEATURE_CLEAN_SPOT = 1024;
-const VACUUM_FEATURE_MAP = 2048;
-const VACUUM_FEATURE_START = 8192;
-const VACUUM_FEATURE_CLEAN_AREA = 16384;
-const VACUUM_DEMO_TICK_MS = 8000;
-const VACUUM_DEMO_FAN_SPEEDS = ['quiet', 'balanced', 'turbo', 'max'] as const;
 const VACUUM_DEMO_AREA_OPTIONS = [
   { id: 'living_room', name: 'Living Room' },
   { id: 'kitchen', name: 'Kitchen' },
   { id: 'hallway', name: 'Hallway' },
   { id: 'bedroom', name: 'Bedroom' },
 ];
-const VACUUM_DEMO_SUPPORTED_FEATURES =
-  VACUUM_FEATURE_START |
-  VACUUM_FEATURE_PAUSE |
-  VACUUM_FEATURE_STOP |
-  VACUUM_FEATURE_RETURN_HOME |
-  VACUUM_FEATURE_FAN_SPEED |
-  VACUUM_FEATURE_SEND_COMMAND |
-  VACUUM_FEATURE_LOCATE |
-  VACUUM_FEATURE_CLEAN_SPOT |
-  VACUUM_FEATURE_MAP |
-  VACUUM_FEATURE_CLEAN_AREA;
-const VACUUM_DEMO_MAP_URL =
-  "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D'http%3A//www.w3.org/2000/svg'%20viewBox%3D'0%200%20800%20520'%3E%3Cdefs%3E%3ClinearGradient%20id%3D'g'%20x1%3D'0'%20x2%3D'1'%20y1%3D'0'%20y2%3D'1'%3E%3Cstop%20offset%3D'0%25'%20stop-color%3D'%23131a24'/%3E%3Cstop%20offset%3D'100%25'%20stop-color%3D'%231f2b3b'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D'800'%20height%3D'520'%20fill%3D'url(%23g)'/%3E%3Cg%20stroke%3D'%236f8fb4'%20stroke-opacity%3D'.45'%20stroke-width%3D'3'%20fill%3D'none'%3E%3Crect%20x%3D'58'%20y%3D'48'%20width%3D'684'%20height%3D'424'%20rx%3D'18'/%3E%3Cpath%20d%3D'M245%2048v202h198V48M466%20250v222M58%20320h187M466%20354h276'%20/%3E%3C/g%3E%3Cg%20fill%3D'%23d1e8ff'%20fill-opacity%3D'.9'%20font-family%3D'SF Pro Text'%20font-size%3D'22'%3E%3Ctext%20x%3D'100'%20y%3D'90'%3ELiving%20Room%3C/text%3E%3Ctext%20x%3D'286'%20y%3D'90'%3EKitchen%3C/text%3E%3Ctext%20x%3D'516'%20y%3D'90'%3EBedroom%3C/text%3E%3Ctext%20x%3D'100'%20y%3D'360'%3EHallway%3C/text%3E%3C/g%3E%3Ccircle%20cx%3D'330'%20cy%3D'314'%20r%3D'14'%20fill%3D'%2338bdf8'%3E%3Canimate%20attributeName%3D'r'%20values%3D'12%3B16%3B12'%20dur%3D'2s'%20repeatCount%3D'indefinite'/%3E%3C/circle%3E%3C/svg%3E";
 const BACKUP_FILENAME_PREFIX = 'ha-dashboard-backup';
 const HA_OAUTH_CALLBACK_PARAM = 'ha_oauth_callback';
 const HA_OAUTH_SESSION_STATE_KEY = 'ha.dashboard.oauth.state';
-const LOCK_PENDING_TTL_MS = 7000;
-const ALARM_PENDING_TTL_MS = 10000;
 const SCENE_SCRIPT_START_GRACE_MS = 5000;
-const HA_ACTIVITY_REFRESH_MS = 30000;
-const DEFAULT_ACTIVITY_WINDOW_HOURS = 24;
-const DEFAULT_ACTIVITY_MAX_ENTRIES = 6;
 const PROFILE_MOVEMENT_WINDOW_HOURS = 72;
 const PROFILE_MOVEMENT_MAX_ENTRIES = 18;
-const HIDDEN_MEMBER_ACCOUNT_ALIASES = ['guest', 'ospite', 'ospiti'] as const;
-const SHOW_GUEST_MEMBERS_IN_FAMILY = true;
-const MIN_ACTIVITY_WINDOW_HOURS = 1;
-const MAX_ACTIVITY_WINDOW_HOURS = 168;
-const MIN_ACTIVITY_MAX_ENTRIES = 1;
-const MAX_ACTIVITY_MAX_ENTRIES = 30;
 const CLIMATE_PENDING_TARGET_ATTRIBUTE_KEY = '__dashboard_pending_climate_target';
 const CLIMATE_PENDING_FAN_ATTRIBUTE_KEY = '__dashboard_pending_climate_fan';
 const CLIMATE_PENDING_HUMIDITY_ATTRIBUTE_KEY = '__dashboard_pending_climate_humidity';
@@ -697,945 +648,9 @@ const MAIN_GUIDED_SETUP_STORAGE_KEYS = {
   context: 'ha.dashboard.onboarding.context.v1',
 } as const;
 
-type LockPendingAction = 'lock' | 'unlock' | 'open';
-
-type LockPendingState = {
-  action: LockPendingAction;
-  targetState: 'locked' | 'unlocked' | 'open';
-  expiresAt: number;
-};
-
-type AlarmPendingState = {
-  service: AlarmServiceName;
-  visualState: string;
-  targetState: string;
-  expiresAt: number;
-};
-
-/** The mode an Alarm card arms, in the words of the Security page (the title of its code sheet). */
-const ALARM_CARD_MODE_KEYS: Record<string, 'securityPage.mode.away' | 'securityPage.mode.home' | 'securityPage.mode.night' | 'securityPage.mode.vacation' | 'securityPage.mode.custom'> = {
-  armed_away: 'securityPage.mode.away',
-  armed_home: 'securityPage.mode.home',
-  armed_night: 'securityPage.mode.night',
-  armed_vacation: 'securityPage.mode.vacation',
-  armed_custom_bypass: 'securityPage.mode.custom',
-};
-
-type ActivityTimelineEntry = {
-  id: string;
-  text: string;
-  timestampMs: number;
-  actor: string;
-  entityId: string | undefined;
-} & Partial<Pick<LockActivityEntry, 'kind' | 'userActor' | 'source'>>;
-
-type ActivityTimelineStatus = 'idle' | 'loading' | 'available' | 'empty' | 'unavailable' | 'offline';
-
 type MainGuidedSetupKind = keyof typeof MAIN_GUIDED_SETUP_STORAGE_KEYS;
 
-function almostEqual(value: number | undefined, expected: number | undefined, tolerance = 0.15) {
-  if (!Number.isFinite(value) || !Number.isFinite(expected)) {
-    return false;
-  }
-  return Math.abs((value as number) - (expected as number)) <= tolerance;
-}
-
-function hueAlmostEqual(value: number | undefined, expected: number | undefined, tolerance = 1.2) {
-  if (!Number.isFinite(value) || !Number.isFinite(expected)) {
-    return false;
-  }
-  const distance = Math.abs((value as number) - (expected as number)) % 360;
-  return Math.min(distance, 360 - distance) <= tolerance;
-}
-
-function resolveActivityWindowHours(value: unknown) {
-  const parsed = toFiniteNumber(value);
-  if (!Number.isFinite(parsed)) {
-    return DEFAULT_ACTIVITY_WINDOW_HOURS;
-  }
-  return Math.max(MIN_ACTIVITY_WINDOW_HOURS, Math.min(MAX_ACTIVITY_WINDOW_HOURS, Math.round(parsed as number)));
-}
-
-function resolveActivityMaxEntries(value: unknown) {
-  const parsed = toFiniteNumber(value);
-  if (!Number.isFinite(parsed)) {
-    return DEFAULT_ACTIVITY_MAX_ENTRIES;
-  }
-  return Math.max(MIN_ACTIVITY_MAX_ENTRIES, Math.min(MAX_ACTIVITY_MAX_ENTRIES, Math.round(parsed as number)));
-}
-
-function formatActivityTimeLabel(timestampMs: number) {
-  return new Date(timestampMs).toLocaleTimeString('it-IT', {
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-}
-
-function normalizeMemberAccountToken(value: string | undefined) {
-  return normalizeLower(value).replace(/[^a-z0-9]+/g, '');
-}
-
-function isGuestServiceAccountMemberCandidate({
-  userId,
-  displayName,
-  username,
-  email,
-  entityId,
-}: {
-  userId?: string;
-  displayName?: string;
-  username?: string;
-  email?: string;
-  entityId?: string;
-}) {
-  if (SHOW_GUEST_MEMBERS_IN_FAMILY) {
-    return false;
-  }
-  const emailLocalPart = toTrimmedString(email?.split('@')[0]);
-  const personEntitySlug =
-    typeof entityId === 'string' && entityId.startsWith('person.')
-      ? entityId.slice('person.'.length)
-      : entityId;
-  const candidates = [userId, displayName, username, emailLocalPart, personEntitySlug]
-    .map((entry) => normalizeMemberAccountToken(entry))
-    .filter(Boolean);
-
-  return candidates.some((token) =>
-    HIDDEN_MEMBER_ACCOUNT_ALIASES.some((alias) => token === alias || token.startsWith(alias)),
-  );
-}
-
-function resolveGuestAliasUserId(
-  usersById: Record<string, HaAuthUser>,
-  userNamesById: Record<string, string>,
-) {
-  const matchesGuestAlias = (value: string | undefined) => {
-    const token = normalizeMemberAccountToken(value);
-    if (!token) {
-      return false;
-    }
-    return HIDDEN_MEMBER_ACCOUNT_ALIASES.some((alias) => token === alias || token.startsWith(alias));
-  };
-
-  const candidatesFromUsers = Object.values(usersById).find((user) => {
-    const emailLocalPart = toTrimmedString(user.email?.split('@')[0]);
-    return (
-      matchesGuestAlias(user.id) ||
-      matchesGuestAlias(user.name) ||
-      matchesGuestAlias(user.username) ||
-      matchesGuestAlias(emailLocalPart)
-    );
-  });
-  if (candidatesFromUsers?.id) {
-    return candidatesFromUsers.id;
-  }
-
-  const candidatesFromNames = Object.entries(userNamesById).find(([userId, userName]) =>
-    matchesGuestAlias(userId) || matchesGuestAlias(userName),
-  );
-  return candidatesFromNames?.[0] ?? null;
-}
-
 const ProtectedOffDialog = React.lazy(() => import('../devices/panels/ProtectedOffDialog'));
-
-function resolveHaAssetUrl(candidate: string | undefined, haUrl: string) {
-  if (!candidate) {
-    return undefined;
-  }
-  if (/^https?:\/\//i.test(candidate) || candidate.startsWith('data:')) {
-    return candidate;
-  }
-  if (candidate.startsWith('/')) {
-    const base = normalizeHassUrl(haUrl);
-    return base ? `${base}${candidate}` : candidate;
-  }
-  return candidate;
-}
-
-function toStringArray(value: unknown) {
-  if (!Array.isArray(value)) {
-    return [];
-  }
-  return value
-    .map((entry) => toTrimmedString(entry))
-    .filter((entry): entry is string => Boolean(entry));
-}
-
-function normalizeMovementLocationKey(value: string | undefined) {
-  const normalized = normalizeLower(value).replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
-  return normalized;
-}
-
-function formatMovementLocationLabel(
-  state: string | undefined,
-  labels: { unknown: string; home: string; away: string; generic: string },
-) {
-  const normalized = normalizeLower(state);
-  if (!normalized) {
-    return labels.unknown;
-  }
-  if (normalized === 'home') {
-    return labels.home;
-  }
-  if (normalized === 'not_home') {
-    return labels.away;
-  }
-  return state
-    ?.replace(/[_-]+/g, ' ')
-    .trim()
-    .replace(/\s+/g, ' ')
-    .replace(/\b\w/g, (chunk) => chunk.toUpperCase()) ?? labels.generic;
-}
-
-type MemberTrackerDeviceKind = 'smartwatch' | 'tablet' | 'smartphone';
-
-function classifyTrackerDeviceKind(entityId: string, rawAttributes: Record<string, unknown> | undefined): MemberTrackerDeviceKind | null {
-  const entityKey = entityId.startsWith('device_tracker.')
-    ? entityId.slice('device_tracker.'.length)
-    : entityId;
-  const normalized = normalizeLower(
-    [
-      entityKey,
-      toTrimmedString(rawAttributes?.friendly_name),
-      toTrimmedString(rawAttributes?.device_name),
-      toTrimmedString(rawAttributes?.model),
-      toTrimmedString(rawAttributes?.manufacturer),
-      toTrimmedString(rawAttributes?.os_name),
-      toTrimmedString(rawAttributes?.source_type),
-      toTrimmedString(rawAttributes?.device_class),
-      toTrimmedString(rawAttributes?.host_name),
-    ]
-      .filter(Boolean)
-      .join(' '),
-  );
-  if (!normalized) {
-    return null;
-  }
-
-  const watchTokens = ['watch', 'watchos', 'smartwatch', 'fitbit', 'garmin', 'amazfit', 'wear_os', 'wearos'];
-  if (watchTokens.some((token) => normalized.includes(token))) {
-    return 'smartwatch';
-  }
-
-  const tabletTokens = ['tablet', 'ipad', 'galaxy_tab', 'tab_', 'tab ', 'xiaomi_pad', 'lenovo_tab'];
-  if (tabletTokens.some((token) => normalized.includes(token))) {
-    return 'tablet';
-  }
-
-  const phoneTokens = [
-    'phone',
-    'iphone',
-    'android',
-    'pixel',
-    'smartphone',
-    'mobile',
-    'oneplus',
-    'xiaomi',
-    'redmi',
-    'galaxy_s',
-  ];
-  if (phoneTokens.some((token) => normalized.includes(token))) {
-    return 'smartphone';
-  }
-
-  const normalizedWords = normalized.replace(/_/g, ' ');
-  if (/\bs\d{2}\b/.test(normalizedWords) || normalizedWords.includes('sm-g')) {
-    return 'smartphone';
-  }
-
-  return null;
-}
-
-function readMovementCoordinates(rawAttributes: Record<string, unknown> | undefined) {
-  if (!rawAttributes) {
-    return null;
-  }
-  const latitude = toFiniteNumber(rawAttributes.latitude);
-  const longitude = toFiniteNumber(rawAttributes.longitude);
-  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
-    return null;
-  }
-  return {
-    latitude: latitude as number,
-    longitude: longitude as number,
-  };
-}
-
-function buildMovementZoneCoordinateLookup(haStates: MockEntityStateMap) {
-  const lookup: Record<string, { latitude: number; longitude: number; label: string }> = {};
-  Object.entries(haStates).forEach(([entityId, entity]) => {
-    if (!entityId.startsWith('zone.')) {
-      return;
-    }
-    const coordinates = readMovementCoordinates(entity.rawAttributes);
-    if (!coordinates) {
-      return;
-    }
-    const zoneKey = normalizeMovementLocationKey(entityId.slice('zone.'.length));
-    const friendlyName = toTrimmedString(entity.rawAttributes?.friendly_name) ?? zoneKey;
-    if (zoneKey) {
-      lookup[zoneKey] = {
-        ...coordinates,
-        label: friendlyName,
-      };
-    }
-    const friendlyKey = normalizeMovementLocationKey(friendlyName);
-    if (friendlyKey) {
-      lookup[friendlyKey] = {
-        ...coordinates,
-        label: friendlyName,
-      };
-    }
-  });
-  return lookup;
-}
-
-function resolveActivityActor(
-  event: HaLogbookEvent,
-  userNamesById: Record<string, string>,
-  fallbackActor?: string,
-) {
-  const directUserName =
-    toTrimmedString(event.context_user_name) ??
-    toTrimmedString(event.user_name) ??
-    toTrimmedString(event.context?.user_name);
-  if (directUserName) {
-    return directUserName;
-  }
-  const contextUserId =
-    toTrimmedString(event.context_user_id) ??
-    toTrimmedString(event.user_id) ??
-    toTrimmedString(event.context?.user_id);
-  if (contextUserId && userNamesById[contextUserId]) {
-    return userNamesById[contextUserId];
-  }
-  return fallbackActor?.trim() || '';
-}
-
-function resolveLockActivityVerb(event: HaLogbookEvent) {
-  const normalizedState = normalizeLockState(toTrimmedString(event.state));
-  const message = normalizeLower(toTrimmedString(event.message));
-  if (
-    normalizedState === 'unlocked' ||
-    normalizedState === 'unlocking' ||
-    message.includes('unlock') ||
-    message.includes('sblocc')
-  ) {
-    return 'ha sbloccato';
-  }
-  if (
-    normalizedState === 'locked' ||
-    normalizedState === 'locking' ||
-    message.includes(' locked') ||
-    message.startsWith('locked') ||
-    message.includes(' blocc')
-  ) {
-    return 'ha bloccato';
-  }
-  if (normalizedState === 'open' || message.includes(' open')) {
-    return 'ha aperto';
-  }
-  if (normalizedState === 'unavailable' || message.includes('non disponibile') || message.includes('unavailable')) {
-    return 'ha reso non disponibile';
-  }
-  return 'ha aggiornato la serratura';
-}
-
-function resolveLockActivityKind(event: HaLogbookEvent): LockActivityKind {
-  const normalizedState = normalizeLockState(toTrimmedString(event.state));
-  const message = normalizeLower(toTrimmedString(event.message));
-  if (normalizedState === 'jammed' || message.includes('jam') || message.includes('incepp')) return 'jam';
-  if (normalizedState === 'open' || normalizedState === 'opening') return 'open';
-  if (normalizedState === 'unlocked' || normalizedState === 'unlocking' || message.includes('unlock') || message.includes('sblocc')) {
-    return 'unlock';
-  }
-  if (normalizedState === 'locked' || normalizedState === 'locking' || message.includes('locked') || message.includes('blocc')) {
-    return 'lock';
-  }
-  return 'other';
-}
-
-// Where a lock change came from: an automation or script that called the
-// service, or the lock itself when nobody and nothing in Home Assistant did.
-function resolveLockActivitySource(event: HaLogbookEvent, userActor: string | undefined): LockActivityEntry['source'] {
-  const contextDomain = normalizeLower(toTrimmedString(event.context_domain));
-  const contextEntityId = normalizeLower(toTrimmedString(event.context_entity_id));
-  if (contextDomain === 'automation' || contextDomain === 'script' || contextEntityId.startsWith('automation.') || contextEntityId.startsWith('script.')) {
-    const name = toTrimmedString(event.context_name) ?? toTrimmedString(event.context_entity_id_name);
-    return name ? { kind: 'automation', name } : undefined;
-  }
-  if (!userActor && !toTrimmedString(event.context_event_type) && !contextDomain) {
-    return { kind: 'lock' };
-  }
-  return undefined;
-}
-
-function resolveAlarmActivityVerb(event: HaLogbookEvent) {
-  const normalizedState = normalizeAlarmState(toTrimmedString(event.state));
-  const message = normalizeLower(toTrimmedString(event.message));
-  if (normalizedState === 'disarmed' || message.includes('disarm') || message.includes('disinser')) {
-    return 'ha disinserito';
-  }
-  if (normalizedState === 'armed_home' || message.includes('armed_home') || message.includes('arm home')) {
-    return 'ha inserito Casa';
-  }
-  if (normalizedState === 'armed_away' || message.includes('armed_away') || message.includes('arm away')) {
-    return 'ha inserito Fuori';
-  }
-  if (normalizedState === 'armed_night' || message.includes('armed_night') || message.includes('arm night')) {
-    return 'ha inserito Notte';
-  }
-  if (normalizedState === 'armed_vacation' || message.includes('armed_vacation') || message.includes('vacation')) {
-    return 'ha inserito Vacanza';
-  }
-  if (
-    normalizedState === 'armed_custom_bypass' ||
-    message.includes('custom_bypass') ||
-    message.includes('bypass')
-  ) {
-    return 'ha inserito Bypass';
-  }
-  if (normalizedState === 'triggered' || message.includes('trigger')) {
-    return 'ha attivato il trigger';
-  }
-  if (normalizedState === 'arming' || normalizedState === 'pending') {
-    return 'ha avviato inserimento';
-  }
-  if (normalizedState === 'disarming') {
-    return 'ha avviato disinserimento';
-  }
-  return "ha aggiornato l'allarme";
-}
-
-function resolveLockLogbookText(actor: string, verb: string, entityName: string, timestampMs: number) {
-  return `${actor} ${verb} ${entityName} ${formatActivityTimeLabel(timestampMs)}`;
-}
-
-function resolveAlarmLogbookText(actor: string, verb: string, entityName: string, timestampMs: number) {
-  return `${actor} ${verb} ${entityName} ${formatActivityTimeLabel(timestampMs)}`;
-}
-
-function buildTimelineEntries(
-  events: HaLogbookEvent[],
-  actorResolver: (event: HaLogbookEvent) => string,
-  verbResolver: (event: HaLogbookEvent) => string,
-  maxEntries: number,
-  textResolver?: (event: HaLogbookEvent, timestampMs: number, actor: string, verb: string) => string,
-  detailResolver?: (event: HaLogbookEvent) => Partial<Pick<ActivityTimelineEntry, 'kind' | 'userActor' | 'source'>>,
-) {
-  return events
-    .map((event, index) => {
-      const timestampMs = toTimestampMs(event.when);
-      if (!timestampMs) {
-        return null;
-      }
-      const entityId = toTrimmedString(event.entity_id);
-      const actor = actorResolver(event);
-      const verb = verbResolver(event);
-      return {
-        id: `${entityId ?? 'event'}-${timestampMs}-${index}`,
-        entityId,
-        timestampMs,
-        actor,
-        text: textResolver?.(event, timestampMs, actor, verb) ?? `${actor} ${verb} ${formatActivityTimeLabel(timestampMs)}`,
-        ...detailResolver?.(event),
-      } satisfies ActivityTimelineEntry;
-    })
-    .filter((entry): entry is ActivityTimelineEntry => entry !== null)
-    .sort((left, right) => right.timestampMs - left.timestampMs)
-    .slice(0, maxEntries);
-}
-
-type MediaOutputKind = 'speaker' | 'tv' | 'cast';
-
-function inferMediaOutputKind(value: string | undefined): MediaOutputKind {
-  const normalized = normalizeLower(value);
-  if (
-    normalized.includes('tv') ||
-    normalized.includes('television') ||
-    normalized.includes('chromecast')
-  ) {
-    return 'tv';
-  }
-  if (
-    normalized.includes('cast') ||
-    normalized.includes('airplay') ||
-    normalized.includes('google home')
-  ) {
-    return 'cast';
-  }
-  return 'speaker';
-}
-
-function formatMediaPlayerEntityLabel(entityId: string) {
-  const slug = entityId
-    .replace(/^media_player\./, '')
-    .replace(/[_-]+/g, ' ')
-    .trim();
-  if (!slug) {
-    return entityId;
-  }
-  return slug.replace(/\b\w/g, (char) => char.toUpperCase());
-}
-
-function resolveLiveMediaPosition(
-  basePosition: number,
-  duration: number,
-  state: string | undefined,
-  updatedAt: number | undefined,
-  nowMs: number,
-) {
-  if (!(duration > 0)) {
-    return 0;
-  }
-  const safeBase = Math.max(0, Math.min(duration, Math.round(basePosition || 0)));
-  const mediaState = (state ?? '').trim().toLowerCase();
-  if (mediaState !== 'playing' || !updatedAt || nowMs <= updatedAt) {
-    return safeBase;
-  }
-  const elapsedSeconds = Math.floor((nowMs - updatedAt) / 1000);
-  if (elapsedSeconds <= 0) {
-    return safeBase;
-  }
-  return Math.max(0, Math.min(duration, safeBase + elapsedSeconds));
-}
-
-function resolveMediaCapabilities(entity?: MockEntityState) {
-  if (!entity) {
-    return {
-      supportsSeek: true,
-      supportsVolume: true,
-      supportsMute: true,
-      supportsNextTrack: true,
-      supportsPreviousTrack: true,
-      supportsPower: true,
-      supportsShuffle: true,
-      supportsRepeat: true,
-      supportsSelectSource: true,
-      supportsGrouping: true,
-      supportsStop: true,
-      supportsClearPlaylist: true,
-      supportsVolumeStep: true,
-      supportsPlayMedia: true,
-      supportsSelectSoundMode: true,
-      supportsBrowseMedia: true,
-      supportsAnnounce: true,
-      supportsEnqueue: true,
-      supportsSearchMedia: true,
-    };
-  }
-
-  const rawSupported = entity.rawAttributes?.supported_features;
-  const fromRaw = typeof rawSupported === 'number' ? rawSupported : undefined;
-  const features =
-    typeof entity.supportedFeatures === 'number'
-      ? entity.supportedFeatures
-      : fromRaw ?? 0;
-
-  return {
-    supportsSeek: (features & MEDIA_FEATURE_SEEK) !== 0 || typeof entity.mediaDuration === 'number',
-    supportsVolume: (features & MEDIA_FEATURE_VOLUME_SET) !== 0 || typeof entity.volumeLevel === 'number',
-    supportsMute:
-      features === 0 ||
-      (features & MEDIA_FEATURE_VOLUME_MUTE) !== 0 ||
-      typeof entity.mediaMuted === 'boolean' ||
-      typeof entity.rawAttributes?.is_volume_muted === 'boolean',
-    supportsNextTrack: (features & MEDIA_FEATURE_NEXT_TRACK) !== 0,
-    supportsPreviousTrack: (features & MEDIA_FEATURE_PREVIOUS_TRACK) !== 0,
-    supportsPower:
-      (features & MEDIA_FEATURE_TURN_ON) !== 0 ||
-      (features & MEDIA_FEATURE_TURN_OFF) !== 0 ||
-      (features & MEDIA_FEATURE_PLAY) !== 0 ||
-      (features & MEDIA_FEATURE_PAUSE) !== 0,
-    supportsShuffle:
-      (features & MEDIA_FEATURE_SHUFFLE_SET) !== 0 ||
-      typeof toBoolean(entity.rawAttributes?.shuffle) === 'boolean',
-    supportsRepeat:
-      (features & MEDIA_FEATURE_REPEAT_SET) !== 0 ||
-      ['off', 'all', 'one'].includes(normalizeLower(toTrimmedString(entity.rawAttributes?.repeat))),
-    supportsSelectSource:
-      (features & MEDIA_FEATURE_SELECT_SOURCE) !== 0 ||
-      toStringArray(entity.rawAttributes?.source_list).length > 0,
-    supportsGrouping:
-      (features & MEDIA_FEATURE_GROUPING) !== 0 ||
-      toStringArray(entity.rawAttributes?.group_members).length > 0,
-    supportsStop: (features & MEDIA_FEATURE_STOP) !== 0,
-    supportsClearPlaylist: (features & MEDIA_FEATURE_CLEAR_PLAYLIST) !== 0,
-    supportsVolumeStep: (features & MEDIA_FEATURE_VOLUME_STEP) !== 0,
-    supportsPlayMedia: (features & MEDIA_FEATURE_PLAY_MEDIA) !== 0,
-    supportsSelectSoundMode:
-      (features & MEDIA_FEATURE_SELECT_SOUND_MODE) !== 0 ||
-      toStringArray(entity.rawAttributes?.sound_mode_list).length > 0,
-    supportsBrowseMedia: (features & MEDIA_FEATURE_BROWSE_MEDIA) !== 0,
-    supportsAnnounce: (features & MEDIA_FEATURE_ANNOUNCE) !== 0,
-    supportsEnqueue: (features & MEDIA_FEATURE_ENQUEUE) !== 0,
-    supportsSearchMedia: (features & MEDIA_FEATURE_SEARCH_MEDIA) !== 0,
-  };
-}
-
-function buildFallbackVacuumAttributes(widget: Widget, includeDemoFeatures: boolean) {
-  const batteryLevel = typeof widget.value === 'number' ? Math.round(widget.value) : 85;
-  const cleanedArea =
-    typeof widget.vacuumCleanedArea === 'number' && Number.isFinite(widget.vacuumCleanedArea)
-      ? Math.max(0, widget.vacuumCleanedArea)
-      : 45;
-  const cleaningTime =
-    typeof widget.vacuumCleaningMinutes === 'number' && Number.isFinite(widget.vacuumCleaningMinutes)
-      ? Math.max(0, Math.round(widget.vacuumCleaningMinutes))
-      : 32;
-  const fanSpeed = widget.vacuumFanSpeed?.trim() || 'balanced';
-
-  return {
-    friendly_name: widget.title,
-    status: translateVacuumState(normalizeVacuumState(widget.status)),
-    battery_level: batteryLevel,
-    fan_speed: fanSpeed,
-    fan_speed_list: [...VACUUM_DEMO_FAN_SPEEDS],
-    cleaned_area: Math.round(cleanedArea * 10) / 10,
-    cleaned_area_unit: 'm2',
-    cleaning_time: cleaningTime,
-    map_url: widget.vacuumMapUrl ?? (includeDemoFeatures ? VACUUM_DEMO_MAP_URL : undefined),
-    supported_features: includeDemoFeatures ? VACUUM_DEMO_SUPPORTED_FEATURES : undefined,
-  } as Record<string, unknown>;
-}
-
-function buildFallbackCoverAttributes(widget: Widget) {
-  const normalizedState = normalizeCoverState(widget.status);
-  const currentPosition = resolveCoverPosition(normalizedState, widget.value, 70);
-  const tiltPosition = resolveCoverTiltPosition(widget.coverTiltPosition, 50);
-  return {
-    friendly_name: widget.title,
-    current_position: currentPosition,
-    current_cover_position: currentPosition,
-    current_tilt_position: tiltPosition,
-    current_cover_tilt_position: tiltPosition,
-    position: currentPosition,
-    tilt_position: tiltPosition,
-    device_class: 'shutter',
-    supported_features:
-      COVER_FEATURE_OPEN |
-      COVER_FEATURE_CLOSE |
-      COVER_FEATURE_STOP |
-      COVER_FEATURE_SET_POSITION |
-      COVER_FEATURE_OPEN_TILT |
-      COVER_FEATURE_CLOSE_TILT |
-      COVER_FEATURE_STOP_TILT |
-      COVER_FEATURE_SET_TILT_POSITION,
-  } as Record<string, unknown>;
-}
-
-function normalizeLockState(value: string | undefined) {
-  const normalized = (value ?? '').trim().toLowerCase().replace(/\s+/g, '_');
-  if (!normalized) {
-    return 'unknown';
-  }
-  if (normalized === 'opening') {
-    return 'opening';
-  }
-  if (normalized === 'closing') {
-    return 'locking';
-  }
-  return normalized;
-}
-
-function isLockLockedState(state: string) {
-  return state === 'locked' || state === 'locking';
-}
-
-function translateLockState(state: string) {
-  if (state === 'locked') {
-    return 'Bloccata';
-  }
-  if (state === 'unlocked') {
-    return 'Sbloccata';
-  }
-  if (state === 'locking') {
-    return 'Blocco...';
-  }
-  if (state === 'unlocking') {
-    return 'Sblocco...';
-  }
-  if (state === 'opening') {
-    return 'Apertura...';
-  }
-  if (state === 'jammed') {
-    return 'Inceppata';
-  }
-  if (state === 'open') {
-    return 'Aperta';
-  }
-  if (state === 'unavailable') {
-    return 'Non disponibile';
-  }
-  return 'Sconosciuta';
-}
-
-function resolveLockPendingTargetState(action: LockPendingAction) {
-  if (action === 'lock') {
-    return 'locked' as const;
-  }
-  if (action === 'open') {
-    return 'open' as const;
-  }
-  return 'unlocked' as const;
-}
-
-function resolveAlarmPendingState(service: AlarmServiceName) {
-  const targetState = resolveAlarmNextState(service);
-  if (service === 'alarm_disarm') {
-    return {
-      visualState: 'disarming',
-      targetState,
-    };
-  }
-  if (service === 'alarm_trigger') {
-    return {
-      visualState: targetState,
-      targetState,
-    };
-  }
-  return {
-    visualState: 'arming',
-    targetState,
-  };
-}
-
-function buildVacuumDeviceContext({
-  vacuumEntityId,
-  haStates,
-  entityRegistry,
-  deviceRegistry,
-  haUrl,
-}: {
-  vacuumEntityId: string;
-  haStates: MockEntityStateMap;
-  entityRegistry: HaEntityRegistryEntry[];
-  deviceRegistry: HaDeviceRegistryEntry[];
-  haUrl: string;
-}) {
-  const normalizedEntityId = vacuumEntityId.trim();
-  const mainEntity = haStates[normalizedEntityId] ?? haStates[normalizedEntityId.toLowerCase()];
-  const registryByEntityId = new Map(entityRegistry.map((entry) => [entry.entityId.toLowerCase(), entry]));
-  const mainRegistryEntry = registryByEntityId.get(normalizedEntityId.toLowerCase());
-  const deviceId = mainRegistryEntry?.deviceId;
-  const rawAttributes = mainEntity?.rawAttributes;
-  const demoRelatedIds = Array.isArray(rawAttributes?.demo_related_entities)
-    ? rawAttributes.demo_related_entities
-        .map((entry) => toTrimmedString(entry))
-        .filter((entry): entry is string => Boolean(entry))
-    : [];
-  const relatedRegistryEntries = deviceId
-    ? entityRegistry.filter(
-        (entry) =>
-          entry.deviceId === deviceId &&
-          entry.entityId.toLowerCase() !== normalizedEntityId.toLowerCase() &&
-          !entry.disabledBy &&
-          !entry.hiddenBy,
-      )
-    : [];
-  const relatedIds = relatedRegistryEntries.length > 0
-    ? relatedRegistryEntries.map((entry) => entry.entityId)
-    : demoRelatedIds;
-  const relatedEntities = relatedIds
-    .map((entityId) => {
-      const entity = haStates[entityId] ?? haStates[entityId.toLowerCase()];
-      if (!entity) return null;
-      const registryEntry = registryByEntityId.get(entityId.toLowerCase());
-      return buildVacuumRelatedEntity(entityId, entity, registryEntry, haUrl);
-    })
-    .filter((entry): entry is VacuumRelatedEntityInfo => entry !== null);
-  const snapshot = buildVacuumDeviceSnapshot({
-    vacuumEntity: mainEntity,
-    relatedEntities,
-    haUrl,
-  });
-  const rawDemoDeviceInfo = isRecordObject(rawAttributes?.demo_device_info)
-    ? rawAttributes.demo_device_info
-    : undefined;
-  const deviceEntry = deviceId ? deviceRegistry.find((entry) => entry.id === deviceId) : undefined;
-  const deviceInfo: VacuumDeviceInfo | undefined = deviceEntry || rawDemoDeviceInfo
-    ? {
-        id: deviceEntry?.id ?? toTrimmedString(rawDemoDeviceInfo?.id),
-        name: deviceEntry?.nameByUser ?? deviceEntry?.name ?? toTrimmedString(rawDemoDeviceInfo?.name),
-        manufacturer: deviceEntry?.manufacturer ?? toTrimmedString(rawDemoDeviceInfo?.manufacturer),
-        model: deviceEntry?.model ?? toTrimmedString(rawDemoDeviceInfo?.model),
-        swVersion: deviceEntry?.swVersion ?? toTrimmedString(rawDemoDeviceInfo?.swVersion),
-        hwVersion: deviceEntry?.hwVersion ?? toTrimmedString(rawDemoDeviceInfo?.hwVersion),
-        areaId: deviceEntry?.areaId ?? mainRegistryEntry?.areaId ?? toTrimmedString(rawDemoDeviceInfo?.areaId),
-        configurationUrl: deviceEntry?.configurationUrl ?? toTrimmedString(rawDemoDeviceInfo?.configurationUrl),
-      }
-    : undefined;
-
-  return {
-    mainEntity,
-    snapshot,
-    deviceInfo,
-    relatedEntities,
-    registryOptions: mainRegistryEntry?.options ??
-      (isRecordObject(rawAttributes?.demo_registry_options) ? rawAttributes.demo_registry_options : undefined),
-  };
-}
-
-function resolveVacuumMapUrl(
-  entity: MockEntityState | undefined,
-  haUrl: string,
-) {
-  if (!entity) {
-    return undefined;
-  }
-
-  if (entity.imageUrl && entity.imageUrl.trim().length > 0) {
-    return entity.imageUrl;
-  }
-
-  const rawAttributes = entity.rawAttributes;
-  const candidates = [
-    toTrimmedString(rawAttributes?.entity_picture),
-    toTrimmedString(rawAttributes?.map),
-    toTrimmedString(rawAttributes?.map_url),
-    toTrimmedString(rawAttributes?.map_image),
-  ].filter((entry): entry is string => Boolean(entry));
-  if (!candidates.length) {
-    return undefined;
-  }
-
-  const candidate = candidates[0];
-  if (/^https?:\/\//i.test(candidate) || candidate.startsWith('data:')) {
-    return candidate;
-  }
-  if (candidate.startsWith('/')) {
-    const base = normalizeHassUrl(haUrl);
-    return base ? `${base}${candidate}` : candidate;
-  }
-  return candidate;
-}
-
-function resolveVacuumCapabilities(entity: MockEntityState | undefined) {
-  const rawSupported = entity?.rawAttributes?.supported_features;
-  const rawFeatures = typeof rawSupported === 'number' ? rawSupported : undefined;
-  const supportedFeatures = typeof entity?.supportedFeatures === 'number' ? entity.supportedFeatures : rawFeatures ?? 0;
-  return {
-    supportedFeatures,
-    supportsStart: (supportedFeatures & VACUUM_FEATURE_START) !== 0,
-    supportsPause: (supportedFeatures & VACUUM_FEATURE_PAUSE) !== 0,
-    supportsStop: (supportedFeatures & VACUUM_FEATURE_STOP) !== 0,
-    supportsReturnHome: (supportedFeatures & VACUUM_FEATURE_RETURN_HOME) !== 0,
-    supportsLocate: (supportedFeatures & VACUUM_FEATURE_LOCATE) !== 0,
-    supportsCleanSpot: (supportedFeatures & VACUUM_FEATURE_CLEAN_SPOT) !== 0,
-    supportsFanSpeed: (supportedFeatures & VACUUM_FEATURE_FAN_SPEED) !== 0,
-    supportsSendCommand: (supportedFeatures & VACUUM_FEATURE_SEND_COMMAND) !== 0,
-    supportsMap: (supportedFeatures & VACUUM_FEATURE_MAP) !== 0,
-    supportsCleanArea: (supportedFeatures & VACUUM_FEATURE_CLEAN_AREA) !== 0,
-  };
-}
-
-function resolveCoverCapabilities(
-  entity: MockEntityState | undefined,
-  fallbackRawAttributes?: Record<string, unknown>,
-) {
-  const rawAttributes = entity?.rawAttributes ?? fallbackRawAttributes;
-  const supportedFeatures =
-    resolveCoverSupportedFeatures(entity) ??
-    toFiniteNumber(rawAttributes?.supported_features);
-  return {
-    supportedFeatures,
-    supportsOpen: coverSupportsOpen(supportedFeatures),
-    supportsClose: coverSupportsClose(supportedFeatures),
-    supportsStop: coverSupportsStop(supportedFeatures),
-    supportsSetPosition: coverSupportsSetPosition(supportedFeatures),
-    supportsOpenTilt: coverSupportsOpenTilt(supportedFeatures),
-    supportsCloseTilt: coverSupportsCloseTilt(supportedFeatures),
-    supportsSetTiltPosition: coverSupportsSetTiltPosition(supportedFeatures) || coverSupportsTilt(supportedFeatures, rawAttributes),
-    supportsStopTilt: coverSupportsStopTilt(supportedFeatures),
-  };
-}
-
-function isDemoVacuumEntity(entityId: string | undefined) {
-  const value = (entityId ?? '').trim().toLowerCase();
-  return value === 'vacuum.demo_robot' || value.startsWith('vacuum.demo_');
-}
-
-function clampNumber(value: number, min: number, max: number) {
-  return Math.max(min, Math.min(max, value));
-}
-
-function readClimateStringArray(entity: MockEntityState | undefined, directKey: keyof MockEntityState, rawKey: string) {
-  const directValue = entity?.[directKey];
-  if (Array.isArray(directValue)) {
-    return directValue.filter((entry): entry is string => typeof entry === 'string' && entry.trim().length > 0);
-  }
-  const rawValue = entity?.rawAttributes?.[rawKey];
-  if (!Array.isArray(rawValue)) {
-    return [];
-  }
-  return rawValue.filter((entry): entry is string => typeof entry === 'string' && entry.trim().length > 0);
-}
-
-function readClimateNumber(entity: MockEntityState | undefined, directKey: keyof MockEntityState, rawKey: string) {
-  return toFiniteNumber(entity?.[directKey]) ?? toFiniteNumber(entity?.rawAttributes?.[rawKey]);
-}
-
-function readClimateString(entity: MockEntityState | undefined, directKey: keyof MockEntityState, rawKey: string) {
-  return toTrimmedString(entity?.[directKey]) ?? toTrimmedString(entity?.rawAttributes?.[rawKey]);
-}
-
-function resolveClimateCapabilities(entity?: MockEntityState) {
-  const rawFeatures = toFiniteNumber(entity?.rawAttributes?.supported_features);
-  const supportedFeatures =
-    typeof entity?.supportedFeatures === 'number' ? entity.supportedFeatures : rawFeatures;
-  const features = supportedFeatures ?? 0;
-  const hvacModes = readClimateStringArray(entity, 'hvacModes', 'hvac_modes');
-  const fanModes = readClimateStringArray(entity, 'fanModes', 'fan_modes');
-  const presetModes = readClimateStringArray(entity, 'presetModes', 'preset_modes');
-  const swingModes = readClimateStringArray(entity, 'swingModes', 'swing_modes');
-  const swingHorizontalModes = readClimateStringArray(entity, 'swingHorizontalModes', 'swing_horizontal_modes');
-  const hasFeature = (feature: number) => (features & feature) !== 0;
-  const hasAnyTargetTemperatureData =
-    readClimateNumber(entity, 'targetValue', 'temperature') !== undefined ||
-    readClimateNumber(entity, 'minTemp', 'min_temp') !== undefined ||
-    readClimateNumber(entity, 'maxTemp', 'max_temp') !== undefined;
-  const hasAnyTargetRangeData =
-    readClimateNumber(entity, 'targetTempLow', 'target_temp_low') !== undefined ||
-    readClimateNumber(entity, 'targetTempHigh', 'target_temp_high') !== undefined;
-  const hasAnyHumidityData =
-    readClimateNumber(entity, 'targetHumidity', 'humidity') !== undefined ||
-    readClimateNumber(entity, 'currentHumidity', 'current_humidity') !== undefined;
-  const supportsTargetTemperature = hasFeature(CLIMATE_FEATURE_TARGET_TEMPERATURE) || hasAnyTargetTemperatureData;
-  const supportsTargetTemperatureRange = hasFeature(CLIMATE_FEATURE_TARGET_TEMPERATURE_RANGE) || hasAnyTargetRangeData;
-  const supportsTargetHumidity = hasFeature(CLIMATE_FEATURE_TARGET_HUMIDITY) || hasAnyHumidityData;
-  const supportsFanMode = hasFeature(CLIMATE_FEATURE_FAN_MODE) || fanModes.length > 0;
-  const supportsPresetMode = hasFeature(CLIMATE_FEATURE_PRESET_MODE) || presetModes.length > 0;
-  const supportsSwingMode = hasFeature(CLIMATE_FEATURE_SWING_MODE) || swingModes.length > 0;
-  const supportsSwingHorizontalMode =
-    hasFeature(CLIMATE_FEATURE_SWING_HORIZONTAL_MODE) || swingHorizontalModes.length > 0;
-  const supportsTurnOff = hasFeature(CLIMATE_FEATURE_TURN_OFF) || hvacModes.includes('off');
-  const supportsTurnOn = hasFeature(CLIMATE_FEATURE_TURN_ON) || hvacModes.some((mode) => mode !== 'off');
-
-  return {
-    supportedFeatures,
-    supportsTargetTemperature,
-    supportsTargetTemperatureRange,
-    supportsTargetHumidity,
-    supportsFanMode,
-    supportsPresetMode,
-    supportsSwingMode,
-    supportsSwingHorizontalMode,
-    supportsTurnOn,
-    supportsTurnOff,
-    currentHumidity: readClimateNumber(entity, 'currentHumidity', 'current_humidity'),
-    targetHumidity: readClimateNumber(entity, 'targetHumidity', 'humidity'),
-    minHumidity: readClimateNumber(entity, 'minHumidity', 'min_humidity') ?? 30,
-    maxHumidity: readClimateNumber(entity, 'maxHumidity', 'max_humidity') ?? 99,
-    targetHumidityStep: readClimateNumber(entity, 'targetHumidityStep', 'target_humidity_step') ?? 1,
-    presetMode: readClimateString(entity, 'presetMode', 'preset_mode'),
-    presetModes,
-    swingMode: readClimateString(entity, 'swingMode', 'swing_mode'),
-    swingModes,
-    swingHorizontalMode: readClimateString(entity, 'swingHorizontalMode', 'swing_horizontal_mode'),
-    swingHorizontalModes,
-    precision: readClimateNumber(entity, 'precision', 'precision'),
-  };
-}
 
 export function MainBoard() {
   const { locale, setHomeAssistantLocale, t, formatDate } = useI18n();
@@ -1861,12 +876,12 @@ export function MainBoard() {
   const [coverStateMocks, setCoverStateMocks] = useState<MockEntityStateMap>(createCoverStateMocks);
   const [lockStateMocks] = useState<MockEntityStateMap>(createLockStateMocks);
   const [cameraStateMocks, setCameraStateMocks] = useState<MockEntityStateMap>(createCameraStateMocks);
-  const [vacuumStateMocks, setVacuumStateMocks] = useState<MockEntityStateMap>(createVacuumStateMocks);
-  const [fanStateMocks, setFanStateMocks] = useState<MockEntityStateMap>(createFanStateMocks);
-  const [fanPendingByEntity, setFanPendingByEntity] = useState<Record<string, FanPending>>({});
-  const [humidifierStateMocks, setHumidifierStateMocks] = useState<MockEntityStateMap>(createHumidifierStateMocks);
+  const { vacuumStateMocks, setVacuumStateMocks, vacuumReturnToBaseTimeoutRef } = useVacuumDemoController({
+    effectiveRuntimeMode, isHaConnected, haStates, setWidgets,
+  });
+  const { fanStateMocks, setFanStateMocks, fanPendingByEntity, setFanPendingByEntity } = useFanControllerState();
+  const { humidifierStateMocks, setHumidifierStateMocks, humidifierPendingByEntity, setHumidifierPendingByEntity } = useHumidifierControllerState();
   const [calendarStateMocks] = useState<MockEntityStateMap>(createCalendarStateMocks);
-  const [humidifierPendingByEntity, setHumidifierPendingByEntity] = useState<Record<string, HumidifierPending>>({});
   const {
     lightTogglePendingByEntity,
     lightBrightnessPendingByEntity,
@@ -1884,8 +899,14 @@ export function MainBoard() {
     haStates,
     isHaConnected,
   });
-  const [lockPendingByEntity, setLockPendingByEntity] = useState<Record<string, LockPendingState>>({});
-  const [alarmPendingByEntity, setAlarmPendingByEntity] = useState<Record<string, AlarmPendingState>>({});
+  const {
+    lockPendingByEntity,
+    alarmPendingByEntity,
+    setLockPending,
+    setAlarmPending,
+    clearLockPending,
+    clearAlarmPending,
+  } = useLockAlarmPendingController({ haStates, isHaConnected });
   const [haUserNamesById, setHaUserNamesById] = useState<Record<string, string>>({});
   const [haUsersById, setHaUsersById] = useState<Record<string, HaAuthUser>>({});
   const haCurrentUser = useHaIdentityRevalidation({
@@ -1929,11 +950,6 @@ export function MainBoard() {
     manageRooms: dashboardSecurity.can('manage_rooms'),
     restartHomeAssistant: dashboardSecurity.can('restart_home_assistant'),
   };
-  const [lockTimelineByEntity, setLockTimelineByEntity] = useState<Record<string, ActivityTimelineEntry[]>>({});
-  const [lockActivityStatusByEntity, setLockActivityStatusByEntity] = useState<Record<string, ActivityTimelineStatus>>({});
-  const [alarmTimelineByEntity, setAlarmTimelineByEntity] = useState<Record<string, ActivityTimelineEntry[]>>({});
-  const [alarmActivityStatusByEntity, setAlarmActivityStatusByEntity] = useState<Record<string, ActivityTimelineStatus>>({});
-  const [activityRefreshNonce, setActivityRefreshNonce] = useState(0);
   const [haServiceRegistry, setHaServiceRegistry] = useState<HaServiceRegistry | null>(null);
   const [haEntityRegistry, setHaEntityRegistry] = useState<HaEntityRegistryEntry[]>([]);
   const [haDeviceRegistry, setHaDeviceRegistry] = useState<HaDeviceRegistryEntry[]>([]);
@@ -2581,6 +1597,8 @@ export function MainBoard() {
   const [internalNavigationRoute, setInternalNavigationRoute] = useState(() =>
     typeof window === 'undefined' || !canUseBrowserRouteNavigation ? '/home' : window.location.href,
   );
+  // Inside Home Assistant each page is an address of the panel, so Back stays in Domus UI.
+  useEmbeddedRouteSync(internalNavigationRoute, setInternalNavigationRoute, !canUseBrowserRouteNavigation);
   const [oauthFlowError, setOAuthFlowError] = useState<string | null>(null);
   const [isOAuthFlowBusy, setIsOAuthFlowBusy] = useState(false);
   const oauthExchangePromiseRef = useRef<ReturnType<typeof exchangeHaOAuthCode> | null>(null);
@@ -2595,145 +1613,12 @@ export function MainBoard() {
 
   const nextWidgetIdRef = useRef(1);
   const nextSectionIdRef = useRef(1);
-  const lockPendingTimeoutRef = useRef<Record<string, number>>({});
-  const alarmPendingTimeoutRef = useRef<Record<string, number>>({});
-  const lockActivityRefreshTimeoutRef = useRef<Record<string, number[]>>({});
-  const alarmActivityRefreshTimeoutRef = useRef<Record<string, number[]>>({});
-  const activityFetchSeqRef = useRef(0);
-  const vacuumReturnToBaseTimeoutRef = useRef<Record<string, number>>({});
   const cameraPtzControlModeRef = useRef<'button' | 'service' | null>(null);
   const previousHaStatusRef = useRef<typeof haStatus | null>(null);
   const reconnectToastIdRef = useRef<string | null>(null);
   const reconnectInFlightRef = useRef(false);
   const hadSuccessfulConnectionRef = useRef(false);
   const sensorHistoryInFlightRef = useRef<Record<string, boolean>>({});
-
-  const clearTimeoutRegistry = (timeoutRef: React.MutableRefObject<Record<string, number>>) => {
-    const timers = timeoutRef.current;
-    Object.values(timers).forEach((timeoutId) => window.clearTimeout(timeoutId));
-    timeoutRef.current = {};
-  };
-
-  const clearTimeoutForEntity = (
-    timeoutRef: React.MutableRefObject<Record<string, number>>,
-    entityId: string,
-  ) => {
-    const timeoutId = timeoutRef.current[entityId];
-    if (timeoutId === undefined) {
-      return;
-    }
-    window.clearTimeout(timeoutId);
-    delete timeoutRef.current[entityId];
-  };
-
-  const clearTimeoutArrayForEntity = (
-    timeoutRef: React.MutableRefObject<Record<string, number[]>>,
-    entityId: string,
-  ) => {
-    const timeoutIds = timeoutRef.current[entityId];
-    if (!timeoutIds) {
-      return;
-    }
-    timeoutIds.forEach((timeoutId) => window.clearTimeout(timeoutId));
-    delete timeoutRef.current[entityId];
-  };
-
-  const clearTimeoutArrayRegistry = (timeoutRef: React.MutableRefObject<Record<string, number[]>>) => {
-    Object.values(timeoutRef.current).forEach((timeoutIds) => {
-      timeoutIds.forEach((timeoutId) => window.clearTimeout(timeoutId));
-    });
-    timeoutRef.current = {};
-  };
-
-  const scheduleLockActivityRefresh = (entityId: string) => {
-    const normalizedEntityId = entityId.trim();
-    if (!normalizedEntityId) {
-      return;
-    }
-    clearTimeoutArrayForEntity(lockActivityRefreshTimeoutRef, normalizedEntityId);
-    setLockTimelineByEntity((current) => ({
-      ...current,
-      [normalizedEntityId]: [],
-    }));
-    setLockActivityStatusByEntity((current) => ({
-      ...current,
-      [normalizedEntityId]: 'loading',
-    }));
-    setActivityRefreshNonce((current) => current + 1);
-    lockActivityRefreshTimeoutRef.current[normalizedEntityId] = [900, 2600, 5200].map((delayMs) =>
-      window.setTimeout(() => {
-        setActivityRefreshNonce((current) => current + 1);
-      }, delayMs),
-    );
-  };
-
-  const scheduleAlarmActivityRefresh = (entityId: string) => {
-    const normalizedEntityId = entityId.trim();
-    if (!normalizedEntityId) {
-      return;
-    }
-    clearTimeoutArrayForEntity(alarmActivityRefreshTimeoutRef, normalizedEntityId);
-    setAlarmTimelineByEntity((current) => ({
-      ...current,
-      [normalizedEntityId]: [],
-    }));
-    setAlarmActivityStatusByEntity((current) => ({
-      ...current,
-      [normalizedEntityId]: 'loading',
-    }));
-    setActivityRefreshNonce((current) => current + 1);
-    alarmActivityRefreshTimeoutRef.current[normalizedEntityId] = [900, 2600, 5200].map((delayMs) =>
-      window.setTimeout(() => {
-        setActivityRefreshNonce((current) => current + 1);
-      }, delayMs),
-    );
-  };
-
-  const removePendingEntities = <TPendingEntry,>(
-    setPendingByEntity: React.Dispatch<React.SetStateAction<Record<string, TPendingEntry>>>,
-    entityIds: string[],
-  ) => {
-    if (entityIds.length === 0) {
-      return;
-    }
-    setPendingByEntity((current) => {
-      let changed = false;
-      const next = { ...current };
-      entityIds.forEach((entityId) => {
-        if (!(entityId in next)) {
-          return;
-        }
-        changed = true;
-        delete next[entityId];
-      });
-      return changed ? next : current;
-    });
-  };
-
-  const setEntityPendingWithExpiry = <TPendingEntry,>(
-    entityId: string,
-    entry: TPendingEntry,
-    ttlMs: number,
-    timeoutRef: React.MutableRefObject<Record<string, number>>,
-    setPendingByEntity: React.Dispatch<React.SetStateAction<Record<string, TPendingEntry>>>,
-  ) => {
-    clearTimeoutForEntity(timeoutRef, entityId);
-    setPendingByEntity((current) => ({
-      ...current,
-      [entityId]: entry,
-    }));
-    timeoutRef.current[entityId] = window.setTimeout(() => {
-      setPendingByEntity((current) => {
-        if (!(entityId in current)) {
-          return current;
-        }
-        const next = { ...current };
-        delete next[entityId];
-        return next;
-      });
-      delete timeoutRef.current[entityId];
-    }, ttlMs);
-  };
 
   useEffect(() => {
     if (isHaConnected) {
@@ -3745,6 +2630,55 @@ export function MainBoard() {
   );
   const activeWidget = selectedWidget;
   const activeWidgetSecrets = useWidgetSecrets(activeWidget?.id);
+  const activeActivityTarget = useMemo(() => {
+    if (!isHaConnected || (activeWidget?.kind !== 'lock' && activeWidget?.kind !== 'alarm')) {
+      return null;
+    }
+    const entityId = activeWidget.entityId?.trim();
+    if (!entityId) {
+      return null;
+    }
+    const liveEntity = haStates[entityId];
+    const rawAttributes = liveEntity?.rawAttributes;
+    const refreshKey = [
+      toTrimmedString(liveEntity?.state),
+      toTrimmedString(liveEntity?.stateLabel),
+      toTrimmedString(rawAttributes?.changed_by),
+      toTrimmedString(rawAttributes?.changed_at),
+      toTrimmedString(rawAttributes?.last_changed),
+      toTrimmedString(rawAttributes?.last_updated),
+    ]
+      .filter((entry): entry is string => Boolean(entry))
+      .join('|');
+    return {
+      kind: activeWidget.kind,
+      entityId,
+      entityName:
+        activeWidget.title ||
+        toTrimmedString(liveEntity?.rawAttributes?.friendly_name) ||
+        entityId,
+      activityWindowHours: resolveActivityWindowHours(activeWidget.activityLogHours),
+      activityMaxEntries: resolveActivityMaxEntries(activeWidget.activityLogLimit),
+      fallbackActor: toTrimmedString(rawAttributes?.changed_by) ?? haCurrentUser?.name,
+      refreshKey,
+    };
+  }, [activeWidget, haCurrentUser?.name, haStates, isHaConnected]);
+  const activeActivityKind = activeActivityTarget?.kind;
+  const activeActivityEntityId = activeActivityTarget?.entityId;
+  const activeActivityUsesMockAlarm =
+    effectiveRuntimeMode === 'demo' &&
+    activeWidget?.dataSource === 'mock' &&
+    activeActivityKind === 'alarm' &&
+    activeActivityEntityId === HOME_ALARM_MOCK_ENTITY_ID &&
+    !haStates[HOME_ALARM_MOCK_ENTITY_ID];
+  const {
+    lockTimelineByEntity, lockActivityStatusByEntity,
+    alarmTimelineByEntity, alarmActivityStatusByEntity,
+    scheduleLockActivityRefresh, scheduleAlarmActivityRefresh,
+  } = useLockAlarmActivityController({
+    activeActivityTarget, activeActivityUsesMockAlarm, isHaConnected,
+    callHaApi, haUserNamesById, currentUserName: haCurrentUser?.name, t,
+  });
   const shouldShowWelcomeGuide = !completedMainGuides.welcome;
   const shouldShowContextGuide =
     !completedMainGuides.context &&
@@ -4811,40 +3745,6 @@ export function MainBoard() {
     };
   }, [activeWidget, haStatesForUi]);
 
-  const activeActivityTarget = useMemo(() => {
-    if (!isHaConnected || (activeWidget?.kind !== 'lock' && activeWidget?.kind !== 'alarm')) {
-      return null;
-    }
-    const entityId = activeWidget.entityId?.trim();
-    if (!entityId) {
-      return null;
-    }
-    const liveEntity = haStates[entityId];
-    const rawAttributes = liveEntity?.rawAttributes;
-    const refreshKey = [
-      toTrimmedString(liveEntity?.state),
-      toTrimmedString(liveEntity?.stateLabel),
-      toTrimmedString(rawAttributes?.changed_by),
-      toTrimmedString(rawAttributes?.changed_at),
-      toTrimmedString(rawAttributes?.last_changed),
-      toTrimmedString(rawAttributes?.last_updated),
-    ]
-      .filter((entry): entry is string => Boolean(entry))
-      .join('|');
-    return {
-      kind: activeWidget.kind,
-      entityId,
-      entityName:
-        activeWidget.title ||
-        toTrimmedString(liveEntity?.rawAttributes?.friendly_name) ||
-        entityId,
-      activityWindowHours: resolveActivityWindowHours(activeWidget.activityLogHours),
-      activityMaxEntries: resolveActivityMaxEntries(activeWidget.activityLogLimit),
-      fallbackActor: toTrimmedString(rawAttributes?.changed_by) ?? haCurrentUser?.name,
-      refreshKey,
-    };
-  }, [activeWidget, haCurrentUser?.name, haStates, isHaConnected]);
-
   const stateWithConnectedUser = useMemo(
     () => ({
       ...state,
@@ -5397,180 +4297,6 @@ export function MainBoard() {
     };
   }, [callHaApi, formatDate, isHaConnected, isProfileOpen, profileMovementSource, t]);
 
-  const activeActivityKind = activeActivityTarget?.kind;
-  const activeActivityEntityId = activeActivityTarget?.entityId;
-  const activeActivityEntityName = activeActivityTarget?.entityName ?? activeActivityEntityId ?? t('home.lock');
-  const activeActivityWindowHours = activeActivityTarget?.activityWindowHours ?? DEFAULT_ACTIVITY_WINDOW_HOURS;
-  const activeActivityMaxEntries = activeActivityTarget?.activityMaxEntries ?? DEFAULT_ACTIVITY_MAX_ENTRIES;
-  const activeActivityFallbackActor = activeActivityTarget?.fallbackActor;
-  const activeActivityRefreshKey = activeActivityTarget?.refreshKey;
-  const activeActivityUsesMockAlarm =
-    effectiveRuntimeMode === 'demo' &&
-    activeWidget?.dataSource === 'mock' &&
-    activeActivityKind === 'alarm' &&
-    activeActivityEntityId === HOME_ALARM_MOCK_ENTITY_ID &&
-    !haStates[HOME_ALARM_MOCK_ENTITY_ID];
-
-  useEffect(() => {
-    if (!isHaConnected || !activeActivityKind || !activeActivityEntityId || activeActivityUsesMockAlarm) {
-      return;
-    }
-
-    let cancelled = false;
-    const fetchSeq = ++activityFetchSeqRef.current;
-    if (activeActivityKind === 'lock') {
-      setLockActivityStatusByEntity((current) => ({
-        ...current,
-        [activeActivityEntityId]: current[activeActivityEntityId] === 'available' ? 'available' : 'loading',
-      }));
-    } else if (activeActivityKind === 'alarm') {
-      setAlarmActivityStatusByEntity((current) => ({
-        ...current,
-        [activeActivityEntityId]: current[activeActivityEntityId] === 'available' ? 'available' : 'loading',
-      }));
-    }
-
-    const loadTimeline = async () => {
-      const endMs = Date.now() + 2 * 60 * 1000;
-      const startMs = endMs - activeActivityWindowHours * 60 * 60 * 1000;
-      const payloadWithEntityIds = await callHaApi<unknown>(
-        {
-          type: 'logbook/get_events',
-          start_time: new Date(startMs).toISOString(),
-          end_time: new Date(endMs).toISOString(),
-          entity_ids: [activeActivityEntityId],
-        },
-        { reportError: false },
-      );
-      const payload =
-        payloadWithEntityIds ??
-        (await callHaApi<unknown>(
-          {
-            type: 'logbook/get_events',
-            start_time: new Date(startMs).toISOString(),
-            end_time: new Date(endMs).toISOString(),
-            entity_id: activeActivityEntityId,
-          },
-          { reportError: false },
-        ));
-
-      if (cancelled || fetchSeq !== activityFetchSeqRef.current) {
-        return;
-      }
-
-      if (payload === null) {
-        if (activeActivityKind === 'lock') {
-          setLockTimelineByEntity((current) => ({
-            ...current,
-            [activeActivityEntityId]: [],
-          }));
-          setLockActivityStatusByEntity((current) => ({
-            ...current,
-            [activeActivityEntityId]: 'unavailable',
-          }));
-        } else if (activeActivityKind === 'alarm') {
-          setAlarmTimelineByEntity((current) => ({
-            ...current,
-            [activeActivityEntityId]: [],
-          }));
-          setAlarmActivityStatusByEntity((current) => ({
-            ...current,
-            [activeActivityEntityId]: 'unavailable',
-          }));
-        }
-        return;
-      }
-
-      const events = parseHaLogbookEvents(payload);
-      const filteredEvents = events.filter((event) => {
-        const eventEntityId = normalizeLower(toTrimmedString(event.entity_id));
-        return eventEntityId === normalizeLower(activeActivityEntityId);
-      });
-      const entries = buildTimelineEntries(
-        filteredEvents,
-        (event) =>
-          resolveActivityActor(
-            event,
-            haUserNamesById,
-            activeActivityKind === 'lock' || activeActivityKind === 'alarm'
-              ? t('home.system')
-              : activeActivityFallbackActor ?? haCurrentUser?.name ?? t('home.system'),
-          ),
-        activeActivityKind === 'lock' ? resolveLockActivityVerb : resolveAlarmActivityVerb,
-        activeActivityMaxEntries,
-        activeActivityKind === 'lock'
-          ? (event, timestampMs, actor, verb) =>
-              resolveLockLogbookText(actor, verb, toTrimmedString(event.name) ?? activeActivityEntityName, timestampMs)
-          : activeActivityKind === 'alarm'
-            ? (event, timestampMs, actor, verb) =>
-                resolveAlarmLogbookText(actor, verb, toTrimmedString(event.name) ?? activeActivityEntityName, timestampMs)
-          : undefined,
-        activeActivityKind === 'lock'
-          ? (event) => {
-              const userActor = resolveActivityActor(event, haUserNamesById) || undefined;
-              return {
-                kind: resolveLockActivityKind(event),
-                userActor,
-                source: resolveLockActivitySource(event, userActor),
-              };
-            }
-          : undefined,
-      );
-
-      if (cancelled || fetchSeq !== activityFetchSeqRef.current) {
-        return;
-      }
-
-      if (activeActivityKind === 'lock') {
-        setLockTimelineByEntity((current) => {
-          return {
-            ...current,
-            [activeActivityEntityId]: entries,
-          };
-        });
-        setLockActivityStatusByEntity((current) => ({
-          ...current,
-          [activeActivityEntityId]: entries.length > 0 ? 'available' : 'empty',
-        }));
-        return;
-      }
-
-      setAlarmTimelineByEntity((current) => ({
-        ...current,
-        [activeActivityEntityId]: entries,
-      }));
-      setAlarmActivityStatusByEntity((current) => ({
-        ...current,
-        [activeActivityEntityId]: entries.length > 0 ? 'available' : 'empty',
-      }));
-    };
-
-    void loadTimeline();
-    const intervalId = window.setInterval(() => {
-      void loadTimeline();
-    }, HA_ACTIVITY_REFRESH_MS);
-
-    return () => {
-      cancelled = true;
-      window.clearInterval(intervalId);
-    };
-  }, [
-    activeActivityEntityId,
-    activeActivityEntityName,
-    activeActivityFallbackActor,
-    activeActivityKind,
-    activeActivityMaxEntries,
-    activeActivityRefreshKey,
-    activeActivityWindowHours,
-    activeActivityUsesMockAlarm,
-    activityRefreshNonce,
-    callHaApi,
-    haCurrentUser?.name,
-    haUserNamesById,
-    isHaConnected,
-    t,
-  ]);
-
   useEffect(() => {
     setWidgets((prev) => {
       const next = prev.map((widget) => {
@@ -5951,166 +4677,13 @@ export function MainBoard() {
   }, [isDesktopViewport, isXsViewport, viewportPreviewMode]);
 
   useEffect(() => {
-    return () => {
-      clearTimeoutRegistry(lockPendingTimeoutRef);
-      clearTimeoutRegistry(alarmPendingTimeoutRef);
-      clearTimeoutArrayRegistry(lockActivityRefreshTimeoutRef);
-      clearTimeoutArrayRegistry(alarmActivityRefreshTimeoutRef);
-      clearTimeoutRegistry(vacuumReturnToBaseTimeoutRef);
-    };
-  }, []);
-
-  useEffect(() => {
     if (isHaConnected) {
       return;
     }
-    clearTimeoutRegistry(lockPendingTimeoutRef);
-    clearTimeoutRegistry(alarmPendingTimeoutRef);
-    clearTimeoutArrayRegistry(lockActivityRefreshTimeoutRef);
-    clearTimeoutArrayRegistry(alarmActivityRefreshTimeoutRef);
-    setLockPendingByEntity({});
-    setAlarmPendingByEntity({});
-    setLockActivityStatusByEntity({});
 
     setHaUserNamesById({});
     setHaUsersById({});
-    setLockTimelineByEntity({});
-    setAlarmTimelineByEntity({});
-    setAlarmActivityStatusByEntity({});
   }, [isHaConnected]);
-
-  useEffect(() => {
-    if (!isHaConnected) {
-      return;
-    }
-    clearTimeoutRegistry(vacuumReturnToBaseTimeoutRef);
-  }, [isHaConnected]);
-
-  useEffect(() => {
-    if (!isHaConnected || Object.keys(lockPendingByEntity).length === 0) {
-      return;
-    }
-
-    const resolvedEntityIds = Object.entries(lockPendingByEntity)
-      .filter(([entityId, pending]) => {
-        const liveEntity = haStates[entityId];
-        if (!liveEntity) {
-          return false;
-        }
-
-        const liveState = normalizeLockState(
-          toTrimmedString(liveEntity.state) ??
-            toTrimmedString(liveEntity.stateLabel),
-        );
-        if (pending.targetState === 'locked') {
-          return liveState === 'locked';
-        }
-        if (pending.targetState === 'open') {
-          return liveState === 'open' || liveState === 'unlocked';
-        }
-        return liveState === 'unlocked' || liveState === 'open';
-      })
-      .map(([entityId]) => entityId);
-
-    if (!resolvedEntityIds.length) {
-      return;
-    }
-
-    removePendingEntities(setLockPendingByEntity, resolvedEntityIds);
-    resolvedEntityIds.forEach((entityId) => clearTimeoutForEntity(lockPendingTimeoutRef, entityId));
-  }, [haStates, isHaConnected, lockPendingByEntity]);
-
-  useEffect(() => {
-    if (!isHaConnected || Object.keys(alarmPendingByEntity).length === 0) {
-      return;
-    }
-
-    const resolvedEntityIds = Object.entries(alarmPendingByEntity)
-      .filter(([entityId, pending]) => {
-        const liveEntity = haStates[entityId];
-        if (!liveEntity) {
-          return false;
-        }
-
-        const liveState = normalizeAlarmState(
-          toTrimmedString(liveEntity.state) ??
-            toTrimmedString(liveEntity.stateLabel),
-        );
-        return liveState === pending.targetState;
-      })
-      .map(([entityId]) => entityId);
-
-    if (!resolvedEntityIds.length) {
-      return;
-    }
-
-    removePendingEntities(setAlarmPendingByEntity, resolvedEntityIds);
-    resolvedEntityIds.forEach((entityId) => clearTimeoutForEntity(alarmPendingTimeoutRef, entityId));
-  }, [alarmPendingByEntity, haStates, isHaConnected]);
-
-  useEffect(() => {
-    const intervalId = window.setInterval(() => {
-      setWidgets((prev) => {
-        let changed = false;
-        const next = prev.map((widget) => {
-          if (
-            widget.kind !== 'vacuum' ||
-            effectiveRuntimeMode !== 'demo' ||
-            widget.dataSource !== 'mock'
-          ) {
-            return widget;
-          }
-          const liveEntity = isHaConnected ? haStates[widget.entityId] : undefined;
-          if (liveEntity) {
-            return widget;
-          }
-          const normalizedState = normalizeVacuumState(widget.status);
-          const batteryLevel = typeof widget.value === 'number' ? widget.value : 85;
-          const cleanedArea =
-            typeof widget.vacuumCleanedArea === 'number' && Number.isFinite(widget.vacuumCleanedArea)
-              ? widget.vacuumCleanedArea
-              : 45;
-          const cleaningMinutes =
-            typeof widget.vacuumCleaningMinutes === 'number' && Number.isFinite(widget.vacuumCleaningMinutes)
-              ? widget.vacuumCleaningMinutes
-              : 32;
-
-          let nextBattery = batteryLevel;
-          let nextArea = cleanedArea;
-          let nextMinutes = cleaningMinutes;
-
-          if (normalizedState === 'cleaning') {
-            nextBattery = Math.max(0, batteryLevel - 1);
-            nextArea = Math.round((cleanedArea + 0.8) * 10) / 10;
-            nextMinutes = Math.round(cleaningMinutes + 1);
-          } else if (normalizedState === 'docked') {
-            nextBattery = Math.min(100, batteryLevel + 1);
-          }
-
-          if (
-            nextBattery === batteryLevel &&
-            nextArea === cleanedArea &&
-            nextMinutes === cleaningMinutes
-          ) {
-            return widget;
-          }
-
-          changed = true;
-          return {
-            ...widget,
-            value: nextBattery,
-            vacuumCleanedArea: nextArea,
-            vacuumCleaningMinutes: nextMinutes,
-          };
-        });
-        return changed ? next : prev;
-      });
-    }, VACUUM_DEMO_TICK_MS);
-
-    return () => {
-      window.clearInterval(intervalId);
-    };
-  }, [effectiveRuntimeMode, haStates, isHaConnected]);
 
   useEffect(() => {
     if (!isEditMode) {
@@ -7824,30 +6397,6 @@ export function MainBoard() {
     return modes[0] ?? 'cool';
   };
 
-  const setLockPending = (entityId: string, action: LockPendingAction) => {
-    const expiresAt = Date.now() + LOCK_PENDING_TTL_MS;
-    const targetState = resolveLockPendingTargetState(action);
-    setEntityPendingWithExpiry(
-      entityId,
-      { action, targetState, expiresAt },
-      LOCK_PENDING_TTL_MS,
-      lockPendingTimeoutRef,
-      setLockPendingByEntity,
-    );
-  };
-
-  const setAlarmPending = (entityId: string, service: AlarmServiceName) => {
-    const expiresAt = Date.now() + ALARM_PENDING_TTL_MS;
-    const pendingState = resolveAlarmPendingState(service);
-    setEntityPendingWithExpiry(
-      entityId,
-      { service, ...pendingState, expiresAt },
-      ALARM_PENDING_TTL_MS,
-      alarmPendingTimeoutRef,
-      setAlarmPendingByEntity,
-    );
-  };
-
   const reportUnconfirmedCommand = (reason: DeviceCommandRollbackReason, message: string) => {
     if (reason === 'superseded' || reason === 'cancelled' || reason === 'connection_lost') return;
     addNotification('alert', message);
@@ -8306,33 +6855,15 @@ export function MainBoard() {
     setClimateTargetTemp(currentValue);
   };
 
-  const updateHomeAlarmMock = (nextState: string) => {
-    setHomeAlarmMock((current) => ({
-      ...current,
-      state: nextState,
-      stateLabel: nextState,
-      toggleOn: isAlarmArmedState(nextState),
-      rawAttributes: {
-        ...(current.rawAttributes ?? {}),
-        changed_by: 'Dashboard Demo',
-      },
-    }));
-  };
-
-  const isHomeAlarmMock = (widget: Widget | undefined) =>
-    effectiveRuntimeMode === 'demo' &&
-    widget?.dataSource === 'mock' &&
-    widget?.entityId === HOME_ALARM_MOCK_ENTITY_ID &&
-    (!isHaConnected || !haStates[HOME_ALARM_MOCK_ENTITY_ID]);
-
-  const resolveAlarmTargetContext = (widget?: Widget) => {
-    const targetWidget = widget?.kind === 'alarm' ? widget : activeWidget?.kind === 'alarm' ? activeWidget : undefined;
-    const entityId = targetWidget?.entityId;
-    return {
-      targetWidget,
-      entityId,
-    };
-  };
+  const {
+    callAlarmAction, resolveLockTargetContext, lockDoor, unlockDoor, openDoor,
+  } = useLockAlarmCommands({
+    activeWidget, effectiveRuntimeMode, isHaConnected, haStates, haStatesForUi,
+    setHomeAlarmMock, updateWidget, commandCoordinator, callHaService,
+    pending: { setLockPending, setAlarmPending, clearLockPending, clearAlarmPending },
+    activity: { scheduleLockActivityRefresh, scheduleAlarmActivityRefresh },
+    addNotification,
+  });
 
   /** The alarm of an Alarm card, for useAlarmAuthorization: its entity, its attributes, its saved codes. */
   const alarmCardTarget = (widget: Widget): AlarmAuthTarget => {
@@ -8358,58 +6889,6 @@ export function MainBoard() {
     }
     alarmCardAuthorization.request(resolveAlarmNextState(service), alarmCardTarget(widget));
     return false;
-  };
-
-  const callAlarmAction = async (service: AlarmServiceName, code?: string, widget?: Widget) => {
-    const { targetWidget, entityId } = resolveAlarmTargetContext(widget);
-    const actionCode = code?.trim();
-    if (isHomeAlarmMock(targetWidget)) {
-      updateHomeAlarmMock(resolveAlarmNextState(service));
-      return true;
-    }
-    if (isHaConnected && entityId) {
-      const payload: Record<string, unknown> = { entity_id: entityId };
-      if (actionCode) {
-        payload.code = actionCode;
-      }
-      const targetState = normalizeAlarmState(resolveAlarmNextState(service));
-      return commandCoordinator.run({
-        key: `alarm:${entityId}`,
-        entityId,
-        domain: 'alarm_control_panel',
-        service,
-        timeoutMs: ALARM_PENDING_TTL_MS,
-        onOptimistic: () => setAlarmPending(entityId, service),
-        send: () => callHaService('alarm_control_panel', service, payload),
-        confirm: (entity) => {
-          const liveState = normalizeAlarmState(
-            toTrimmedString(entity?.state) ?? toTrimmedString(entity?.stateLabel),
-          );
-          return liveState === targetState;
-        },
-        onAwaitingConfirmation: () => scheduleAlarmActivityRefresh(entityId),
-        onConfirmed: () => {
-          removePendingEntities(setAlarmPendingByEntity, [entityId]);
-          clearTimeoutForEntity(alarmPendingTimeoutRef, entityId);
-        },
-        onRollback: (reason) => {
-          removePendingEntities(setAlarmPendingByEntity, [entityId]);
-          clearTimeoutForEntity(alarmPendingTimeoutRef, entityId);
-          if (reason !== 'superseded' && reason !== 'cancelled' && reason !== 'connection_lost') {
-            addNotification('alert', 'Home Assistant non ha confermato il nuovo stato dell’allarme.');
-          }
-        },
-      });
-    }
-    if (targetWidget?.kind === 'alarm') {
-      const nextState = resolveAlarmNextState(service);
-      updateWidget(targetWidget.id, (current) => ({
-        ...current,
-        status: nextState,
-        isOn: isAlarmArmedState(nextState),
-      }));
-    }
-    return true;
   };
 
   /** A disarm the card wants confirmed, from a path that did not ask: the one flow asks it now. */
@@ -8501,109 +6980,6 @@ export function MainBoard() {
       return 'alarm_arm_vacation';
     }
     return 'alarm_arm_custom_bypass';
-  };
-
-  const resolveLockTargetContext = (widget?: Widget) => {
-    const targetWidget = widget?.kind === 'lock' ? widget : activeWidget?.kind === 'lock' ? activeWidget : undefined;
-    const entityId = targetWidget?.entityId;
-    const liveEntity = entityId && isHaConnected ? haStatesForUi[entityId] : undefined;
-    const rawAttributes = liveEntity?.rawAttributes;
-    const stateValue = normalizeLockState(
-      toTrimmedString(liveEntity?.state) ??
-        toTrimmedString(liveEntity?.stateLabel) ??
-        targetWidget?.status,
-    );
-    return {
-      targetWidget,
-      entityId,
-      liveEntity,
-      rawAttributes,
-      stateValue,
-    };
-  };
-
-  const callLockAction = async (service: 'lock' | 'unlock' | 'open', code?: string, widget?: Widget) => {
-    const { targetWidget, entityId } = resolveLockTargetContext(widget);
-    const actionCode = code?.trim();
-    const nextState = service === 'lock' ? 'locked' : service === 'open' ? 'open' : 'unlocked';
-
-    if (isHaConnected && entityId) {
-      const payload: Record<string, unknown> = { entity_id: entityId };
-      if (actionCode) {
-        payload.code = actionCode;
-      }
-      return commandCoordinator.run({
-        key: `lock:${entityId}`,
-        entityId,
-        domain: 'lock',
-        service,
-        timeoutMs: LOCK_PENDING_TTL_MS,
-        onOptimistic: () => {
-          setLockPending(entityId, service);
-          if (targetWidget) {
-            updateWidget(targetWidget.id, (current) => ({
-              ...current,
-              status: nextState,
-              isOn: isLockLockedState(nextState),
-            }));
-          }
-        },
-        send: () => callHaService('lock', service, payload),
-        confirm: (entity) => {
-          const liveState = normalizeLockState(
-            toTrimmedString(entity?.state) ?? toTrimmedString(entity?.stateLabel),
-          );
-          if (service === 'lock') return liveState === 'locked';
-          if (service === 'open') return liveState === 'open' || liveState === 'unlocked';
-          return liveState === 'unlocked' || liveState === 'open';
-        },
-        onAwaitingConfirmation: () => scheduleLockActivityRefresh(entityId),
-        onConfirmed: () => {
-          removePendingEntities(setLockPendingByEntity, [entityId]);
-          clearTimeoutForEntity(lockPendingTimeoutRef, entityId);
-        },
-        onRollback: (reason, entity) => {
-          removePendingEntities(setLockPendingByEntity, [entityId]);
-          clearTimeoutForEntity(lockPendingTimeoutRef, entityId);
-          const confirmedState = normalizeLockState(
-            toTrimmedString(entity?.state) ?? toTrimmedString(entity?.stateLabel),
-          );
-          if (targetWidget && confirmedState !== 'unknown') {
-            updateWidget(targetWidget.id, (current) => ({
-              ...current,
-              status: confirmedState,
-              isOn: isLockLockedState(confirmedState),
-            }));
-          }
-          if (reason !== 'superseded' && reason !== 'cancelled' && reason !== 'connection_lost') {
-            addNotification('alert', 'Home Assistant non ha confermato il comando della serratura.');
-          }
-        },
-      });
-    }
-
-    if (!targetWidget) {
-      return;
-    }
-
-    updateWidget(targetWidget.id, (current) => ({
-      ...current,
-      status: nextState,
-      isOn: isLockLockedState(nextState),
-    }));
-    return true;
-  };
-
-  const lockDoor = (code?: string, widget?: Widget) => {
-    void callLockAction('lock', code, widget);
-  };
-
-  const unlockDoor = (code?: string, widget?: Widget) => {
-    void callLockAction('unlock', code, widget);
-  };
-
-  const openDoor = (code?: string, widget?: Widget) => {
-    void callLockAction('open', code, widget);
   };
 
   /**

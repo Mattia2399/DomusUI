@@ -112,9 +112,11 @@ export function useSensorSeries(
   entityId: string,
   period: SensorPanelPeriod,
   fallback: SeriesPoint[],
-  options: { historyPeriods?: boolean } = {},
+  options: { historyPeriods?: boolean; skip?: boolean } = {},
 ): SensorSeries {
-  const callApi = usePanelServices()?.callApi;
+  // A series the panel may not need (the gusts of a wind without them) is not asked for.
+  const services = usePanelServices();
+  const callApi = options.skip ? undefined : services?.callApi;
   const [series, setSeries] = useState<SensorSeries>({ points: fallback, changes: [], rows: [], loading: Boolean(callApi), statisticsMissing: false });
 
   useEffect(() => {

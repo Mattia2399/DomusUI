@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.6.2-beta.6 - 2026-12-18
+
+### Home Assistant
+
+- Back stays in Domus UI: inside Home Assistant each Domus page is now a Home Assistant address (for example /domusos/rooms), so the Back button and the Back gesture of the phone go to the previous Domus page instead of leaving the app. Reloading keeps the page you were on, and a page can be bookmarked.
+
+### Cameras
+
+- Camera panel redesigned: a 16:9 picture with LIVE and the time, the events below it, Move opening the pan controls under the picture, and no alarm red.
+- Full-screen viewer redesigned: black, with the camera names under the picture and a glass bar with Pause, Audio, Photo, Move and Screen. The panel and the viewer use the same states and words (connecting, photo only, not responding, no permission).
+
+### Sensors
+
+- The sensor panel chooses its chart from the device class: power as an area with the meter limit, energy and water as bars per hour or day, battery and signal as steps, wind direction as a rose, wind with its gusts, CO2 and PM with the air quality bands, voltage and frequency with the nominal value, weight as points, prices as coloured bars with today and tomorrow.
+
 ## 1.6.2-beta.5 - 2026-12-18
 
 ### Dashboard
