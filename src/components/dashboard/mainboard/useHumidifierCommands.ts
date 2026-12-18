@@ -1,4 +1,5 @@
-import { useCallback } from 'react';
+import { createHumidifierStateMocks } from '../../widgets/humidifierMock';
+import { useCallback, useState } from 'react';
 import type React from 'react';
 import type { Widget } from '../../../types/dashboardModels';
 import type { MockEntityState, MockEntityStateMap } from '../../../types/ha';
@@ -19,6 +20,13 @@ function confirmed(entity: MockEntityState | undefined, action: Action, target: 
   if (action === 'power') return model.isOn === target;
   if (action === 'mode') return model.mode === target;
   return model.targetHumidity !== undefined && typeof target === 'number' && Math.abs(model.targetHumidity - target) <= Math.max(step / 2, 0.5);
+}
+
+/** Owns this controller's Demo and optimistic state; deadlines stay with the shared coordinator. */
+export function useHumidifierControllerState() {
+  const [humidifierStateMocks, setHumidifierStateMocks] = useState<MockEntityStateMap>(createHumidifierStateMocks);
+  const [humidifierPendingByEntity, setHumidifierPendingByEntity] = useState<Record<string, HumidifierPending>>({});
+  return { humidifierStateMocks, setHumidifierStateMocks, humidifierPendingByEntity, setHumidifierPendingByEntity };
 }
 
 export function useHumidifierCommands({

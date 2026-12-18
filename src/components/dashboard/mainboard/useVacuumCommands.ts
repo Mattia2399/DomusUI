@@ -1,3 +1,7 @@
+import { useEffect, useRef, useState } from 'react';
+import type { DashboardRuntimeMode } from '../../../security/dashboardAccess';
+import { createVacuumStateMocks } from '../../widgets/vacuumMock';
+import { clearTimeoutRegistry } from './mainBoardPendingState';
 import type React from 'react';
 import type { Widget } from '../../../types/dashboardModels';
 import type { MockEntityState, MockEntityStateMap } from '../../../types/ha';
@@ -43,6 +47,98 @@ function almostEqual(value: number | undefined, expected: number | undefined, to
     Number.isFinite(expected) &&
     Math.abs((value as number) - (expected as number)) <= tolerance
   );
+}
+
+const VACUUM_DEMO_TICK_MS = 8000;
+
+/** Owns the existing local robot simulation and its timers; live commands keep their coordinator. */
+export function useVacuumDemoController({ effectiveRuntimeMode, isHaConnected, haStates, setWidgets }: {
+  effectiveRuntimeMode: DashboardRuntimeMode;
+  isHaConnected: boolean;
+  haStates: MockEntityStateMap;
+  setWidgets: React.Dispatch<React.SetStateAction<Widget[]>>;
+}) {
+  const [vacuumStateMocks, setVacuumStateMocks] = useState<MockEntityStateMap>(createVacuumStateMocks);
+  const vacuumReturnToBaseTimeoutRef = useRef<Record<string, number>>({});
+
+  useEffect(() => {
+    return () => {
+      clearTimeoutRegistry(vacuumReturnToBaseTimeoutRef);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isHaConnected) {
+      return;
+    }
+    clearTimeoutRegistry(vacuumReturnToBaseTimeoutRef);
+  }, [isHaConnected]);
+
+  useEffect(() => {
+    const intervalId = window.setInterval(() => {
+      setWidgets((prev) => {
+        let changed = false;
+        const next = prev.map((widget) => {
+          if (
+            widget.kind !== 'vacuum' ||
+            effectiveRuntimeMode !== 'demo' ||
+            widget.dataSource !== 'mock'
+          ) {
+            return widget;
+          }
+          const liveEntity = isHaConnected ? haStates[widget.entityId] : undefined;
+          if (liveEntity) {
+            return widget;
+          }
+          const normalizedState = normalizeVacuumState(widget.status);
+          const batteryLevel = typeof widget.value === 'number' ? widget.value : 85;
+          const cleanedArea =
+            typeof widget.vacuumCleanedArea === 'number' && Number.isFinite(widget.vacuumCleanedArea)
+              ? widget.vacuumCleanedArea
+              : 45;
+          const cleaningMinutes =
+            typeof widget.vacuumCleaningMinutes === 'number' && Number.isFinite(widget.vacuumCleaningMinutes)
+              ? widget.vacuumCleaningMinutes
+              : 32;
+
+          let nextBattery = batteryLevel;
+          let nextArea = cleanedArea;
+          let nextMinutes = cleaningMinutes;
+
+          if (normalizedState === 'cleaning') {
+            nextBattery = Math.max(0, batteryLevel - 1);
+            nextArea = Math.round((cleanedArea + 0.8) * 10) / 10;
+            nextMinutes = Math.round(cleaningMinutes + 1);
+          } else if (normalizedState === 'docked') {
+            nextBattery = Math.min(100, batteryLevel + 1);
+          }
+
+          if (
+            nextBattery === batteryLevel &&
+            nextArea === cleanedArea &&
+            nextMinutes === cleaningMinutes
+          ) {
+            return widget;
+          }
+
+          changed = true;
+          return {
+            ...widget,
+            value: nextBattery,
+            vacuumCleanedArea: nextArea,
+            vacuumCleaningMinutes: nextMinutes,
+          };
+        });
+        return changed ? next : prev;
+      });
+    }, VACUUM_DEMO_TICK_MS);
+
+    return () => {
+      window.clearInterval(intervalId);
+    };
+  }, [effectiveRuntimeMode, haStates, isHaConnected]);
+
+  return { vacuumStateMocks, setVacuumStateMocks, vacuumReturnToBaseTimeoutRef };
 }
 
 export function useVacuumCommands({

@@ -164,8 +164,7 @@ export const PANEL_CONTROLS = {
     { id: 'tilt', place: 'main' },
   ],
   camera: [
-    { id: 'events', place: 'main', look: 'rows' },
-    { id: 'ptz', place: 'main', look: 'pad' },
+    { id: 'ptz', place: 'main', look: 'action' },
     { id: 'info', place: 'more', look: 'rows' },
   ],
   vacuum: [

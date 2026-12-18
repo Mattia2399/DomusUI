@@ -1,0 +1,411 @@
+/*
+ * The picture of a camera, the same in its panel and in the viewer
+ * (docs/design/sezioni/pannello-videocamera.html, panel A and viewer A):
+ * 16:9, LIVE and the time on it, and the same words for every state.
+ * It is a video, so it is always dark: it carries .dashboard-theme-dark for the glass of its keys.
+ */
+
+.camera-picture {
+  position: relative;
+  display: flex;
+  aspect-ratio: 16 / 9;
+  width: 100%;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: 22px;
+  /* A video: black under it (photos and videos are the exception to the tokens, DESIGN.md §4). */
+  background: #000000;
+  color: var(--ui-text-primary);
+  cursor: pointer;
+}
+
+.camera-picture.is-empty {
+  cursor: default;
+}
+
+.camera-picture > img,
+.camera-picture > video {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  width: 100%;
+  object-fit: cover;
+}
+
+/* The tags on the picture: LIVE and the time, as on a camera. */
+.camera-tag {
+  position: absolute;
+  top: 10px;
+  z-index: 2;
+  display: inline-flex;
+  height: 24px;
+  align-items: center;
+  gap: 6px;
+  border-radius: 12px;
+  padding: 0 9px;
+  background: var(--ui-scrim);
+  color: var(--ui-text-primary);
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+.camera-tag.is-live {
+  left: 10px;
+}
+
+.camera-tag.is-live > i {
+  height: 7px;
+  width: 7px;
+  border-radius: 50%;
+  background: var(--ui-danger);
+  animation: camera-tag-blink 1.6s ease-in-out infinite;
+}
+
+.camera-tag.is-clock {
+  right: 10px;
+}
+
+@keyframes camera-tag-blink {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+/* A key of glass on the picture. */
+.camera-glass-button {
+  z-index: 2;
+  display: grid;
+  height: 44px;
+  width: 44px;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: var(--control-glass);
+  box-shadow: var(--control-glass-shadow);
+  color: var(--ui-text-primary);
+  cursor: pointer;
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+
+.camera-glass-button:focus-visible {
+  outline: 2px solid var(--ui-focus-ring);
+  outline-offset: 2px;
+}
+
+.camera-picture-open {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+}
+
+/* What the picture says when there is no picture: waiting, offline, not allowed. */
+.camera-message {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 16px;
+  color: var(--ui-text-primary);
+  text-align: center;
+}
+
+.camera-message > svg {
+  margin-bottom: 6px;
+}
+
+.camera-message > b {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.camera-message > span {
+  max-width: 32ch;
+  color: var(--ui-text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.camera-message-action {
+  display: inline-flex;
+  height: 38px;
+  align-items: center;
+  gap: 7px;
+  margin-top: 10px;
+  border: 0;
+  border-radius: 19px;
+  padding: 0 16px;
+  background: var(--control-glass);
+  box-shadow: var(--control-glass-shadow);
+  color: var(--ui-text-primary);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.camera-spinner {
+  height: 30px;
+  width: 30px;
+  margin-bottom: 8px;
+  border: 3px solid var(--control-soft-strong);
+  border-top-color: var(--ui-text-primary);
+  border-radius: 50%;
+  animation: camera-spin 1s linear infinite;
+}
+
+@keyframes camera-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* The picture as it was: dimmed, while the camera does not answer. */
+.camera-picture.is-dimmed > img,
+.camera-picture.is-dimmed > video {
+  filter: blur(14px) saturate(0.6) brightness(0.45);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .camera-tag.is-live > i,
+  .camera-spinner {
+    animation: none;
+  }
+}
+
+/* LIVE turns into a plain word while paused or showing a still photo. */
+.camera-tag.is-paused {
+  gap: 0;
+}
+
+/*
+ * The viewer (version A): the whole screen, black as a video; the name on top, the
+ * picture in the middle, the cameras by name under it and a bar of glass at the bottom.
+ */
+.camera-viewer {
+  padding-inline: 0;
+  background: #000000;
+  color: var(--ui-text-primary);
+}
+
+.camera-viewer-head {
+  margin: 0 16px;
+  padding: 0 56px;
+  text-align: center;
+}
+
+.camera-viewer-head h2 {
+  padding-top: 2px;
+  font-size: 17px;
+}
+
+.camera-viewer-head p {
+  margin-top: 2px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.camera-viewer .glass-sheet-close {
+  height: 44px;
+  width: 44px;
+  background: var(--control-glass);
+  box-shadow: var(--control-glass-shadow);
+  color: var(--ui-text-primary);
+}
+
+.camera-viewer-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow: hidden;
+}
+
+.camera-viewer-stage {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  gap: 16px;
+}
+
+/* On a phone the picture goes from edge to edge; on a large screen it is as tall as the room left, at 16:9. */
+.camera-viewer-body {
+  container-type: inline-size;
+}
+
+.camera-viewer-stage {
+  margin: 0;
+}
+
+.camera-viewer-picture {
+  border-radius: 0;
+  cursor: default;
+}
+
+@container (min-width: 700px) {
+  .camera-viewer-stage {
+    margin: 0 24px;
+  }
+
+  .camera-viewer-picture {
+    min-height: 0;
+    max-width: 100%;
+    flex: 1 1 0;
+    align-self: center;
+    width: auto;
+    border-radius: 18px;
+  }
+}
+
+.camera-viewer-picture:fullscreen {
+  margin: 0;
+  border-radius: 0;
+}
+
+.camera-viewer-arrow {
+  position: absolute;
+  top: 50%;
+  margin-top: -22px;
+}
+
+.camera-viewer-arrow.is-previous {
+  left: 10px;
+}
+
+.camera-viewer-arrow.is-next {
+  right: 10px;
+}
+
+.camera-viewer-retry {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  z-index: 2;
+  transform: translateX(-50%);
+}
+
+.camera-viewer-toast {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  z-index: 3;
+  border-radius: 16px;
+  padding: 8px 14px;
+  background: var(--ui-scrim);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+
+.camera-viewer-ptz {
+  display: flex;
+  justify-content: center;
+}
+
+.camera-viewer-chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.camera-viewer-chip {
+  display: inline-flex;
+  height: 34px;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  border-radius: 17px;
+  padding: 0 13px;
+  background: var(--control-soft-strong);
+  color: var(--ui-text-secondary);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.camera-viewer-chip.is-selected {
+  background: var(--control-fill-neutral);
+  color: var(--control-ring);
+}
+
+.camera-viewer-chip > i {
+  height: 7px;
+  width: 7px;
+  border-radius: 50%;
+  background: var(--glass-warn);
+}
+
+.camera-viewer-bar {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.camera-viewer-keys {
+  display: flex;
+  gap: 6px;
+  border-radius: 32px;
+  padding: 6px;
+  background: var(--control-glass);
+  box-shadow: var(--control-glass-shadow);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+}
+
+.camera-viewer-key {
+  display: grid;
+  height: 52px;
+  width: 52px;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--ui-text-primary);
+  cursor: pointer;
+}
+
+.camera-viewer-key.is-selected {
+  background: var(--control-fill-neutral);
+  color: var(--control-ring);
+}
+
+.camera-viewer-key:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.camera-viewer-key:focus-visible,
+.camera-viewer-chip:focus-visible {
+  outline: 2px solid var(--ui-focus-ring);
+  outline-offset: 2px;
+}
+
+.camera-viewer-labels {
+  display: flex;
+  gap: 6px;
+  color: var(--ui-text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.camera-viewer-labels > span {
+  width: 52px;
+  text-align: center;
+}

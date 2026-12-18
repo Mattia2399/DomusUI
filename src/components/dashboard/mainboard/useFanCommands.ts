@@ -1,4 +1,5 @@
-import { useCallback } from 'react';
+import { createFanStateMocks } from '../../widgets/fanMock';
+import { useCallback, useState } from 'react';
 import type React from 'react';
 import type { Widget } from '../../../types/dashboardModels';
 import type { MockEntityState, MockEntityStateMap } from '../../../types/ha';
@@ -25,6 +26,13 @@ function confirmed(entity: MockEntityState | undefined, field: FanAction, target
   if (field === 'presetMode') return model.presetMode === target;
   if (field === 'oscillating') return model.oscillating === target;
   return model.direction === target;
+}
+
+/** Owns this controller's Demo and optimistic state; deadlines stay with the shared coordinator. */
+export function useFanControllerState() {
+  const [fanStateMocks, setFanStateMocks] = useState<MockEntityStateMap>(createFanStateMocks);
+  const [fanPendingByEntity, setFanPendingByEntity] = useState<Record<string, FanPending>>({});
+  return { fanStateMocks, setFanStateMocks, fanPendingByEntity, setFanPendingByEntity };
 }
 
 export function useFanCommands({

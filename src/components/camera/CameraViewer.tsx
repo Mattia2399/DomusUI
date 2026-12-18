@@ -3,20 +3,21 @@ import {
   Camera,
   ChevronLeft,
   ChevronRight,
-  Download,
   Expand,
+  Lock,
+  Move,
   Pause,
   Play,
-  RefreshCw,
-  SlidersHorizontal,
   Volume2,
-  Video,
   VolumeX,
   WifiOff,
 } from 'lucide-react';
 import clsx from 'clsx';
 import GlassModal from '../ui/GlassModal';
 import CameraPtzJoystick, { type CameraPtzDirection } from './CameraPtzJoystick';
+import CameraClock from './CameraClock';
+import { CameraPictureMessage } from './CameraPictureMessage';
+import './camera.css';
 import { useI18n } from '../../i18n/I18nProvider';
 import { useAmbientAssetUrl } from '../../theme/ambient/AmbientProvider';
 import { useCan, useAccessControl } from '../../security/AccessControlProvider';
@@ -71,7 +72,7 @@ export function CameraViewer({
   onPtzMove,
   onPtzStop,
 }: CameraViewerProps) {
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   const resolveAssetUrl = useAmbientAssetUrl();
   const canRead = useCan('security.view');
   const access = useAccessControl();
@@ -103,15 +104,6 @@ export function CameraViewer({
   const [refreshNonce, setRefreshNonce] = useState(0);
   const [feedback, setFeedback] = useState('');
   const [isSnapshotBusy, setIsSnapshotBusy] = useState(false);
-  // The time on the picture, as on the board, every second while the sheet is open.
-  const [now, setNow] = useState(() => new Date());
-
-  useEffect(() => {
-    if (!isOpen) return undefined;
-    setNow(new Date());
-    const timer = window.setInterval(() => setNow(new Date()), 1000);
-    return () => window.clearInterval(timer);
-  }, [isOpen]);
 
   const activeIndex = Math.max(0, cameras.findIndex((camera) => camera.entityId === activeEntityId));
   const activeCamera = cameras[activeIndex] ?? null;
@@ -333,165 +325,177 @@ export function CameraViewer({
     if (failure === 'unverified') { setAuthUnverified(true); setStreamFailed(true); setSnapshotFailed(true); }
   };
   const isLive = Boolean(hasFrame && enabled && !isPaused && (nativeActive || activeVideoUrl || activeStreamUrl));
-  const clock = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', second: '2-digit' }).format(now);
-  const arrowClass =
-    'absolute top-1/2 z-20 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-md transition hover:bg-black/60';
+  const offline = !activeCamera || activeCamera.isOffline;
+  // The video did not come, the still picture did: say it, and offer the video again.
+  const photoOnly = Boolean(!nativeActive && enabled && streamFailed && hasFrame && activeSnapshotUrl);
+  const name = activeCamera?.name ?? t('camera.fallback');
+  let message: React.ReactNode = null;
+  if (offline) {
+    message = <CameraPictureMessage icon={<WifiOff size={30} aria-hidden="true" />} title={t('camera.state.offlineTitle', { name })} hint={t('camera.state.offlineHint')} />;
+  } else if (accessDenied) {
+    message = <CameraPictureMessage icon={<Lock size={28} aria-hidden="true" />} title={t('camera.viewer.accessDenied')} action={{ label: t('camera.state.retry'), onPress: refreshVisual }} />;
+  } else if (!(nativeActive || visualUrl)) {
+    message = <CameraPictureMessage icon={<Camera size={30} aria-hidden="true" />} title={t('camera.viewer.previewUnavailable')} hint={t('camera.viewer.checkConnection')} action={{ label: t('camera.state.retry'), onPress: refreshVisual }} />;
+  } else if (!hasFrame && !isPaused) {
+    message = (
+      <div role="status" className="camera-message is-waiting">
+        <i className="camera-spinner" aria-hidden="true" />
+        <b>{t('camera.state.connecting', { name })}</b>
+      </div>
+    );
+  }
+
+  const keys: Array<{ key: string; icon: React.ReactNode; label: string; ariaLabel: string; onPress: () => void; disabled?: boolean; selected?: boolean }> = [
+    {
+      key: 'pause',
+      icon: isPaused ? <Play size={22} aria-hidden="true" /> : <Pause size={22} aria-hidden="true" />,
+      label: isPaused ? t('camera.viewer.resumeShort') : t('camera.preview.pause'),
+      ariaLabel: isPaused ? t('camera.preview.play') : t('camera.preview.pause'),
+      onPress: togglePlayback,
+      disabled: offline || (!activeCamera?.streamUrl && !activeCamera?.videoUrl),
+    },
+  ];
+  if (canUseAudio) {
+    keys.push({ key: 'audio', icon: isMuted ? <VolumeX size={22} aria-hidden="true" /> : <Volume2 size={22} aria-hidden="true" />, label: t('camera.viewer.audioShort'), ariaLabel: isMuted ? t('camera.preview.audioOn') : t('camera.preview.audioOff'), onPress: () => setIsMuted((value) => !value), selected: !isMuted });
+  }
+  keys.push({ key: 'photo', icon: <Camera size={22} aria-hidden="true" />, label: t('camera.viewer.photoShort'), ariaLabel: t('camera.viewer.saveSnapshot'), onPress: () => void downloadSnapshot(), disabled: offline || isSnapshotBusy });
+  if (activeCamera?.supportsPtz) {
+    keys.push({ key: 'ptz', icon: <Move size={22} aria-hidden="true" />, label: t('camera.panel.move'), ariaLabel: isPtzVisible ? t('camera.preview.hidePtz') : t('camera.preview.showPtz'), onPress: () => setIsPtzVisible((value) => !value), disabled: !canUsePtz, selected: isPtzVisible });
+  }
+  keys.push({ key: 'screen', icon: <Expand size={22} aria-hidden="true" />, label: t('camera.viewer.screenShort'), ariaLabel: t('camera.viewer.nativeFullscreen'), onPress: () => void toggleNativeFullscreen() });
 
   return (
     <GlassModal
       isOpen={isOpen}
       onClose={onClose}
-      icon={
-        <span className="glass-confirm-mark is-accent !h-12 !w-12">
-          {activeCamera?.isOffline ? <WifiOff size={22} strokeWidth={2} /> : <Video size={22} strokeWidth={2} />}
-        </span>
-      }
-      title={activeCamera?.name ?? t('camera.fallback')}
+      title={name}
       description={statusDescription}
-      size="xl"
+      variant="fullscreen"
       zIndex={310}
       closeLabel={t('camera.viewer.close')}
-      panelClassName="!max-w-[640px]"
-      bodyClassName="flex flex-col gap-3.5"
+      panelClassName="camera-viewer dashboard-theme-dark"
+      headerClassName="camera-viewer-head"
+      bodyClassName="camera-viewer-body"
     >
-      <div ref={stageRef} className="camera-frame">
-        {nativeActive && api && activeCamera ? (
-          <React.Suspense fallback={null}>
-            <NativeCameraVideo api={api} entityId={activeCamera.entityId} resolveAssetUrl={resolveAssetUrl}
-              refresh={refreshNonce} paused={isPaused} muted={isMuted} onFrame={() => setHasFrame(true)} onStalled={() => setHasFrame(false)} onFailure={nativeFailure} />
-          </React.Suspense>
-        ) : activeCamera && visualUrl && !activeCamera.isOffline ? (
-          activeVideoUrl ? (
-            <video
-              key={activeVideoUrl}
-              ref={videoRef}
-              src={activeVideoUrl}
-              className="absolute inset-0 h-full w-full object-cover"
-              autoPlay={!isPaused}
-              muted={isMuted}
-              playsInline
-              onLoadedData={() => setHasFrame(true)}
-              onPlaying={() => setHasFrame(true)}
-              onWaiting={() => setHasFrame(false)}
-              onStalled={() => setHasFrame(false)}
-              onPause={() => setHasFrame(false)}
-              onEnded={() => { setHasFrame(false); setStreamFailed(true); }}
-              onError={() => setStreamFailed(true)}
-            />
-          ) : (
-            <img
-              key={visualUrl}
-              ref={imageRef}
-              src={visualUrl}
-              alt={t('camera.viewer.previewAlt', { name: activeCamera.name })}
-              className="absolute inset-0 h-full w-full object-cover"
-              onLoad={() => setHasFrame(true)}
-              onError={() => {
-                if (activeStreamUrl) setStreamFailed(true);
-                else setSnapshotFailed(true);
-              }}
-            />
-          )
-        ) : (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 px-6 text-center text-white/70">
-            {activeCamera?.isOffline ? <WifiOff className="h-9 w-9" /> : <Camera className="h-9 w-9" />}
-            <p className="m-0 mt-2 text-base font-bold text-white/85">
-              {activeCamera?.isOffline ? t('camera.events.cameraOffline') : accessDenied ? t('camera.viewer.accessDenied') : t('camera.viewer.previewUnavailable')}
-            </p>
-            <p className="m-0 text-[13px] font-medium text-white/60">{t('camera.viewer.checkConnection')}</p>
-          </div>
-        )}
+      <div className="camera-viewer-stage">
+        <div ref={stageRef} className={clsx('camera-picture camera-viewer-picture', offline && 'is-dimmed')}>
+          {nativeActive && api && activeCamera ? (
+            <React.Suspense fallback={null}>
+              <NativeCameraVideo api={api} entityId={activeCamera.entityId} resolveAssetUrl={resolveAssetUrl}
+                refresh={refreshNonce} paused={isPaused} muted={isMuted} onFrame={() => setHasFrame(true)} onStalled={() => setHasFrame(false)} onFailure={nativeFailure} />
+            </React.Suspense>
+          ) : activeCamera && visualUrl && !activeCamera.isOffline ? (
+            activeVideoUrl ? (
+              <video
+                key={activeVideoUrl}
+                ref={videoRef}
+                src={activeVideoUrl}
+                autoPlay={!isPaused}
+                muted={isMuted}
+                playsInline
+                onLoadedData={() => setHasFrame(true)}
+                onPlaying={() => setHasFrame(true)}
+                onWaiting={() => setHasFrame(false)}
+                onStalled={() => setHasFrame(false)}
+                onPause={() => setHasFrame(false)}
+                onEnded={() => { setHasFrame(false); setStreamFailed(true); }}
+                onError={() => setStreamFailed(true)}
+              />
+            ) : (
+              <img
+                key={visualUrl}
+                ref={imageRef}
+                src={visualUrl}
+                alt={t('camera.viewer.previewAlt', { name: activeCamera.name })}
+                onLoad={() => setHasFrame(true)}
+                onError={() => {
+                  if (activeStreamUrl) setStreamFailed(true);
+                  else setSnapshotFailed(true);
+                }}
+              />
+            )
+          ) : null}
 
-        {(nativeActive || visualUrl) && !hasFrame ? (
-          <div role="status" className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 px-6 text-center text-white/70">
-            <Camera className="h-9 w-9" />
-            <p className="m-0 mt-2 text-base font-bold text-white/85">{t('camera.viewer.connecting')}</p>
-          </div>
-        ) : null}
+          {message}
 
-        {isLive ? (
-          <span className="camera-live">
-            <i aria-hidden="true" />
-            LIVE
-          </span>
-        ) : null}
-        {activeCamera && !activeCamera.isOffline ? (
-          <span className="camera-clock" aria-hidden="true">
-            {clock}
-          </span>
-        ) : null}
-
-        {cameras.length > 1 ? (
-          <>
-            <button type="button" className={`${arrowClass} left-3`} onClick={() => selectRelativeCamera(-1)} aria-label={t('camera.viewer.previous')}>
-              <ChevronLeft size={20} />
+          {isLive ? (
+            <span className="camera-tag is-live">
+              <i aria-hidden="true" />
+              LIVE
+            </span>
+          ) : isPaused && enabled ? (
+            <span className="camera-tag is-live is-paused">{t('camera.state.paused')}</span>
+          ) : photoOnly ? (
+            <span className="camera-tag is-live is-paused">{t('camera.state.photo')}</span>
+          ) : null}
+          {!offline ? <CameraClock className="camera-tag is-clock" /> : null}
+          {photoOnly ? (
+            <button type="button" className="camera-message-action camera-viewer-retry" onClick={refreshVisual}>
+              {t('camera.state.retryVideo')}
             </button>
-            <button type="button" className={`${arrowClass} right-3`} onClick={() => selectRelativeCamera(1)} aria-label={t('camera.viewer.next')}>
-              <ChevronRight size={20} />
-            </button>
-          </>
-        ) : null}
+          ) : null}
+
+          {cameras.length > 1 ? (
+            <>
+              <button type="button" className="camera-glass-button camera-viewer-arrow is-previous" onClick={() => selectRelativeCamera(-1)} aria-label={t('camera.viewer.previous')}>
+                <ChevronLeft size={20} strokeWidth={2.4} />
+              </button>
+              <button type="button" className="camera-glass-button camera-viewer-arrow is-next" onClick={() => selectRelativeCamera(1)} aria-label={t('camera.viewer.next')}>
+                <ChevronRight size={20} strokeWidth={2.4} />
+              </button>
+            </>
+          ) : null}
+
+          {feedback ? (
+            <div role="status" className="camera-viewer-toast">
+              {feedback}
+            </div>
+          ) : null}
+        </div>
 
         {isPtzVisible && canUsePtz ? (
-          <div className="absolute bottom-10 right-3 z-30">
-            <CameraPtzJoystick activeDirection={activePtzDirection} onDirectionStart={startPtz} onDirectionStop={stopPtz} compact />
+          <div className="camera-viewer-ptz">
+            <CameraPtzJoystick activeDirection={activePtzDirection} onDirectionStart={startPtz} onDirectionStop={stopPtz} />
           </div>
-        ) : null}
-
-        {feedback ? (
-          <div role="status" className="absolute left-1/2 top-3 z-30 -translate-x-1/2 rounded-full bg-black/55 px-4 py-2 text-xs font-semibold text-white backdrop-blur-md">
-            {feedback}
+        ) : cameras.length > 1 ? (
+          <div className="camera-viewer-chips" role="group" aria-label={cameraPositionLabel}>
+            {cameras.map((camera) => (
+              <button
+                key={camera.entityId}
+                type="button"
+                className={clsx('camera-viewer-chip', camera.entityId === activeCamera?.entityId && 'is-selected')}
+                aria-pressed={camera.entityId === activeCamera?.entityId}
+                onClick={() => onActiveEntityChange(camera.entityId)}
+              >
+                {camera.isOffline ? <i aria-hidden="true" /> : null}
+                {camera.name}
+              </button>
+            ))}
           </div>
         ) : null}
       </div>
 
-      <div className="flex flex-wrap gap-2">
-        <button
-          type="button"
-          className="glass-button min-h-10"
-          onClick={togglePlayback}
-          disabled={!activeCamera || activeCamera.isOffline || (!activeCamera.streamUrl && !activeCamera.videoUrl)}
-        >
-          {isPaused ? <Play size={16} aria-hidden="true" /> : <Pause size={16} aria-hidden="true" />}
-          {isPaused ? t('camera.preview.play') : t('camera.preview.pause')}
-        </button>
-        <button type="button" className="glass-button min-h-10" onClick={refreshVisual} disabled={!activeCamera || activeCamera.isOffline} aria-label={t('camera.viewer.refresh')}>
-          <RefreshCw size={16} aria-hidden="true" />
-          {t('camera.viewer.refreshShort')}
-        </button>
-        <button
-          type="button"
-          className="glass-button min-h-10"
-          onClick={() => void downloadSnapshot()}
-          disabled={!activeCamera || activeCamera.isOffline || isSnapshotBusy}
-          aria-label={t('camera.viewer.saveSnapshot')}
-        >
-          <Download size={16} aria-hidden="true" />
-          {t('camera.viewer.snapshotShort')}
-        </button>
-        <button type="button" className="glass-button min-h-10" onClick={() => void toggleNativeFullscreen()} aria-label={t('camera.viewer.nativeFullscreen')}>
-          <Expand size={16} aria-hidden="true" />
-          {t('camera.preview.fullscreen')}
-        </button>
-        {activeCamera?.supportsPtz ? (
-          <button
-            type="button"
-            className={clsx('glass-button min-h-10', isPtzVisible && 'glass-button-primary')}
-            onClick={() => setIsPtzVisible((value) => !value)}
-            disabled={!canUsePtz}
-            aria-pressed={isPtzVisible}
-            aria-label={isPtzVisible ? t('camera.preview.hidePtz') : t('camera.preview.showPtz')}
-          >
-            <SlidersHorizontal size={16} aria-hidden="true" />
-            {t('camera.preview.ptz')}
-          </button>
-        ) : null}
-        {canUseAudio ? (
-          <button type="button" className={clsx('glass-button min-h-10', !isMuted && 'glass-button-primary')} onClick={() => setIsMuted((value) => !value)} aria-pressed={!isMuted}>
-            {isMuted ? <VolumeX size={16} aria-hidden="true" /> : <Volume2 size={16} aria-hidden="true" />}
-            {isMuted ? t('camera.preview.audioOn') : t('camera.preview.audioOff')}
-          </button>
-        ) : null}
+      <div className="camera-viewer-bar">
+        <div className="camera-viewer-keys">
+          {keys.map((key) => (
+            <button
+              key={key.key}
+              type="button"
+              className={clsx('camera-viewer-key', key.selected && 'is-selected')}
+              onClick={key.onPress}
+              disabled={key.disabled}
+              aria-label={key.ariaLabel}
+              aria-pressed={key.key === 'ptz' || key.key === 'audio' ? Boolean(key.selected) : undefined}
+            >
+              {key.icon}
+            </button>
+          ))}
+        </div>
+        <div className="camera-viewer-labels" aria-hidden="true">
+          {keys.map((key) => (
+            <span key={key.key}>{key.label}</span>
+          ))}
+        </div>
       </div>
     </GlassModal>
   );

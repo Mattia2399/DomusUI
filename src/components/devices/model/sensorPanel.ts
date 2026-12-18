@@ -263,3 +263,185 @@ export function storeThreshold(entityId: string, value: number) {
     // A browser that refuses to store keeps the threshold while the panel is open.
   }
 }
+
+/*
+ * The chart of a sensor by its class (roadmap point 48, prototype
+ * docs/design/sezioni/grafici-sensori.html, versions A chosen on 18/12):
+ * what adds up is drawn as bars, a rate as an area, what changes as a line;
+ * the air on its quality bands, the wind with its gusts and on a rose, a
+ * battery and a signal in steps, the price of energy in coloured hours.
+ */
+export type SensorChartShape = 'line' | 'area' | 'steps' | 'zones' | 'wind' | 'rose' | 'bars' | 'price' | 'points' | 'strip' | 'none';
+
+/** A band of quality, from the edge below it up to `to`; the last one has no top. */
+export type SensorChartZone = { to: number; color: string; word?: ScaleWord | 'ssAirBad' };
+
+export type SensorChart = {
+  shape: SensorChartShape;
+  /** Bars that add up (what the hour or the day added), not the mean of it. */
+  sum?: boolean;
+  /** The ideal or right band behind the line. */
+  band?: [number, number];
+  /** The right value, with the band around it (230 V, 50 Hz). */
+  nominal?: { value: number; lo: number; hi: number };
+  /** A line around zero: zero sits in the middle. */
+  zero?: boolean;
+  /** A fixed scale. */
+  domain?: [number, number];
+  /** The smallest height of the scale, so that small changes stay small. */
+  minSpan?: number;
+  /** The limit of the meter, in the unit of the sensor. */
+  limit?: number;
+  /** The level below which it is low. */
+  low?: number;
+  zones?: SensorChartZone[];
+};
+
+/** Bands of the chart that no alert uses: they come from the prototype of point 48. */
+export const SENSOR_CHART_BANDS = {
+  /** % of water in the soil. */
+  moisture: [25, 50] as [number, number],
+  /** A pool. */
+  ph: [7.2, 7.6] as [number, number],
+  /** mg/dL, and mmol/L. */
+  glucose: [70, 180] as [number, number],
+  glucoseMmol: [3.9, 10] as [number, number],
+  /** dB: silence, normal, noisy, very noisy. */
+  sound: [40, T.measure.loud, 70] as [number, number, number],
+} as const;
+
+/** The classes whose state is a total that grows: the bars say what each hour or day added. */
+const SUM_CLASSES = new Set(['energy', 'reactive_energy', 'water', 'gas', 'volume', 'precipitation', 'data_size']);
+/** A rate or a level: an area. */
+const AREA_CLASSES = new Set([
+  'power', 'apparent_power', 'reactive_power', 'current', 'energy_storage', 'volume_flow_rate', 'volume_storage',
+  'precipitation_intensity', 'illuminance', 'irradiance', 'data_rate',
+]);
+
+export type SensorChartInput = {
+  family: SensorFamily;
+  deviceClass: string;
+  stateClass?: unknown;
+  unit: string;
+  value: number | null;
+  /** A temperature of a room: false for a boiler, a freezer or the outside. */
+  roomAir?: boolean;
+  meterKw?: number;
+};
+
+const airZones = (edges: readonly [number, number, number]): SensorChartZone[] => [
+  { to: edges[0], color: GREEN, word: 'ssAirGood' },
+  { to: edges[1], color: YELLOW, word: 'ssAirFair' },
+  { to: edges[2], color: ORANGE, word: 'ssAirPoor' },
+  { to: Infinity, color: RED, word: 'ssAirBad' },
+];
+
+export function chartOf({ family, deviceClass, stateClass, unit, value, roomAir = true, meterKw = T.energy.meterKw }: SensorChartInput): SensorChart {
+  const cls = deviceClass;
+  const total = stateClass === 'total' || stateClass === 'total_increasing';
+  switch (family) {
+    case 'opening':
+    case 'safety':
+    case 'device':
+    case 'state':
+      return { shape: 'strip' };
+    case 'motion':
+      return { shape: 'bars' };
+    case 'time':
+      return { shape: 'none' };
+    case 'battery':
+      return { shape: 'steps', domain: [0, 100], low: T.battery.low };
+    case 'price':
+      return total ? { shape: 'bars', sum: true } : { shape: 'price' };
+    default:
+      break;
+  }
+  if (cls === 'wind_direction') return { shape: 'rose' };
+  if (cls === 'wind_speed') return { shape: 'wind' };
+  const meterTotal = !cls && ((family === 'energy' && /Wh$/.test(unit)) || (family === 'water' && !/\//.test(unit)));
+  if (SUM_CLASSES.has(cls) || meterTotal || (total && family !== 'temperature' && family !== 'humidity')) return { shape: 'bars', sum: true };
+  if (cls === 'signal_strength') {
+    if (unit === '%') return { shape: 'steps', domain: [0, 100] };
+    const [weak, fair, good] = T.signal.bars;
+    return { shape: 'steps', zones: [{ to: weak, color: RED }, { to: fair, color: ORANGE }, { to: good, color: YELLOW }, { to: Infinity, color: GREEN }] };
+  }
+  if (cls === 'power' || (!cls && family === 'energy' && /^(m?W|kW|MW)$/.test(unit))) {
+    const factor = unit === 'W' ? 1000 : unit === 'mW' ? 1_000_000 : unit === 'MW' ? 0.001 : 1;
+    return { shape: 'area', limit: meterKw * factor };
+  }
+  if (AREA_CLASSES.has(cls) || (!cls && (family === 'light' || family === 'energy'))) return { shape: 'area' };
+  if (cls === 'voltage' && value !== null && value > 180 && value < 260) return { shape: 'line', nominal: { value: 230, lo: 207, hi: 253 }, minSpan: 20 };
+  if (cls === 'frequency' && value !== null && Math.abs(value - 50) < 2) return { shape: 'line', nominal: { value: 50, lo: 49.8, hi: 50.2 }, minSpan: 0.3 };
+  if (cls === 'frequency' && value !== null && Math.abs(value - 60) < 2) return { shape: 'line', nominal: { value: 60, lo: 59.8, hi: 60.2 }, minSpan: 0.3 };
+  if (cls === 'power_factor') return { shape: 'line', domain: unit === '%' ? [0, 100] : [0, 1] };
+  if (cls === 'atmospheric_pressure' || cls === 'pressure') return { shape: 'line', minSpan: Math.abs(value ?? 1000) * 0.012 || 1 };
+  if (family === 'temperature') {
+    if (cls === 'temperature_delta') return { shape: 'line', zero: true };
+    const band = roomAir ? idealBandOf(family, cls, unit) : null;
+    return band ? { shape: 'line', band } : { shape: 'line' };
+  }
+  if (family === 'humidity') {
+    if (cls === 'humidity') return { shape: 'line', band: [...T.humidity.ideal] as [number, number] };
+    if (cls === 'moisture') return { shape: 'line', band: [...SENSOR_CHART_BANDS.moisture] as [number, number] };
+    return { shape: 'line' };
+  }
+  if (family === 'air') {
+    const edges = T.air[cls];
+    return edges ? { shape: 'zones', zones: airZones(edges) } : { shape: 'line' };
+  }
+  if (cls === 'sound_pressure') {
+    const [quiet, normal, loud] = SENSOR_CHART_BANDS.sound;
+    return { shape: 'zones', zones: [{ to: quiet, color: GREEN }, { to: normal, color: YELLOW }, { to: loud, color: ORANGE }, { to: Infinity, color: RED }] };
+  }
+  if (cls === 'ph') return { shape: 'line', band: [...SENSOR_CHART_BANDS.ph] as [number, number] };
+  if (cls === 'blood_glucose_concentration') {
+    return { shape: 'line', band: [...(/mmol/i.test(unit) ? SENSOR_CHART_BANDS.glucoseMmol : SENSOR_CHART_BANDS.glucose)] as [number, number] };
+  }
+  if (cls === 'weight') return { shape: 'points' };
+  return { shape: 'line' };
+}
+
+/** The colour of an hour of a price: green when it pays, yellow in the middle, orange when it costs. */
+export function priceColorOf(value: number, lowest: number, highest: number) {
+  const third = (highest - lowest) / 3;
+  if (third <= 0) return GREEN;
+  return value <= lowest + third ? GREEN : value >= highest - third ? ORANGE : YELLOW;
+}
+
+/** How many times the wind blew from each of 16 directions, from north going east. */
+export function windRose(degrees: number[]) {
+  const counts = Array.from({ length: 16 }, () => 0);
+  degrees.forEach((degree) => {
+    if (!Number.isFinite(degree)) return;
+    counts[Math.round((((degree % 360) + 360) % 360) / 22.5) % 16] += 1;
+  });
+  return counts;
+}
+
+/** The sector of a direction, 0 = north, 4 = east, 8 = south, 12 = west. */
+export const windSector = (degree: number) => Math.round((((degree % 360) + 360) % 360) / 22.5) % 16;
+
+/** The colours of the words of a state, in the order they are first seen. */
+export const STATE_COLORS = [BLUE, '#bf5af2', GREEN, ORANGE, YELLOW, '#5e5ce6', RED, GREY] as const;
+
+/** The hours of a list of prices: 24 stay as they are, 96 quarters become the mean of each hour. */
+const hoursOf = (values: unknown): number[] => {
+  if (!Array.isArray(values)) return [];
+  const numbers = values.map((value) => (typeof value === 'number' ? value : Number(value))).filter((value) => Number.isFinite(value));
+  if (numbers.length < 24) return [];
+  const per = Math.max(1, Math.round(numbers.length / 24));
+  return Array.from({ length: 24 }, (_, hour) => {
+    const part = numbers.slice(hour * per, hour * per + per);
+    return part.reduce((sum, value) => sum + value, 0) / (part.length || 1);
+  });
+};
+
+/**
+ * The prices of today and tomorrow that an integration of the energy market puts in its
+ * attributes (Nord Pool: today, tomorrow and tomorrow_valid): one value per hour.
+ */
+export function pricesOfDay(attributes: Record<string, unknown>) {
+  const today = hoursOf(attributes.today);
+  const tomorrow = attributes.tomorrow_valid === false ? [] : hoursOf(attributes.tomorrow);
+  return { today, tomorrow: today.length > 0 ? tomorrow : [] };
+}

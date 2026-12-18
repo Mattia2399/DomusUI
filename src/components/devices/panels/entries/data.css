@@ -1,89 +1,70 @@
 /* The cards of data that stand in the middle of a panel: a camera, a robot, a calendar, the people. */
 
-/* The live picture of a camera. */
+/*
+ * A camera (pannello-videocamera.html, version A): the picture at 16:9 on top and the
+ * events of the day under it, or the cross that moves it. The picture is in camera.css.
+ */
+/* Its height comes from the picture: the protagonist never gets shorter than it. */
+.panel-hero:has(> .panel-hero-main > .panel-camera),
+.panel-hero-main:has(> .panel-camera) {
+  min-height: auto;
+}
+
 .panel-hero.is-data > .panel-hero-main > .panel-camera {
-  position: relative;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  border-radius: 22px;
-  background: #1c1c20;
-  color: #ffffff;
+  min-height: auto;
+  align-self: stretch;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 16px;
+  container-type: normal;
 }
 
-/* All of the picture: the card is taller than a camera sees. */
-.panel-camera > img {
-  height: 100%;
-  width: 100%;
-  object-fit: contain;
+/* Only the events scroll, under the picture that stays. */
+.panel-camera-events {
+  display: flex;
+  min-height: 0;
+  flex: 0 1 auto;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
-.panel-camera-empty {
+.panel-camera-events > h3 {
+  margin: 0 4px;
+  color: var(--control-ink-2);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.panel-camera-events-note {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 8px;
-  padding: 16px;
-  font-size: 13px;
-  font-weight: 600;
   text-align: center;
-  opacity: 0.8;
 }
 
-.panel-camera-live {
-  position: absolute;
-  top: 12px;
-  left: 12px;
+.panel-camera-ptz {
   display: flex;
-  height: 24px;
-  align-items: center;
-  gap: 5px;
-  border-radius: 12px;
-  padding: 0 10px;
-  background: rgb(0 0 0 / 0.6);
-  font-size: 11px;
-  font-weight: 700;
-}
-
-.panel-camera-live > i {
-  height: 7px;
-  width: 7px;
-  border-radius: 50%;
-  background: #ff453a;
-  animation: panel-camera-live 1.6s ease-in-out infinite;
-}
-
-@keyframes panel-camera-live {
-  50% {
-    opacity: 0.4;
-  }
-}
-
-.panel-camera-tools {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  display: flex;
-  gap: 6px;
-}
-
-.panel-camera-tools > button {
-  display: flex;
-  height: 36px;
-  width: 36px;
-  align-items: center;
   justify-content: center;
-  border: 0;
-  border-radius: 50%;
-  background: rgb(0 0 0 / 0.5);
-  color: inherit;
-  cursor: pointer;
 }
 
-.panel-camera-tools > button:focus-visible {
-  outline: 2px solid #ffffff;
-  outline-offset: 2px;
+/* Two columns: the picture and the events at the left, wider than a slider; the controls at the right. */
+@container panel-shell (min-width: 521px) {
+  .panel-shell-main:has(.panel-camera) {
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  }
+
+  .panel-shell-main:has(.panel-camera) > .panel-hero {
+    height: auto;
+  }
+
+  /* The cross is in its group at the right. */
+  .panel-camera-ptz {
+    display: none;
+  }
 }
 
 /* A robot: its battery, what it is doing, how far it has gone. */
@@ -841,8 +822,180 @@ button.panel-event {
   color: var(--state-ok);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .panel-camera-live > i {
-    animation: none;
+/*
+ * The chart of each class (roadmap point 48, grafici-sensori.html, versions A): what
+ * grows from the line (an area, steps, quality bands, the right value, gusts, points),
+ * the wind rose, the bars under the finger and the words of the colours.
+ */
+.dv-chart-area.is-strong {
+  fill-opacity: 0.3;
+}
+
+.dv-chart-line.is-ink {
+  stroke: var(--dv-text);
+}
+
+.dv-chart-line.is-thin {
+  stroke-width: 1.5;
+  opacity: 0.45;
+}
+
+.dv-chart-zone {
+  fill-opacity: 0.16;
+}
+
+.dv-chart-gust {
+  fill: var(--sn-tint);
+  fill-opacity: 0.2;
+  stroke: none;
+}
+
+.dv-chart-rule {
+  stroke-width: 1.5;
+  stroke-dasharray: 4 4;
+  vector-effect: non-scaling-stroke;
+}
+
+.dv-chart-rule.is-good {
+  stroke: var(--ui-success);
+}
+
+.dv-chart-rule.is-zero {
+  stroke: var(--dv-t3);
+  stroke-dasharray: none;
+}
+
+.dv-chart-rule.is-limit {
+  stroke: var(--ui-danger);
+}
+
+.dv-chart-rule.is-low {
+  stroke: var(--dv-amber);
+}
+
+.dv-chart-rule-name {
+  position: absolute;
+  right: 6px;
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 700;
+  pointer-events: none;
+  transform: translateY(calc(-100% - 2px));
+}
+
+.dv-chart-rule-name.is-limit {
+  color: var(--ui-danger);
+}
+
+.dv-chart-rule-name.is-low {
+  color: var(--dv-amber);
+}
+
+.dv-chart-rule-name.is-gust {
+  color: var(--dv-t2);
+}
+
+.dv-chart-dot.is-point {
+  right: auto;
+  height: 9px;
+  width: 9px;
+  transform: translate(-50%, -50%);
+}
+
+.dv-chart-dot.is-ink {
+  background: var(--dv-text);
+}
+
+.dv-chart-rose {
+  position: relative;
+  display: grid;
+  min-height: 64px;
+  flex: 1 1 0;
+  place-items: center;
+}
+
+.dv-chart-rose svg {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  width: 100%;
+  overflow: visible;
+}
+
+.dv-chart-rose-ring {
+  fill: none;
+  stroke: var(--dv-separator);
+  stroke-width: 1;
+}
+
+.dv-chart-rose-petal {
+  fill: var(--sn-tint);
+}
+
+.dv-chart-rose-name {
+  fill: var(--dv-t2);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.dv-chart-rose-now line {
+  stroke: var(--dv-text);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+
+.dv-chart-rose-now path,
+.dv-chart-rose-hub {
+  fill: var(--dv-text);
+}
+
+.panel-sensor .dv-pn-bars {
+  position: relative;
+  touch-action: pan-y;
+}
+
+.panel-sensor .dv-pn-bars > i.is-touched {
+  filter: brightness(1.15);
+  box-shadow: 0 0 0 2px var(--dv-sheet-ring);
+}
+
+.panel-sensor .dv-pn-bars .dv-chart-tip {
+  top: -14px;
+}
+
+.dv-pn-legend {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  color: var(--dv-t2);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.dv-pn-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.dv-pn-legend i {
+  height: 10px;
+  width: 10px;
+  border-radius: 3px;
+}
+
+@container panel-card (max-height: 340px) {
+  .panel-sensor:has(.dv-pn-period) .dv-pn-legend {
+    display: none;
   }
+}
+
+/* The hours of a price: the past ones paler, the hour of now marked. */
+.panel-sensor .dv-pn-bars > i.is-past {
+  opacity: 0.4;
+}
+
+.panel-sensor .dv-pn-bars > i.is-now {
+  box-shadow: 0 0 0 2px var(--dv-text);
 }

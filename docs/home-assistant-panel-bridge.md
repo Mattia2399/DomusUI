@@ -13,6 +13,7 @@ Il valore `name` in `configuration.yaml` deve essere esattamente `ha-dashboard-b
 const PANEL_BRIDGE_PROTOCOL_VERSION = 6;
 const PANEL_BRIDGE_CAPABILITIES = Object.freeze([
   "camera_native_v1",
+  "route_sync_v1",
   "shared_configuration",
   "app_configurations",
   "revision_history",
@@ -703,6 +704,8 @@ class HaDashboardBuilderPanel extends HTMLElement {
     this._cameraDeniedSerial = 0;
     this._cameraRevision = -1;
     this._isNavigatingHome = false;
+    this._route = null;
+    this._postedRoute = null;
     this._onMessage = this._onMessage.bind(this);
   }
 
@@ -715,6 +718,53 @@ class HaDashboardBuilderPanel extends HTMLElement {
   set panel(panel) {
     this._panel = panel;
     this._render();
+  }
+
+  // Each Domus page is a Home Assistant address (/domusos/rooms), so Home
+  // Assistant keeps the history and Back moves between Domus pages.
+  set route(route) {
+    this._route = route;
+    this._postRoute(false);
+  }
+
+  _panelPrefix() {
+    const prefix = typeof this._route?.prefix === "string" && this._route.prefix
+      ? this._route.prefix
+      : `/${this._panel?.url_path || ""}`;
+    return prefix.replace(/\/+$/, "");
+  }
+
+  _currentPanelRoute() {
+    const prefix = this._panelPrefix();
+    const { pathname, search, hash } = window.location;
+    if (!prefix || !pathname.startsWith(prefix)) return null;
+    const rest = pathname.slice(prefix.length);
+    if (rest && !rest.startsWith("/")) return null;
+    return `${rest || "/"}${search}${hash}`;
+  }
+
+  _postRoute(force) {
+    const route = this._currentPanelRoute();
+    if (route === null || (!force && route === this._postedRoute)) return;
+    this._postedRoute = route;
+    this._postToIframe({ type: "ha-panel-route", route });
+  }
+
+  _navigateInPanel(route, replace) {
+    if (typeof route !== "string" || route.length > 512 || !route.startsWith("/")
+        || route.startsWith("//") || route.includes("\\")) return;
+    const prefix = this._panelPrefix();
+    if (!prefix) return;
+    const target = route === "/" || route.startsWith("/?") || route.startsWith("/#")
+      ? `${prefix}${route.slice(1)}`
+      : `${prefix}${route}`;
+    const { pathname, search, hash } = window.location;
+    if (target === `${pathname}${search}${hash}`) return;
+    // Only Home Assistant's own router changes its history.
+    const hostPanel = this.closest("ha-panel-custom");
+    if (typeof hostPanel?.navigate !== "function") return;
+    this._postedRoute = route;
+    hostPanel.navigate(target, { replace });
   }
 
   connectedCallback() {
@@ -922,6 +972,16 @@ class HaDashboardBuilderPanel extends HTMLElement {
     if (payload.type === "ha-panel-ready" || payload.type === "ha-panel-request-sync") {
       this._postContext();
       await this._postSnapshot();
+      return;
+    }
+
+    if (payload.type === "ha-panel-request-route") {
+      this._postRoute(true);
+      return;
+    }
+
+    if (payload.type === "ha-panel-navigate") {
+      this._navigateInPanel(payload.route, payload.replace === true);
       return;
     }
 
