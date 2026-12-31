@@ -7,12 +7,11 @@ import type { MockEntityStateMap } from "../../../../types/ha";
 import type { MembersPresenceEntry } from "../../../settings/types";
 import type { StateChange } from "../../model/security";
 import {
-  entityChangedAt,
-  formatPanelSpan,
   MEMBERS_MAP_ENABLED,
   memberBattery,
   memberIsHome,
 } from "../../model/panelRules";
+import { entityChangedAt, formatPanelSpan } from "../../model/panelTime";
 import { useMembersDay, usePanelTechnicalEntities } from "../panelData";
 import type { PanelEntry, PanelSpec } from "../registry";
 import { accentOf } from "./shared";

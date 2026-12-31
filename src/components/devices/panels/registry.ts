@@ -1,6 +1,5 @@
 import type React from 'react';
 import { onceLoaded } from '../../common/onceLoaded';
-import type { DeviceModel } from '../model/device';
 import type { PanelMainAction } from './shell/PanelHeader';
 import type { PanelAccent } from './shell/PanelShell';
 
@@ -264,8 +263,7 @@ export const loadMediaPlayerParts = onceLoaded(() => import('./MediaPlayerParts'
 
 export type PanelKind = 'light' | 'plug' | 'fan' | 'humidifier' | 'cover' | 'climate' | 'camera' | 'vacuum' | 'calendar' | 'members' | 'weather' | 'sensor';
 
-/** The panel of a device that is not a light. */
-export const panelKindOfDevice = (kind: DeviceModel['kind']): PanelKind => (kind === 'fan' || kind === 'humidifier' || kind === 'cover' ? kind : 'plug');
+export { panelKindOfDevice } from './panelKinds';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const LOADERS: Record<PanelKind, () => Promise<PanelEntry<any>>> = {

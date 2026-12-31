@@ -8,7 +8,7 @@ import { GlassList } from '../../components/ui/GlassList';
 import { GlassListRow, GlassChoiceRows } from '../../components/ui/GlassListRow';
 import { GlassSheet } from '../../components/ui/GlassSheet';
 import { GlassButton } from '../../components/ui/GlassButton';
-import { GlassInvite } from '../../components/ui/GlassInvite';
+import { GlassEmpty } from '../../components/ui/GlassEmpty';
 import { GlassSkeleton } from '../../components/ui/GlassSkeleton';
 import DeferredGlassLoader from '../../components/ui/DeferredGlassLoader';
 import { useI18n } from '../../i18n/I18nProvider';
@@ -162,11 +162,12 @@ export function ClimatePage({ callApi, connected, states, registry, devices = NO
     body = <GlassSkeleton shape="tiles" count={4} label={c('title')} />;
   } else if (runtime.failed || !runtime.config || (runtime.config.state !== 'ready' && runtime.config.state !== 'absent')) {
     body = (
-      <GlassInvite
+      <GlassEmpty
+        size="page"
         title={c('error.load')}
-        text={c('save.failed')}
+        note={c('save.failed')}
         icon={<WifiOff size={24} strokeWidth={2.2} />}
-        trailing={
+        action={
           <GlassButton variant="pill" onClick={runtime.reload}>
             {c('error.retry')}
           </GlassButton>
@@ -175,11 +176,13 @@ export function ClimatePage({ callApi, connected, states, registry, devices = NO
     );
   } else if (!config || !config.zones.length) {
     body = (
-      <GlassInvite
+      <GlassEmpty
+        size="page"
         title={c('empty.title')}
-        text={c(canManage ? 'empty.text' : 'empty.textUse')}
+        note={c(canManage ? 'empty.text' : 'empty.textUse')}
         icon={<ThermometerSun size={24} strokeWidth={2.2} />}
-        trailing={
+        tone="climate"
+        action={
           canManage ? (
             <GlassButton variant="pill" onClick={() => onNavigate('/casa?configure=climate', { replace: true })}>
               {c('empty.action')}

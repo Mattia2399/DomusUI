@@ -1,11 +1,11 @@
 import { motion, useScroll, useTransform } from 'framer-motion';
-import { ArrowUp, Facebook, Github } from 'lucide-react';
+import { ArrowUp, Facebook, Github, Play } from 'lucide-react';
 import { useRef } from 'react';
 import { CtaLink } from '../ui/CtaLink';
-import { useSiteCopy } from '../i18n/SiteLocaleProvider';
+import { useSiteCopy, useSiteLocale } from '../i18n/SiteLocaleProvider';
 import { DomusMark } from '../ui/Logo';
 import { SplitReveal } from '../ui/SplitReveal';
-import { APP_VERSION, SECTION_IDS, SITE_LINKS, SUPPORT_LINKS } from '../tokens';
+import { APP_VERSION, SECTION_IDS, SITE_LINKS, SUPPORT_LINKS, siteDemoUrl } from '../tokens';
 
 /**
  * FINALE — closes the loop with the hero: the same light, the same tagline
@@ -52,6 +52,7 @@ function useLinkGroups() {
 export function FinaleSection() {
   const copy = useSiteCopy();
   const { finale } = copy;
+  const { locale } = useSiteLocale();
   const linkGroups = useLinkGroups();
   const ref = useRef<HTMLElement>(null);
   const { scrollYProgress } = useScroll({ target: ref, offset: ['start end', 'end end'] });
@@ -91,6 +92,9 @@ export function FinaleSection() {
 
         <div className="mt-12 flex flex-wrap justify-center gap-3">
           <CtaLink href={SITE_LINKS.hacs}>{finale.install}</CtaLink>
+          <CtaLink href={siteDemoUrl(locale)} variant="warm" external={false} icon={<Play className="h-4 w-4" />}>
+            {finale.demo}
+          </CtaLink>
           <CtaLink href={SITE_LINKS.repository} variant="ghost" icon={<Github className="h-4 w-4" />}>
             {finale.github}
           </CtaLink>

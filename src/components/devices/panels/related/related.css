@@ -8,6 +8,12 @@
   justify-content: center;
 }
 
+/* What waits is as tall as the piece, not as a card of a page. */
+.related-look.is-group > .glass-skeleton-card {
+  min-height: 0;
+  flex: 1;
+}
+
 .related-look.is-hero {
   min-height: 0;
   flex: 1;

@@ -87,7 +87,8 @@ export function slotsOf(answers: Pick<EnergySetupAnswers, 'has'>, suggestion: En
     if (splitOf(suggestion, 'battery')) slots.push(slot('battery', 'charge_power', 'power', true), slot('battery', 'discharge_power', 'power', true));
     else slots.push(slot('battery', 'net_power', 'power', true));
   }
-  if (answers.has.wallbox) slots.push(slot('wallbox', 'charging_power', 'power', true));
+  // The wallbox can wait: without its sensor the rest of the house starts, and it is added later (energia.html).
+  if (answers.has.wallbox) slots.push(slot('wallbox', 'charging_power', 'power', false));
   slots.push(slot('grid', 'import_energy', 'energy', false), slot('grid', 'export_energy', 'energy', false));
   if (answers.has.solar) slots.push(slot('solar', 'production_energy', 'energy', false));
   return slots;
@@ -131,20 +132,40 @@ export function suggestAnswers(home: EnergySetupHome): EnergySetupAnswers {
     sensors[slot.key] = suggestedSensor(home.suggestion, slot);
   }
   const usable = firstDevice(home.suggestion, 'battery')?.capacity?.usable_kwh;
-  const tariff = home.tariff;
-  const prices = { ...DEFAULT_PRICES, ...(tariff?.prices ?? {}) };
-  const contract = home.contract?.power_kw ?? 4.5;
   return {
     has,
     sensors,
     usableKwh: typeof usable === 'number' && usable > 0 ? usable : 10,
     reservePercent: firstDevice(home.suggestion, 'battery')?.capacity?.reserve_percent ?? 10,
+    ...costAnswers(home.tariff, home.contract),
+  };
+}
+
+export type CostAnswers = Pick<EnergySetupAnswers, 'scheme' | 'prices' | 'exportPrice' | 'contractKw' | 'contractOther' | 'warn'>;
+
+/** The answers of the steps Tariffa and Contatore from what is stored: the guide and the sheets of the settings. */
+export function costAnswers(tariff: EnergyTariff | null, contract: EnergyContract | null): CostAnswers {
+  const power = contract?.power_kw ?? 4.5;
+  return {
     scheme: tariff?.scheme ?? 'three_band',
-    prices,
+    prices: { ...DEFAULT_PRICES, ...(tariff?.prices ?? {}) },
     exportPrice: tariff?.export_price ?? 0.1,
-    contractKw: contract,
-    contractOther: !(CONTRACT_CHOICES as readonly number[]).includes(contract),
-    warn: home.contract?.warn ?? true,
+    contractKw: power,
+    contractOther: !(CONTRACT_CHOICES as readonly number[]).includes(power),
+    warn: contract?.warn ?? true,
+  };
+}
+
+/** The tariff of the answers; what the steps do not ask (fixed fee, VAT) stays as stored. */
+export function tariffFromAnswers(answers: Pick<EnergySetupAnswers, 'scheme' | 'prices' | 'exportPrice'>, stored: EnergyTariff | null, withExport: boolean): EnergyTariff {
+  const prices: Record<string, number> = {};
+  for (const key of PRICE_KEYS[answers.scheme]) prices[key] = answers.prices[key];
+  return {
+    scheme: answers.scheme,
+    prices,
+    fixed_monthly: stored?.fixed_monthly ?? null,
+    vat_percent: stored?.vat_percent ?? null,
+    export_price: withExport ? answers.exportPrice : stored?.export_price ?? null,
   };
 }
 
@@ -202,6 +223,8 @@ export function buildEnergyProfile(answers: EnergySetupAnswers, home: EnergySetu
       if (slot.meter) energy[slot.role as EnergyMeterRole] = [id];
       else sensors[slot.role] = id;
     }
+    // A part with nothing to read yet is left out: Domus Core refuses a device without a sensor or a meter.
+    if (module !== 'grid' && !Object.keys(sensors).length && !Object.keys(energy).length) continue;
     const signed = sensors.net_power !== undefined;
     const convention = module === 'grid' ? 'positive_import' : module === 'battery' ? 'positive_discharge' : undefined;
     const device: EnergyDeviceDocument = {
@@ -221,15 +244,7 @@ export function buildEnergyProfile(answers: EnergySetupAnswers, home: EnergySetu
     const others = (home.suggestion?.[module]?.devices.slice(1) ?? []).map((other) => ({ ...other, id: freeId(module, taken, other.id) }));
     plant[module] = { devices: [device, ...others] };
   }
-  const prices: Record<string, number> = {};
-  for (const key of PRICE_KEYS[answers.scheme]) prices[key] = answers.prices[key];
-  const tariff: EnergyTariff = {
-    scheme: answers.scheme,
-    prices,
-    fixed_monthly: home.tariff?.fixed_monthly ?? null,
-    vat_percent: home.tariff?.vat_percent ?? null,
-    export_price: answers.has.solar ? answers.exportPrice : home.tariff?.export_price ?? null,
-  };
+  const tariff = tariffFromAnswers(answers, home.tariff, answers.has.solar);
   return { plant, tariff, contract: { power_kw: answers.contractKw, warn: answers.warn } };
 }
 

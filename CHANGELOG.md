@@ -1,5 +1,74 @@
 # Changelog
 
+## Unreleased
+
+## 1.6.2 - 2026-12-31
+
+The first stable release after 1.6.0. It brings together the 1.6.1 and 1.6.2 previews and what came after beta 6.
+
+### Before you update
+
+- Make a Home Assistant backup and download a Domus UI Dashboard backup.
+- **Home Assistant 2025.12 or newer is required.** On older versions HACS does not install this release, and the one you have stays as it is.
+- **From 1.6.0:** your Dashboard moves to the new arrangement with all its cards. Their positions may change: check them in Edit. The previous one stays in Settings › Dashboard › versions.
+- Saved Stacks open as groups. Nothing is rewritten until the Dashboard is saved again.
+- Restart Home Assistant after the update, then reopen the Home Assistant app or reload the browser.
+
+### Dashboard
+
+- One arrangement for every screen, with new cards in fixed sizes and a new Edit: one panel for the options of a card, Undo and Redo in the pill, Free or Compact arrangement.
+- Card groups: a tile that opens in place with the real cards inside, and one action for the whole group. They replace the old Stacks.
+- New Weather card, a lower Greeting and new Scenes.
+
+### Device panels
+
+- Panels redesigned for thermostats, music players, people, alarm, sensors, cameras and calendar.
+- Sensors choose their chart from what they measure. Each sensor has a type, chosen by Domus from its name and changed in Edit; an oven at 3 kW is no longer read against the meter limit.
+- Cameras: native live video, a new full-screen viewer, and Full screen always at hand, even without a preview.
+- Opening or closing a group no longer empties an open panel; events and charts no longer cover what follows.
+
+### Calendar
+
+- New Calendar page with day, week and month, and an agenda panel with every calendar of the home. It has a tile in House and can be added to the navigation bar.
+
+### Climate (beta)
+
+- Climate can be set up, with a guide: devices, rooms, temperatures, a ready-made week, and how much Domus may do. A page shows the rooms, today's schedule and temporary changes.
+- Domus works out the right temperature and changes a device only after you press Apply in the room. You can also choose to only watch.
+- **It is a beta, and we need your help to test it.** Its commands are covered by automated tests but have not been through our documented test on a real thermostat yet. Start with "Only show", or with one room you can watch, and keep the safety devices of your boiler or stove.
+- Something wrong? Use Profile › Support and feedback, or [report a bug](https://github.com/Mattia2399/DomusUI/issues/new?template=bug_report.yml) with your thermostat model and Home Assistant version.
+
+### Energy (beta)
+
+- New page with live flows, today's import, export and costs, and the history of seven and thirty days. A guide connects meter, solar, battery and vehicle.
+- It only reads Home Assistant: no command goes to inverters, batteries or chargers. Water and Gas are still coming soon.
+
+### Irrigation (beta)
+
+- Guided setup, new Consumption and Activity, and a layout for wide screens. No alert appears when no zone is set up.
+
+### Alerts and notifications
+
+- One bell on every page: what needs attention now and past notifications in the same sheet. Alerts, thresholds and phones are chosen in one page of Settings.
+- At startup Domus no longer reports devices as not found, and then solved, before Home Assistant has sent their state.
+
+### Settings and functions
+
+- Settings › Functions lists what is set up and what is not, with Set up. Climate, Irrigation, Energy, Security alerts and Waste can start again from scratch, and the setup can be restored for 30 days.
+- Total reset sits on its own at the bottom of Data and backup.
+
+### Home Assistant
+
+- Back stays inside Domus UI, pages can be reloaded and bookmarked, and every page starts below the status bar of the phone.
+- Updates can run by themselves from Settings, with each step on screen.
+- Leaving Edit now says when another device has changed the Dashboard.
+- The Demo is on the website only: inside Home Assistant, Domus UI starts by reading your home.
+
+### Known limits
+
+- Automations, Lists, Water and Gas are not available yet.
+- Climate, Energy and Irrigation are betas; Domus UI is not a certified alarm or safety system.
+
 ## 1.6.2-beta.6 - 2026-12-18
 
 ### Home Assistant

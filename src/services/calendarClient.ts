@@ -13,9 +13,13 @@ export type CalendarAgendaEvent = {
   start: string;
   end: string;
   allDay: boolean;
+  /** One of a series: Domus reads it, it does not change it. */
+  recurring?: boolean;
+  /** Home Assistant gave it no uid: it can only be read. */
+  anonymous?: boolean;
 };
 
-export type CalendarEventDraft = Omit<CalendarAgendaEvent, 'uid'>;
+export type CalendarEventDraft = Omit<CalendarAgendaEvent, 'uid' | 'recurring' | 'anonymous'>;
 
 export function isIrrigationCalendarEvent(event: Pick<CalendarAgendaEvent, 'uid'>) {
   return event.uid.startsWith(IRRIGATION_CALENDAR_UID_PREFIX);
@@ -78,7 +82,8 @@ function parseCalendarEvent(value: unknown, index: number): CalendarAgendaEvent 
   const end = readDateBoundary(value.end ?? value.dtend);
   const summary = readText(value.summary) ?? readText(value.message);
   if (!start || !end || !summary) return null;
-  const uid = readText(value.uid) ?? `${start}-${end}-${summary}-${index}`;
+  const ownUid = readText(value.uid);
+  const uid = ownUid ?? `${start}-${end}-${summary}-${index}`;
   const allDay = value.all_day === true || (!start.includes('T') && !start.includes(' '));
   return {
     uid,
@@ -88,6 +93,8 @@ function parseCalendarEvent(value: unknown, index: number): CalendarAgendaEvent 
     start,
     end,
     allDay,
+    ...(readText(value.rrule) || readText(value.recurrence_id) ? { recurring: true } : null),
+    ...(ownUid ? null : { anonymous: true }),
   };
 }
 

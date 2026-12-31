@@ -40,6 +40,22 @@ type HomeAttentionCenterProps = IrrigationAttentionConnection & {
 
 const TOAST_MS = 4000;
 
+type SeenItem = { item: HomeAttentionItem; state: string | undefined };
+
+const stateOf = (states: MockEntityStateMap, entityId: string | undefined) =>
+  entityId ? (states[entityId] ?? states[entityId.toLowerCase()])?.state : undefined;
+
+/**
+ * An alert also leaves the list when the registries, the cards or the profile arrive or change. It is solved
+ * only when its own entity now says something else, and answers.
+ */
+function isSolved({ item, state }: SeenItem, states: MockEntityStateMap, irrigationKnown: boolean) {
+  if (item.category === 'irrigation') return irrigationKnown;
+  if (!item.entityId) return true;
+  const now = stateOf(states, item.entityId);
+  return now !== undefined && now !== state && now !== 'unavailable' && now !== 'unknown';
+}
+
 type AttentionToast = { key: number; text: string; itemId: string };
 
 /**
@@ -87,20 +103,22 @@ export function HomeAttentionCenter({
   useEffect(() => () => window.clearTimeout(toastTimer.current), []);
 
   // A thing that stops being true leaves «Adesso» and is kept among the notifications, green.
-  const seen = useRef<Map<string, string> | null>(null);
+  // Without the states of Home Assistant (start, reconnection) nothing can be said to be solved.
+  const canCompare = connected && (runtimeMode === 'demo' || Object.keys(states).length > 0);
+  const seen = useRef<Map<string, SeenItem> | null>(null);
   useEffect(() => {
-    if (!connected) {
+    if (!canCompare) {
       seen.current = null;
       return;
     }
-    const current = new Map(candidateItems.map((item) => [item.id, item.title]));
+    const current = new Map(candidateItems.map((item) => [item.id, { item, state: stateOf(states, item.entityId) }]));
     const before = seen.current;
     seen.current = current;
     if (!before) return;
-    before.forEach((title, id) => {
-      if (!current.has(id)) addNotification('resolved', title);
+    before.forEach((old, id) => {
+      if (!current.has(id) && isSolved(old, states, irrigation !== null)) addNotification('resolved', old.item.title);
     });
-  }, [addNotification, candidateItems, connected]);
+  }, [addNotification, canCompare, candidateItems, irrigation, states]);
 
   const showToast = (text: string, itemId: string) => {
     window.clearTimeout(toastTimer.current);

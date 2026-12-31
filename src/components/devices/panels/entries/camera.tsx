@@ -275,7 +275,8 @@ function useCameraSpec({ camera, roomName, commandsEnabled = true, onPtzMove, on
               <CameraClock className="camera-tag is-clock" />
             </>
           ) : null}
-          {visual && !imageFailed ? (
+          {/* Without a preview the live view can still work: the button stays. */}
+          {visual ? (
             <button
               type="button"
               className="camera-glass-button camera-picture-open"

@@ -1,3 +1,5 @@
+import { isProfileSettingsRoute } from '../../../navigation/settingsRoutes';
+
 export function createOAuthNonce() {
   if (typeof window !== 'undefined' && window.crypto?.getRandomValues) {
     const bytes = new Uint8Array(16);
@@ -104,6 +106,7 @@ const DASHBOARD_NAVIGATION_ROOTS = new Set([
   'irrigation',
   'automations',
   'automation',
+  'calendar',
   'consumi',
   'home',
   'impostazioni',
@@ -271,4 +274,30 @@ export function resolveEditAvailabilityFromLocation() {
   if (typeof window === 'undefined') return false;
   const current = window.location.href;
   return isHomeNavigationTarget(current);
+}
+
+/** Shared by location synchronization and navigation from the app bar. */
+export function resolveDashboardNavigationState(route: string, browserNavigation: boolean) {
+  const isHome = isHomeNavigationTarget(route);
+  const isConsumption = isConsumptionNavigationTarget(route);
+  const isConsumptionDetail = isConsumption && isConsumptionDetailNavigationTarget(route);
+  const isAutomation = isAutomationNavigationTarget(route);
+  const isIrrigation = isIrrigationNavigationTarget(route);
+  const isRooms = isRoomsNavigationTarget(route);
+  const isSecurity = isSecurityNavigationTarget(route);
+  const isProfile = isProfileSettingsRoute(route);
+  const isSettings = isSettingsNavigationTarget(route);
+  const isKnownRoute = isHome || isConsumption || isAutomation || isIrrigation || isRooms || isSecurity || isProfile || isSettings;
+
+  return {
+    isConsumption,
+    isConsumptionDetail,
+    isAutomation,
+    isIrrigation,
+    isRooms,
+    isSecurity,
+    isProfile,
+    isSettings,
+    isEditAvailable: isHome || (!browserNavigation && !isKnownRoute),
+  };
 }

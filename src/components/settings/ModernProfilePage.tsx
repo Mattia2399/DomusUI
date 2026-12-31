@@ -208,6 +208,12 @@ export function ModernProfilePage({
     onNavigate?.(PROFILE_ROUTE);
   };
 
+  /** The phones are opened from Avvisi e notifiche, and closing them goes back there. */
+  const closePhones = () => {
+    setView('overview');
+    onNavigate?.('/settings/attention');
+  };
+
   const openView = (nextView: Exclude<ProfileView, 'overview'>) => {
     setView(nextView);
     onNavigate?.(profilePathByView[nextView]);
@@ -313,13 +319,13 @@ export function ModernProfilePage({
 
         <GlassList caption={t('profile.group.preferences')} ariaLabel={t('profile.group.preferences')}>
           <GlassListRow
-            title={t('profile.overview.notifications')}
+            title={t('settings.overview.alerts')}
             note={t('profile.overview.notificationsDetail')}
             icon={<Bell size={17} />}
             iconShape="square"
             tone="danger"
             opens
-            onPress={() => openView('devices')}
+            onPress={() => onNavigate?.('/settings/attention')}
           />
           {runtimeMode === 'real' ? (
             <ProfileStartupPanelPreference
@@ -434,8 +440,8 @@ export function ModernProfilePage({
 
       <GlassSheet
         isOpen={view === 'devices'}
-        onClose={closeSheet}
-        title={t('profile.overview.notifications')}
+        onClose={closePhones}
+        title={t('settings.avvisi.phones')}
         detail={t('profile.devices.sheetDetail')}
       >
         <Suspense fallback={<GlassSkeleton shape="rows" label={t('profile.devices.loading')} />}>

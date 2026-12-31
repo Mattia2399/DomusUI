@@ -86,6 +86,11 @@
 }
 
 .panel-shell.is-off .panel-shell-main,
+/* Nothing over it to hold the ‹ when it rises: here it would be cut. */
+.panel-shell-free .panel-page-head {
+  margin-top: 0;
+}
+
 .panel-shell.is-off .panel-shell-free {
   opacity: 0.45;
 }

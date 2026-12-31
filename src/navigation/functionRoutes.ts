@@ -16,6 +16,9 @@ export const WASTE_ROUTES = {
   calendar: '/casa?waste=calendar',
 } as const;
 
+/** The calendar of the house: a tile of Casa and the button of its panel open it. */
+export const CALENDAR_ROUTE = '/calendar';
+
 /** The page of each function that exists today. Climate has only its Settings page; Waste lives in Casa. */
 export const FUNCTION_ROUTES: Readonly<Record<CasaFunctionId, string>> = {
   security: '/security',

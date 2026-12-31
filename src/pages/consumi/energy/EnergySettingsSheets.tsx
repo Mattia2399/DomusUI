@@ -4,7 +4,6 @@ import { GlassList } from '../../../components/ui/GlassList';
 import { GlassListRow } from '../../../components/ui/GlassListRow';
 import { GlassSheet, type GlassSheetAction } from '../../../components/ui/GlassSheet';
 import { GlassSwitch } from '../../../components/ui/GlassSwitch';
-import { GlassTextInput } from '../../../components/ui/GlassTextInput';
 import { GlassSearchField } from '../../../components/ui/GlassSearchField';
 import { GlassConfirmDialog } from '../../../components/ui/GlassConfirmDialog';
 import { FunctionResetSection } from '../../../components/functionReset/FunctionResetSection';
@@ -21,9 +20,11 @@ import {
   type EnergyProfileResult,
   type EnergyTariff,
 } from '../../../services/energyCoreClient';
-import { DeviceDetail } from './EnergyGuidedDevice';
+import { EnergyDeviceSheet, type DeviceSensorTarget } from './EnergyDeviceSheet';
 import { TotalEditor } from './EnergyDeviceEditor';
-import { TARIFF_HINT, TariffFields, tariffForm, tariffFromForm, tariffSummary, type TariffForm } from './EnergyTariffFields';
+import { MeterFields, TariffFields } from './setup/EnergySetupFields';
+import { PRICE_KEYS, costAnswers, tariffFromAnswers, type CostAnswers } from './setup/energySetupModel';
+import { useEnergySetupCopy, type EnergySetupCopyKey } from './setup/energySetupCopy';
 import { MODULE_META } from './energyModel';
 import {
   deviceLabel,
@@ -37,7 +38,7 @@ import {
   validatePlantDraft,
   type PlantDraft,
 } from './energyPlantDraft';
-import { deviceReading, recommendedSensor, sensorName } from './energyGuide';
+import { deviceReading, sensorName } from './energyGuide';
 import { referenceCheck } from './energySensorCatalog';
 import { useConsumptionCopy } from '../../../i18n/consumptionCopy';
 import { useEnergySettingsCopy } from './energySettingsCopy';
@@ -107,6 +108,7 @@ export function EnergySettingsSheets({
   onRestored?: () => void;
 }) {
   const s = useEnergySettingsCopy();
+  const guide = useEnergySetupCopy();
   const { c, cl, locale } = useConsumptionCopy();
   const v2 = result.profile_v2;
   const stored = v2.plant;
@@ -121,8 +123,10 @@ export function EnergySettingsSheets({
     return initialModule && devices.length === 1 ? { k: 'device', module: initialModule, id: devices[0].id } : null;
   });
   const [draft, setDraft] = React.useState<PlantDraft>(storedDraft);
-  const [form, setForm] = React.useState<TariffForm>(() => tariffForm(v2.tariff ?? null, locale));
-  const [contract, setContract] = React.useState({ power: '', warn: true });
+  // Tariffa and Contatore: the same steps as the guide (consumi-resto.html, «Impostazioni»).
+  const [costs, setCosts] = React.useState<CostAnswers>(() => costAnswers(v2.tariff ?? null, v2.contract ?? null));
+  const [soonNote, setSoonNote] = React.useState('');
+  const [picking, setPicking] = React.useState<DeviceSensorTarget | null>(null);
   const [chosen, setChosen] = React.useState<string[]>([]);
   const [search, setSearch] = React.useState('');
   const [busy, setBusy] = React.useState(false);
@@ -133,14 +137,27 @@ export function EnergySettingsSheets({
   const formatKw = (kw: number) => new Intl.NumberFormat(locale, { maximumFractionDigits: 2, useGrouping: false }).format(kw);
   const open = (next: Sheet) => {
     setDraft(plantDraftFromProfile(stored));
-    setForm(tariffForm(v2.tariff ?? null, locale));
-    setContract({ power: v2.contract ? formatKw(v2.contract.power_kw) : '', warn: v2.contract?.warn ?? true });
+    setCosts(costAnswers(v2.tariff ?? null, v2.contract ?? null));
+    setSoonNote('');
     setChosen([...(v2.appliances ?? [])]);
     setSearch('');
     setFailure(null);
     setMessage(null);
+    setPicking(null);
     setSheet(next);
   };
+  const changeCosts = (edit: (next: CostAnswers) => void) =>
+    setCosts((current) => {
+      const next = structuredClone(current);
+      edit(next);
+      return next;
+    });
+  React.useEffect(() => {
+    if (!soonNote) return undefined;
+    const timer = window.setTimeout(() => setSoonNote(''), 2400);
+    return () => window.clearTimeout(timer);
+  }, [soonNote]);
+  const soon = () => setSoonNote(guide('soonToast'));
   const close = () => {
     setSheet(null);
     setFailure(null);
@@ -214,7 +231,15 @@ export function EnergySettingsSheets({
     });
   }
 
-  const tariffNote = v2.tariff ? tariffSummary(v2.tariff, locale) : s('tariffNone');
+  const stored2 = v2.tariff ? costAnswers(v2.tariff, null) : null;
+  const firstBand = stored2 ? PRICE_KEYS[stored2.scheme][0] : null;
+  const tariffNote = stored2 && firstBand
+    ? guide('sum.tariffValue', {
+        scheme: guide(`tariff.${stored2.scheme}` as EnergySetupCopyKey),
+        band: guide(`price.${firstBand}` as EnergySetupCopyKey),
+        price: new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(stored2.prices[firstBand]),
+      })
+    : s('tariffNone');
   const contractNote = v2.contract
     ? s(v2.contract.warn ? 'contractRow' : 'contractRowOff', { kw: formatKw(v2.contract.power_kw) })
     : s('contractNone');
@@ -224,8 +249,12 @@ export function EnergySettingsSheets({
   /* ---------- the sheets ---------- */
 
   const doneAction = (onPress: () => void, disabled = false): GlassSheetAction => ({ label: s('done'), onPress, disabled: busy || disabled });
-  const note = failure ? <span className="energy-settings-error" role="alert">{failure}</span> : undefined;
-  let content: { title: React.ReactNode; detail?: React.ReactNode; action?: GlassSheetAction; body: React.ReactNode } | null = null;
+  const note = failure ? (
+    <span className="energy-settings-error" role="alert">{failure}</span>
+  ) : soonNote ? (
+    <span role="status">{soonNote}</span>
+  ) : undefined;
+  let content: { title: React.ReactNode; detail?: React.ReactNode; action?: GlassSheetAction; back?: { label: string; onPress: () => void }; body: React.ReactNode } | null = null;
 
   if (sheet?.k === 'device') {
     const plan = draft[sheet.module];
@@ -235,30 +264,24 @@ export function EnergySettingsSheets({
       const label = deviceLabel(sheet.module, device, index, locale);
       const issues = validatePlantDraft(draft, check, locale).filter((issue) => issue.module === sheet.module && issue.deviceId === device.id);
       content = {
-        title: label,
-        detail: c(MODULE_META[sheet.module].label),
-        action: doneAction(() => void save({ plant: draft }), issues.length > 0),
+        title: picking ? s('pick') : label,
+        detail: picking ? label : c(MODULE_META[sheet.module].label),
+        // In the list of a sensor the ‹ goes back to the device; «Fatto» saves the device.
+        action: picking ? undefined : doneAction(() => void save({ plant: draft }), issues.length > 0),
+        back: picking ? { label: s('back'), onPress: () => setPicking(null) } : undefined,
         body: (
-          <div className="energy-settings-sheet">
-            <div className="energy-settings-card">
-              <DeviceDetail
-                module={sheet.module}
-                device={device}
-                index={index}
-                states={haStates}
-                discovery={discovery}
-                meters={meters}
-                taken={takenBy(label)}
-                issues={issues}
-                recommend={(role) => recommendedSensor(sheet.module, role, discovery, null, haStates, taken)}
-                withHistory
-                onChange={(next) => setDraft((current) => updateDevice(current, sheet.module, next))}
-              />
-            </div>
-            <GlassList ariaLabel={s('remove')}>
-              <GlassListRow title={s('remove')} tone="danger" icon={<Trash2 size={17} strokeWidth={2.2} />} iconShape="square" onPress={() => setRemoval({ module: sheet.module, id: device.id, name: label })} />
-            </GlassList>
-          </div>
+          <EnergyDeviceSheet
+            module={sheet.module}
+            device={device}
+            states={haStates}
+            meters={meters}
+            issues={issues}
+            picking={picking}
+            busy={busy}
+            onPick={setPicking}
+            onChange={(next) => setDraft((current) => updateDevice(current, sheet.module, next))}
+            onRemove={() => setRemoval({ module: sheet.module, id: device.id, name: label })}
+          />
         ),
       };
     }
@@ -289,16 +312,14 @@ export function EnergySettingsSheets({
       };
     }
   } else if (sheet?.k === 'tariff') {
-    const { tariff } = tariffFromForm(form, withGrid, locale);
+    const withExport = Boolean(stored.solar);
+    const pricesOk = PRICE_KEYS[costs.scheme].every((key) => costs.prices[key] > 0) && costs.exportPrice >= 0;
     content = {
       title: s('tariff'),
-      action: doneAction(() => void save({ tariff }), !tariff),
+      action: doneAction(() => void save({ tariff: tariffFromAnswers(costs, v2.tariff ?? null, withExport) }), !pricesOk),
       body: (
         <div className="energy-settings-sheet">
-          <p className="energy-settings-lead">{c(TARIFF_HINT)}</p>
-          <div className="energy-settings-card energy-settings-tariff">
-            <TariffFields form={form} onChange={setForm} withExport={withGrid} />
-          </div>
+          <TariffFields value={costs} change={changeCosts} onSoon={soon} label={s('tariff')} withExport={withExport} />
           {v2.tariff ? (
             <GlassList ariaLabel={s('tariffRemove')}>
               <GlassListRow title={s('tariffRemove')} tone="danger" icon={<Trash2 size={17} strokeWidth={2.2} />} iconShape="square" disabled={busy} onPress={() => void save({ tariff: null })} />
@@ -308,38 +329,13 @@ export function EnergySettingsSheets({
       ),
     };
   } else if (sheet?.k === 'contract') {
-    const text = contract.power.trim();
-    const power = text ? Number(text.replace(',', '.')) : null;
-    const valid = power !== null && Number.isFinite(power) && power >= 0.5 && power <= 100;
+    const valid = costs.contractKw >= 0.5 && costs.contractKw <= 100;
     content = {
       title: s('contract'),
-      action: doneAction(() => void save({ contract: { power_kw: power as number, warn: contract.warn } }), !valid),
+      action: doneAction(() => void save({ contract: { power_kw: costs.contractKw, warn: costs.warn } }), !valid),
       body: (
         <div className="energy-settings-sheet">
-          <p className="energy-settings-lead">{s('contractDetail')}</p>
-          <GlassTextInput
-            label={s('contractPower')}
-            value={contract.power}
-            placeholder="4,5"
-            onInput={(value) => setContract((current) => ({ ...current, power: value }))}
-            onCommit={(value) => setContract((current) => ({ ...current, power: value.trim() }))}
-            clearLabel={s('clear')}
-            describeProblem={() => s('contractProblem')}
-            pattern="[0-9]+([.,][0-9]+)?"
-            maxLength={6}
-            error={Boolean(text) && !valid}
-          />
-          {text && !valid ? <p className="energy-settings-error">{s('contractProblem')}</p> : null}
-          <GlassList ariaLabel={s('contractWarn')}>
-            <GlassListRow
-              title={s('contractWarn')}
-              note={s('contractWarnNote')}
-              icon={<Gauge size={17} strokeWidth={2.2} />}
-              iconShape="square"
-              iconColor="var(--glass-warn)"
-              trailing={<GlassSwitch label={s('contractWarn')} checked={contract.warn} onChange={(warn: boolean) => setContract((current) => ({ ...current, warn }))} />}
-            />
-          </GlassList>
+          <MeterFields value={costs} change={changeCosts} onSoon={soon} label={s('contract')} />
           {v2.contract ? (
             <GlassList ariaLabel={s('contractRemove')}>
               <GlassListRow title={s('contractRemove')} tone="danger" icon={<Trash2 size={17} strokeWidth={2.2} />} iconShape="square" disabled={busy} onPress={() => void save({ contract: null })} />
@@ -439,6 +435,7 @@ export function EnergySettingsSheets({
         title={content?.title ?? ''}
         detail={content?.detail}
         action={content?.action}
+        back={content?.back}
         note={note}
         fn="energy"
       >

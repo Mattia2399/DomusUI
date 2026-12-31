@@ -20,7 +20,8 @@ export default defineConfig({
   base: './',
   // Host files copied verbatim to dist-site/ (_headers, robots.txt).
   publicDir: path.resolve(__dirname, 'site/public'),
-  // Only the languages of its pages: the French app catalog is never published here.
+  // Only the languages of its pages, without the texts of Settings: the site has no Settings
+  // (check-site-budget.mjs stops the release if its code ever asks for one).
   plugins: [
     {
       name: 'presentation-shared-styles',
@@ -34,16 +35,18 @@ export default defineConfig({
         writeFileSync(path.resolve(__dirname, 'build/presentation-shared.css'), shared);
       },
     },
-    productionCspPlugin(buildPresentationSiteCsp()), i18nCatalogPlugin({ locales: ['it', 'en'] }), react(), tailwindcss(),
+    productionCspPlugin(buildPresentationSiteCsp()), i18nCatalogPlugin({ locales: ['it', 'en'], omit: ['settings.'] }), react(), tailwindcss(),
   ],
   define: {
     __APP_VERSION__: JSON.stringify(packageVersion),
   },
   resolve: {
     preserveSymlinks: true,
-    alias: {
-      '@': path.resolve(__dirname, '.'),
-    },
+    alias: [
+      { find: '@', replacement: path.resolve(__dirname, '.') },
+      // The site shows the cards and never opens a panel: they are not fetched ahead.
+      { find: /^\.\.\/panels\/panelPreload$/, replacement: path.resolve(__dirname, 'src/components/site/demo/sitePanelPreload.ts') },
+    ],
   },
   esbuild: {
     legalComments: 'eof',

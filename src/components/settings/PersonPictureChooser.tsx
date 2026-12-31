@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ImagePlus, Trash2 } from 'lucide-react';
 import { useI18n } from '../../i18n/I18nProvider';
-import { PersonPictureError, preparePersonPicture } from '../../services/personPicture';
+import { PersonPictureError, preparePersonPicture } from '../../services/personPicturePreparation';
 
 function initialsOf(name: string) {
   return (

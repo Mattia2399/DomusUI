@@ -19,7 +19,6 @@ import type {
 import type { VacuumRelatedEntityActionRequest } from './VacuumRelatedControl';
 import { UnavailablePanel } from './UnavailablePanel';
 import type { VacuumDeviceInfo, VacuumMappedArea, VacuumRelatedEntityInfo } from '../widgets/vacuumDeviceModel';
-import type { CalendarAgendaController } from '../../hooks/useCalendarAgenda';
 import { CONTEXT_PANEL_LAYOUT } from './layoutClasses';
 import { onceLoaded } from '../common/onceLoaded';
 import { homePanelOf, type HomePanelProps } from './homePanelRoute';
@@ -36,8 +35,7 @@ import type { DashboardStateShape } from '../../hooks/useDashboardState';
 import type { MockEntityStateMap } from '../../types/ha';
 import type { AlarmActionAuthOptions } from '../../utils/alarmSecurityPolicy';
 import { useI18n } from '../../i18n/I18nProvider';
-import { parseWasteTypeStyles, WASTE_TYPES_ATTRIBUTE } from '../../services/calendarClient';
-import { FUNCTION_ROUTES, WASTE_ROUTES } from '../../navigation/functionRoutes';
+import { CALENDAR_ROUTE, FUNCTION_ROUTES, WASTE_ROUTES } from '../../navigation/functionRoutes';
 
 type MediaRepeatMode = 'off' | 'all' | 'one';
 type MediaOutputKind = 'speaker' | 'tv' | 'cast';
@@ -261,7 +259,6 @@ interface ContextSidebarProps {
     supportsStopTilt?: boolean;
     rawAttributes?: Record<string, unknown>;
   };
-  calendarAgenda: CalendarAgendaController;
   weatherConfig?: {
     unit?: 'C' | 'F';
     forecastType?: 'daily' | 'hourly' | 'twice_daily';
@@ -380,7 +377,6 @@ export function ContextSidebar({
   alarm,
   lock,
   cover,
-  calendarAgenda,
   weatherConfig,
   onToggleMicroWidget,
   onSetMicroSliderValue,
@@ -445,13 +441,11 @@ export function ContextSidebar({
           related: actions.controlVacuumRelatedEntity,
         },
         vacuumAreas,
-        calendarAgenda,
         weather,
         weatherConfig,
-        calendarWasteTypes: activeDevice.type === 'calendar'
-          ? parseWasteTypeStyles(resolveEntityStateById(haStates, activeDevice.calendarEntityId ?? '')?.rawAttributes?.[WASTE_TYPES_ATTRIBUTE])
-          : undefined,
-        onConfigureWaste: onNavigateMicroWidgetPage ? () => onNavigateMicroWidgetPage(WASTE_ROUTES.calendar) : undefined,
+        onOpenCalendar: onNavigateMicroWidgetPage ? () => onNavigateMicroWidgetPage(CALENDAR_ROUTE) : undefined,
+        onOpenWaste: onNavigateMicroWidgetPage ? () => onNavigateMicroWidgetPage(WASTE_ROUTES.sheet) : undefined,
+        onOpenIrrigation: onNavigateMicroWidgetPage ? () => onNavigateMicroWidgetPage(FUNCTION_ROUTES.irrigation) : undefined,
         onOpenSecurity: onNavigateMicroWidgetPage ? () => onNavigateMicroWidgetPage(FUNCTION_ROUTES.security) : undefined,
         panelCommandsEnabled: commandsEnabled && !isEditMode,
         embedded: externalScrollContainer,

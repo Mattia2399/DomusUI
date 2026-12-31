@@ -13,7 +13,7 @@ export const NAVIGATION_BAR_STORAGE_KEY = 'ha.dashboard.navigationBar.v1';
 const CHANGE_EVENT = 'domus:navigation-bar-change';
 
 /** The entries that can stand between Dashboard and Profilo, in the order they are offered. */
-export const NAVIGATION_BAR_CANDIDATES: readonly ApplicationRouteId[] = ['rooms', 'casa', 'security', 'consumi', 'irrigation', 'automation'];
+export const NAVIGATION_BAR_CANDIDATES: readonly ApplicationRouteId[] = ['rooms', 'casa', 'security', 'consumi', 'irrigation', 'calendar', 'automation'];
 /** The recommended bar: Dashboard · Stanze · Casa · Profilo. */
 export const RECOMMENDED_NAVIGATION_BAR: readonly ApplicationRouteId[] = ['rooms', 'casa'];
 export const PHONE_BAR_MAX = 3;

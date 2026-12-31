@@ -13,6 +13,7 @@ export const SIDEBAR_PATH_ICON_KEYS = [
   'media',
   'cube',
   'irrigation',
+  'calendar',
 ] as const;
 
 export type SidebarQuickPathIconKey = (typeof SIDEBAR_PATH_ICON_KEYS)[number];
@@ -25,6 +26,7 @@ export const APPLICATION_ROUTE_IDS = [
   'security',
   'consumi',
   'irrigation',
+  'calendar',
 ] as const;
 
 export type ApplicationRouteId = (typeof APPLICATION_ROUTE_IDS)[number];
@@ -53,6 +55,7 @@ export const APPLICATION_ROUTE_REGISTRY: readonly ApplicationRouteDefinition[] =
   { id: 'consumi', label: 'Consumi', path: '/consumi', icon: 'chart' },
   // A function of Casa that can also stand in the bar (Impostazioni › Barra di navigazione).
   { id: 'irrigation', label: 'Irrigazione', path: '/irrigation', icon: 'irrigation' },
+  { id: 'calendar', label: 'Calendario', path: '/calendar', icon: 'calendar' },
 ] as const;
 
 const ROUTE_BY_ID = new Map(APPLICATION_ROUTE_REGISTRY.map((route) => [route.id, route] as const));

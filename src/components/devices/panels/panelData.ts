@@ -126,8 +126,15 @@ export function useSensorSeries(
     const now = Date.now();
     const read = async () => {
       if (period !== '24h' && !options.historyPeriods) {
-        const rows = parseStatistics(await callApi(statisticsQuery(entityId, period, now), { reportError: false }), entityId);
-        if (alive) setSeries((current) => ({ ...current, rows, loading: false, statisticsMissing: rows.length === 0 }));
+        const payload = await callApi(statisticsQuery(entityId, period, now), { reportError: false });
+        if (!alive) return;
+        // No answer at all (refused or lost) says nothing about the recorder: the periods stay.
+        if (payload === null || payload === undefined) {
+          setSeries((current) => ({ ...current, rows: [], loading: false }));
+          return;
+        }
+        const rows = parseStatistics(payload, entityId);
+        setSeries((current) => ({ ...current, rows, loading: false, statisticsMissing: rows.length === 0 }));
         return;
       }
       const historyDays = period === '7d' ? 7 : 1;

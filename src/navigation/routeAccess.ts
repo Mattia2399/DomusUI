@@ -40,6 +40,8 @@ export const ROUTE_ACCESS_RULES: readonly RouteRule[] = [
   { path: '/rooms', subpaths: true, access: needs('rooms.view') },
   // Casa, as the Dashboard: it shows only the rows of what the account may open.
   { path: '/casa', access: needs('dashboard.view') },
+  // The same events as the calendar card of the Dashboard.
+  { path: '/calendar', access: needs('dashboard.view') },
   { path: '/security', subpaths: true, access: needs('security.view') },
   { path: '/security/settings', access: needs('security.manage') },
   { path: '/security/codes', access: needs('security.manage') },
@@ -58,6 +60,8 @@ export const ROUTE_ACCESS_RULES: readonly RouteRule[] = [
   { path: '/settings/about', access: needs('profile.manage') },
   { path: PROFILE_ROUTE, subpaths: true, access: needs('profile.manage') },
   { path: '/settings/dashboard', access: needs('dashboard.edit') },
+  // Funzioni: each one is listed to those who may set it up.
+  { path: '/settings/functions', access: needsAny('security.manage', 'climate.manage', 'energy.manage', 'irrigation.manage', 'waste.manage') },
   { path: '/settings/climate', access: needs('climate.view') },
   { path: '/settings/floors', subpaths: true, access: needs('house.manage') },
   { path: '/settings/access', subpaths: true, access: needs('people.view') },

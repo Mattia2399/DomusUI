@@ -1,6 +1,7 @@
 import type { AccessCapability } from '../../security/accessControl';
 import { canOpenRoute } from '../../navigation/routeAccess';
 import {
+  CalendarDays,
   HelpCircle,
   Home,
   LayoutGrid,
@@ -39,6 +40,7 @@ const DASHBOARD_NAVIGATION_TRANSLATION_KEYS: Record<ApplicationRouteId, Translat
   security: 'navigation.security',
   consumi: 'navigation.consumption',
   irrigation: 'navigation.irrigation',
+  calendar: 'navigation.calendar',
 };
 
 const DASHBOARD_NAVIGATION_ICONS: Record<SidebarQuickPathIconKey, DomusFunctionLook['icon']> = {
@@ -56,6 +58,7 @@ const DASHBOARD_NAVIGATION_ICONS: Record<SidebarQuickPathIconKey, DomusFunctionL
   media: Music2,
   cube: functionLookOf('casa').icon,
   irrigation: functionLookOf('irrigation').icon,
+  calendar: CalendarDays,
 };
 
 export function normalizeDashboardNavigationPath(path: string) {

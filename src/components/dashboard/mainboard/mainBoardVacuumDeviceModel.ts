@@ -1,3 +1,4 @@
+import type { HaArea } from '../../../hooks/useHaLiveConnection';
 import {
   type Widget,
 } from '../../../types/dashboardModels';
@@ -15,6 +16,8 @@ import {
 } from './mainBoardValueUtils';
 import {
   buildVacuumRelatedEntity,
+  parseVacuumMappedAreas,
+  type VacuumMappedArea,
   type VacuumRelatedEntityInfo,
   buildVacuumDeviceSnapshot,
   type VacuumDeviceInfo,
@@ -211,4 +214,114 @@ export function resolveVacuumCapabilities(entity: MockEntityState | undefined) {
 export function isDemoVacuumEntity(entityId: string | undefined) {
   const value = (entityId ?? '').trim().toLowerCase();
   return value === 'vacuum.demo_robot' || value.startsWith('vacuum.demo_');
+}
+
+/** Projects the selected device into the Dashboard panel's data. */
+export function resolveDashboardVacuumPanel({
+  activeWidget, haAreas, haDeviceRegistry, haEntityRegistry, haStatesForUi, haUrl,
+}: {
+  activeWidget: Widget | undefined;
+  haAreas: readonly Pick<HaArea, 'area_id' | 'name'>[];
+  haDeviceRegistry: HaDeviceRegistryEntry[];
+  haEntityRegistry: HaEntityRegistryEntry[];
+  haStatesForUi: MockEntityStateMap;
+  haUrl: string;
+}) {
+  if (activeWidget?.kind !== 'vacuum') {
+    return {
+      name: 'Robot aspirapolvere',
+      state: 'unknown',
+      status: translateVacuumState('unknown'),
+      batteryLevel: undefined as number | undefined,
+      cleanedArea: undefined as number | undefined,
+      cleanedAreaUnit: undefined as string | undefined,
+      cleaningMinutes: undefined as number | undefined,
+      fanSpeed: undefined as string | undefined,
+      fanSpeedList: [] as string[],
+      mapUrl: undefined as string | undefined,
+      supportedFeatures: undefined as number | undefined,
+      supportsStart: false,
+      supportsPause: false,
+      supportsStop: false,
+      supportsReturnToBase: false,
+      supportsLocate: false,
+      supportsCleanSpot: false,
+      supportsCleanArea: false,
+      supportsFanSpeed: false,
+      supportsMap: false,
+      supportsSendCommand: false,
+      deviceInfo: undefined as VacuumDeviceInfo | undefined,
+      relatedEntities: [] as VacuumRelatedEntityInfo[],
+      areaOptions: [] as VacuumMappedArea[],
+      rawAttributes: undefined as Record<string, unknown> | undefined,
+    };
+  }
+
+  const deviceContext = buildVacuumDeviceContext({
+    vacuumEntityId: activeWidget.entityId,
+    haStates: haStatesForUi,
+    entityRegistry: haEntityRegistry,
+    deviceRegistry: haDeviceRegistry,
+    haUrl,
+  });
+  const liveEntity = deviceContext.mainEntity;
+  const sourceAttributes = liveEntity?.rawAttributes;
+  const normalizedState = normalizeVacuumState(
+    toTrimmedString(liveEntity?.state) ??
+      toTrimmedString(liveEntity?.stateLabel) ??
+      activeWidget.status,
+  );
+  const statusText = normalizedState === 'error'
+    ? toTrimmedString(sourceAttributes?.error_description) ??
+      toTrimmedString(sourceAttributes?.error) ??
+      translateVacuumState(normalizedState)
+    : translateVacuumState(normalizedState);
+  const fanSpeed =
+    toTrimmedString(sourceAttributes?.fan_speed) ??
+    toTrimmedString(sourceAttributes?.fan_mode);
+  const fanSpeedListSource =
+    Array.isArray(sourceAttributes?.fan_speed_list)
+      ? sourceAttributes.fan_speed_list
+      : Array.isArray(sourceAttributes?.fan_speeds)
+        ? sourceAttributes.fan_speeds
+        : Array.isArray(sourceAttributes?.fan_modes)
+          ? sourceAttributes.fan_modes
+          : [];
+  const fanSpeedList = fanSpeedListSource.filter(
+    (entry): entry is string => typeof entry === 'string' && entry.trim().length > 0,
+  );
+  const capabilities = resolveVacuumCapabilities(liveEntity);
+  const areaNameMap = new Map(haAreas.map((area) => [area.area_id, area.name]));
+  const areaOptions = parseVacuumMappedAreas(deviceContext.registryOptions, areaNameMap);
+
+  return {
+    name:
+      activeWidget.title ||
+      toTrimmedString(sourceAttributes?.friendly_name) ||
+      'Robot aspirapolvere',
+    state: normalizedState,
+    status: statusText,
+    batteryLevel: deviceContext.snapshot.batteryLevel,
+    cleanedArea: deviceContext.snapshot.cleanedArea,
+    cleanedAreaUnit: deviceContext.snapshot.cleanedAreaUnit,
+    cleaningMinutes: deviceContext.snapshot.cleaningMinutes,
+    fanSpeed,
+    fanSpeedList,
+    mapUrl: deviceContext.snapshot.mapUrl,
+    supportedFeatures: capabilities.supportedFeatures,
+    supportsStart: capabilities.supportsStart,
+    supportsPause: capabilities.supportsPause,
+    supportsStop: capabilities.supportsStop,
+    supportsReturnToBase: capabilities.supportsReturnHome,
+    supportsLocate: capabilities.supportsLocate,
+    supportsCleanSpot: capabilities.supportsCleanSpot,
+    supportsCleanArea: capabilities.supportsCleanArea,
+    supportsFanSpeed: capabilities.supportsFanSpeed,
+    supportsMap: capabilities.supportsMap,
+    supportsSendCommand: capabilities.supportsSendCommand,
+    deviceInfo: deviceContext.deviceInfo,
+    relatedEntities: deviceContext.relatedEntities,
+    areaOptions,
+    rawAttributes: sourceAttributes,
+  };
 }

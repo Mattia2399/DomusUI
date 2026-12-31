@@ -190,6 +190,18 @@ export function DemoHomeProvider({ children }: { children: ReactNode }) {
         mediaPosition: Math.round((home.mediaProgress / 100) * MEDIA_DURATION_SECONDS),
         mediaPositionUpdatedAt: 0,
         imageUrl: MEDIA_ARTWORK,
+        // What the shared media card reads (devices/model/media.ts).
+        supportedFeatures: 16_831,
+        rawAttributes: {
+          friendly_name: demo.titles.media,
+          media_title: 'Blue Hour',
+          media_artist: demo.mediaArtist,
+          entity_picture: MEDIA_ARTWORK,
+          media_duration: MEDIA_DURATION_SECONDS,
+          media_position: Math.round((home.mediaProgress / 100) * MEDIA_DURATION_SECONDS),
+          volume_level: 0.42,
+          supported_features: 16_831,
+        },
       },
       cover: {
         state: home.coverPosition <= 0 ? 'closed' : 'open',
@@ -201,7 +213,11 @@ export function DemoHomeProvider({ children }: { children: ReactNode }) {
         },
       },
       sensor: STATIC_ENTITIES.sensor,
-      vacuum: { ...STATIC_ENTITIES.vacuum, stateLabel: demo.vacuumDocked },
+      vacuum: {
+        ...STATIC_ENTITIES.vacuum,
+        stateLabel: demo.vacuumDocked,
+        rawAttributes: { friendly_name: demo.titles.vacuum, battery_level: 100, cleaned_area: 48, cleaning_time: 52 },
+      },
     };
 
     return {

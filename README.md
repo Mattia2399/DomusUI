@@ -17,17 +17,17 @@ Domus UI replaces the default Home Assistant dashboard with an interface built a
 
 **Now in the official HACS store.** Search for *Domus UI* in HACS, no custom repository needed.
 
-## What's new in 1.6.0
+## What's new in 1.6.2
 
-- A new navigation: **Dashboard · Rooms · House · Profile**, the same on every device.
-- **House**, a new page with every house function, what needs attention, and what you can still add.
-- New **Rooms**, **Security**, **Profile**, and **Settings** pages.
-- **People and access**: Domus roles on top of Home Assistant users, with navigation that follows each role.
-- **Personal devices and notifications**, and waste reminders sent to people instead of technical targets.
-- **Wall tablets**: optional kiosk mode, screensaver, and charging control.
-- Safer irrigation, and a reset made on another device now asks before reloading.
+- A new **Dashboard**: one arrangement for every screen, new cards, a simpler Edit, and **card groups** in place of Stacks.
+- **Device panels** redesigned: thermostat, music, cameras, people, alarm, calendar, and sensors with the chart that fits what they measure.
+- **Climate** and **Energy**, both in beta, each with a guided setup.
+- A new **Calendar** page with day, week, and month.
+- **One bell** for what needs attention and past notifications, on every page.
+- **Settings › Functions**: what is set up, what is not, and how to start again.
+- Back stays inside Domus UI, and pages can be bookmarked.
 
-The full list of changes since 1.5.0 is in the [1.6.0 release notes](https://github.com/Mattia2399/DomusUI/releases/tag/v1.6.0).
+**Updating from 1.6.0?** Read [Before you update](CHANGELOG.md#162---2026-12-31). The full list is in the [changelog](CHANGELOG.md).
 
 ## A tour of Domus UI
 
@@ -101,7 +101,7 @@ Light and dark themes with accent colours, touch-friendly controls, and the inte
 
 | Area | Status | Notes |
 | --- | --- | --- |
-| Dashboard and edit mode | Available | Saved Stacks stay visible but are read-only; they will return as Groups |
+| Dashboard and edit mode | Available | Card groups replace the old Stacks |
 | Rooms | Available | Floors, rooms, scenes, and devices from Home Assistant |
 | House | Available | Functions, attention, and what you can add |
 | Security | Available | Not a replacement for a certified security system |
@@ -111,8 +111,9 @@ Light and dark themes with accent colours, touch-friendly controls, and the inte
 | Calendar | Available | Domus calendar plus Home Assistant calendar entities |
 | Kiosk, screensaver, charging | Available | Per device, off until configured |
 | Irrigation | Beta | Validate on your hardware before unattended use |
-| Consumption (Energy, Water, Gas) | Coming soon | Presented in House; saved configuration is kept |
-| Climate | Coming soon | Presented in House; saved configuration is kept |
+| Energy | Beta | Reads Home Assistant only; no commands to inverters, batteries, or chargers |
+| Water and Gas | Coming soon | Presented in House |
+| Climate | Beta | Not yet tested by us on a real thermostat: start with "Only show" or one room you can watch, and [tell us how it goes](https://github.com/Mattia2399/DomusUI/issues/new?template=bug_report.yml) |
 | Automations | Coming soon | The editor arrives with a future update |
 | Domus 3D, Utility Room, Pool & Spa | Planned | |
 
@@ -131,18 +132,17 @@ Domus UI is in the default HACS store.
 1. In Home Assistant, open **HACS** and search for **Domus UI**, or use the button above.
 2. Download it and restart Home Assistant from **Settings -> System -> Restart**.
 3. Go to **Settings -> Devices & services -> Add integration**, search for **Domus UI**, and confirm.
-4. Open **Domus UI** from the sidebar and follow the first-run guide. You can start with the Demo home and connect your own when you are ready.
+4. Open **Domus UI** from the sidebar and follow the first-run guide: it reads your home from Home Assistant. To look around first, try the [Demo](https://domusui.pages.dev/demo/) on the website.
 
-Requirements: Home Assistant 2025.1.0 or newer, HACS, and an Owner or Administrator account to install it. No `configuration.yaml` changes, tokens, or files to copy.
+Requirements: Home Assistant 2025.12 or newer, HACS, and an Owner or Administrator account to install it. No `configuration.yaml` changes, tokens, or files to copy.
 
-Updating from 1.5.0: make a Home Assistant backup first, then update from HACS and restart. See the [installation guide](docs/installation-beta.md) and [updates and rollback](docs/update-and-rollback.md).
+Updating: make a Home Assistant backup and a Domus UI Dashboard backup first, then update from HACS and restart. See the [installation guide](docs/installation-beta.md) and [updates and rollback](docs/update-and-rollback.md).
 
 > **Domus UI does not appear under Add integration?** Restart Home Assistant after downloading. If you had added the repository by hand as *Dashboard*, remove it and install Domus UI from the HACS store. See [troubleshooting](docs/installation-beta.md#domus-ui-does-not-appear-in-the-integrations-list).
 
 ## Security and privacy
 
 - Tokens, PINs, alarm and lock codes, and passkeys are never saved in layouts, backups, or synchronization.
-- The Demo home and your real home use separate storage.
 - Only Owners and Administrators can change the structure of the home, and a failed check denies the change.
 - Home Assistant performs the final authorization of every command.
 - Device confirmation with WebAuthn is a local safeguard, not a certified second factor.

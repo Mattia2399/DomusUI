@@ -11,6 +11,7 @@ import {
   CloudRain,
   DoorClosed,
   DoorOpen,
+  Fence,
   Droplet,
   Droplets,
   Euro,
@@ -40,7 +41,9 @@ import { useSensorFamilyTranslations, type SensorFamilyTranslator as DevicesTran
 import { useI18n } from '../../../i18n/I18nProvider';
 import type { MockEntityState } from '../../../types/ha';
 import { entityChangedAt, seriesStats, sparkline, type SeriesPoint } from '../model/sensor';
-import { isRoomTemperature } from '../model/roomAir';
+import { classOfKind, humidityBand, isQuietBattery, resolveSensorKind, sensorKindsOf, type SensorKind } from '../model/sensorKind';
+import { kindLimitsOf, TEMPERATURE_KIND_SPECS, type TemperatureKind } from '../model/temperatureKind';
+import { useChosenSensorKind } from './sensorKindStore';
 import type { StateChange } from '../model/security';
 import {
   airBand,
@@ -517,6 +520,8 @@ type Context = {
   now: number;
   dt: DevicesTranslator;
   locale: string;
+  /** What the sensor measures (sensorKind.ts); null for a family without types. */
+  kind: SensorKind | null;
 };
 
 const DAY_AXIS = (dt: DevicesTranslator) => ['0:00', '6:00', '12:00', '18:00', dt('ssNow')];
@@ -544,18 +549,20 @@ function trendWord(c: Context) {
   return change > 0 ? c.dt('trendRising') : c.dt('trendFalling');
 }
 
-function measureFace(c: Context, icon: LucideIcon): Face {
+/** A plain number with its line of the day; `tinted` keeps the colour of its family (a boiler stays orange). */
+function measureFace(c: Context, icon: LucideIcon, tinted = false): Face {
   const { model, dt, locale, alert } = c;
   const r = reading(model, locale);
   const sound = model.deviceClass === 'sound_pressure' && model.value !== null;
   const word = sound ? dt(model.value! < 40 ? 'ssQuiet' : model.value! < T.measure.loud ? 'ssNormal' : 'ssNoisy') : '';
   const trend = trendWord(c);
   const look = lookOf(model);
-  const color = alert ? ORANGE : look?.color ?? GREY;
+  const color = alert || tinted ? ORANGE : look?.color ?? GREY;
   const stats = statsLine(c);
   return {
     icon,
-    tint: alert ? 'amber' : look?.tint ?? null,
+    tint: alert || tinted ? 'amber' : look?.tint ?? null,
+
     mini: word ? `${r.text} · ${lower(word, locale)}` : trend ? `${r.text} · ${trend}` : r.text,
     status: word || upper(trend, locale) || dt('ssStable'),
     body: (
@@ -577,6 +584,9 @@ function measureFace(c: Context, icon: LucideIcon): Face {
 function temperatureFace(c: Context): Face {
   const { model, dt, locale, alert } = c;
   if (model.value === null || model.deviceClass === 'temperature_delta') return measureFace(c, Thermometer);
+  // A freezer, a boiler or the outside: its own normal and its own advice, not the comfort of a room.
+  if (c.kind !== 'room' && c.kind !== null) return kindTemperatureFace(c, c.kind as Exclude<TemperatureKind, 'room'>);
+
   const r = reading(model, locale, 1);
   const celsius = toCelsius(model.value, model.unit);
   const word = dt(
@@ -643,13 +653,104 @@ function temperatureFace(c: Context): Face {
   };
 }
 
+type KindWords = Partial<Record<'hot' | 'cold', [DevicesTranslationKey, DevicesTranslationKey]>>;
+const KIND_WORDS: Record<Exclude<TemperatureKind, 'room'>, KindWords> = {
+  freezer: { hot: ['ssFreezerWarm', 'ssFreezerWarmTip'] },
+  fridge: { hot: ['ssFridgeWarm', 'ssFridgeWarmTip'], cold: ['ssFridgeIce', 'ssFridgeIceTip'] },
+  hotWater: { hot: ['ssWaterTooHot', 'ssWaterTooHotTip'], cold: ['ssWaterLukewarm', 'ssWaterLukewarmTip'] },
+  outdoor: { hot: ['ssHeatStrong', 'ssHeatStrongTip'], cold: ['ssFrost', 'ssFrostTip'] },
+  pool: { hot: ['ssPoolWarm', 'ssPoolWarmTip'], cold: ['ssPoolCold', 'ssPoolColdTip'] },
+  other: {},
+};
+
+/** The word and the advice of a temperature that is too warm or too cold for its kind. */
+export function temperatureKindWords(kind: Exclude<TemperatureKind, 'room'>, reason: string) {
+  const words = reason === 'hot' || reason === 'cold' ? KIND_WORDS[kind][reason] : undefined;
+  return words ? { title: words[0], tip: words[1] } : null;
+}
+
+/** A temperature that is not a room: the bar of its kind with its normal band, its words, no comfort. */
+function kindTemperatureFace(c: Context, kind: Exclude<TemperatureKind, 'room'>): Face {
+  const { model, dt, locale, alert } = c;
+  const spec = TEMPERATURE_KIND_SPECS[kind];
+  const value = model.value!;
+  const r = reading(model, locale, 1);
+  const fahrenheit = model.unit.includes('F');
+  const toUnit = (celsius: number) => (fahrenheit ? (celsius * 9) / 5 + 32 : celsius);
+  const stats = seriesStats(c.history);
+  const [lo, hi] = spec.scale
+    ? [toUnit(spec.scale[0]), toUnit(spec.scale[1])]
+    : [Math.min(stats?.min ?? value, value), Math.max(stats?.max ?? value, value)];
+  const span = hi - lo;
+  const at = span < 0.1 ? 0.5 : (value - lo) / span;
+  const zone: [number, number] | undefined = spec.normal && span >= 0.1
+    ? [
+      Math.max(0, Math.min(100, ((toUnit(spec.normal[0]) - lo) / span) * 100)),
+      Math.max(0, Math.min(100, ((toUnit(spec.normal[1]) - lo) / span) * 100)),
+    ]
+    : undefined;
+  const change = changeOver(c.history, 3, c.now);
+  const Arrow = change > 0 ? ArrowUpRight : ArrowDownRight;
+  const arrow = Math.abs(change) >= 0.2 ? (
+    <span className="inline-flex items-center gap-0.5">
+      <Arrow size={13} strokeWidth={2.6} aria-hidden="true" />
+      {`${change > 0 ? '+' : '−'}${number(Math.abs(change), locale, 1)}°`}
+    </span>
+  ) : undefined;
+  const words = alert ? temperatureKindWords(kind, alert.reason) : null;
+  const cool = kind === 'freezer' || kind === 'fridge';
+  const color = alert?.reason === 'cold' ? BLUE : alert ? ORANGE : cool ? BLUE : kind === 'pool' ? '#5AC8FA' : ORANGE;
+  const trend = trendWord(c);
+  const word = words ? dt(words.title) : spec.normal ? dt('ssKindNormal') : upper(trend, locale) || dt('ssStable');
+  const degrees = (v: number) => `${number(v, locale, Math.abs(v) >= 10 || Number.isInteger(v) ? 0 : 1)}°`;
+  const middle = dt(spec.normal ? 'ssKindBand' : 'ssKindToday');
+  const ends = [degrees(lo), middle, degrees(hi)];
+  const scale = (
+    <span className="dv-ss-scale">
+      <Track at={at} zone={zone} color={color} />
+      <span className="dv-ss-lab">
+        {ends.map((end, index) => <span key={index}>{end}</span>)}
+      </span>
+    </span>
+  );
+  return {
+    icon: Thermometer,
+    tint: alert ? null : cool ? 'blue' : kind === 'pool' ? 'cyan' : 'amber',
+    fill: alert?.reason === 'hot' ? FILLS.hot : alert?.reason === 'cold' ? FILLS.blue : null,
+    mini: `${r.text} · ${lower(word, locale)}`,
+    status: word,
+    statusWraps: Boolean(words),
+    body: (
+      <>
+        <Big value={r.value} unit={r.unit} aside={arrow} />
+        {scale}
+      </>
+    ),
+    title: `${model.name} · ${r.text}`,
+    expandedStatus: words ? dt(words.tip) : statsLine(c, 1),
+    expandedBody: <Chart points={c.history} color={color} band={spec.normal ? [toUnit(spec.normal[0]), toUnit(spec.normal[1])] : undefined} axis={DAY_AXIS(dt)} />,
+    short: {
+      value: <Big value={r.value} unit={r.unit} aside={arrow} />,
+      line: <Track at={at} zone={zone} color={color} />,
+      ends,
+    },
+  };
+}
+
 function humidityFace(c: Context): Face {
   const { model, dt, locale, alert } = c;
-  if (model.value === null || model.unit !== '%') return measureFace(c, Droplet);
+  if (model.value === null || model.unit !== '%' || c.kind === 'outdoor' || c.kind === 'other') return measureFace(c, Droplet);
   const r = reading(model, locale, 0);
-  const [a, b] = T.humidity.ideal;
+  const soil = c.kind === 'soil';
+  const room = !soil && c.kind !== 'bath';
+  const [a, b] = humidityBand(c.kind);
   const v = model.value;
-  const word = dt(v <= T.humidity.dry ? 'ssHumDry' : v < a ? 'ssHumLow' : v <= b ? 'ssHumIdeal' : v < T.humidity.humid ? 'ssHumHigh' : 'ssHumHumid');
+  const word = dt(
+    soil ? (v < a ? 'ssSoilDry' : v > b ? 'ssSoilWet' : 'ssKindNormal')
+      : !room ? (v <= a ? 'ssHumDry' : v >= b ? 'ssHumHumid' : 'ssKindNormal')
+        : v <= T.humidity.dry ? 'ssHumDry' : v < a ? 'ssHumLow' : v <= b ? 'ssHumIdeal' : v < T.humidity.humid ? 'ssHumHigh' : 'ssHumHumid',
+  );
+  const bandWord = room ? dt('ssIdealBand', { band: `${a}–${b}%` }) : `${dt('ssKindBand')} ${a}–${b}%`;
   const humid = alert?.reason === 'humid';
   const change = changeOver(c.history, 6, c.now);
   const sixHours = Math.abs(change) < 3 ? 'ssStable6h' : change > 0 ? 'ssRising6h' : 'ssFalling6h';
@@ -669,19 +770,19 @@ function humidityFace(c: Context): Face {
           </span>
           <span className="dv-ss-lab">
             <span>0%</span>
-            <span>{dt('ssIdealBand', { band: `${a}–${b}%` })}</span>
+            <span>{bandWord}</span>
             <span>100%</span>
           </span>
         </span>
       </>
     ),
     title: `${model.name} · ${r.text}`,
-    expandedStatus: humid ? dt('ssHumidTip') : alert?.reason === 'dry' ? dt('ssDryTip') : dt(sixHours),
+    expandedStatus: humid ? dt('ssHumidTip') : alert?.reason === 'dry' ? dt(soil ? 'ssSoilDryTip' : 'ssDryTip') : dt(sixHours),
     expandedBody: <Chart points={c.history} color={humid ? BLUE : '#5AC8FA'} band={[a, b]} axis={DAY_AXIS(dt)} />,
     short: {
       value: <Big value={r.value} unit="%" color={humid ? '#64D2FF' : undefined} />,
       line: <Track at={v / 100} zone={[a, b]} color={humid ? BLUE : '#5AC8FA'} />,
-      ends: ['0%', dt('ssIdealBand', { band: `${a}–${b}%` }), '100%'],
+      ends: ['0%', bandWord, '100%'],
     },
   };
 }
@@ -741,9 +842,51 @@ function airFace(c: Context): Face {
   };
 }
 
+/** Below it an appliance is only waiting, and the panels are still. */
+const POWER_ON_KW = 0.01;
+
+/** The power of an appliance or of the solar panels: whether it works and how much, with no limit of the meter. */
+function ownPowerFace(c: Context): Face {
+  const { model, dt, locale } = c;
+  const kw = toKw(model.value!, model.unit);
+  const on = Math.abs(kw) > POWER_ON_KW;
+  const solar = c.kind === 'solar';
+  const small = Math.abs(kw) < 1;
+  const value = small ? number(kw * 1000, locale, 0) : number(kw, locale, Math.abs(kw) < 10 ? 1 : 0);
+  const unit = small ? 'W' : 'kW';
+  const word = dt(solar ? (on ? 'ssSunOn' : 'ssSunOff') : on ? 'ssUseOn' : 'ssUseOff');
+  const points = c.history.map((point) => ({ t: point.t, v: toKw(point.v, model.unit) }));
+  const kwh = energySince(points, startOfDay(c.now), c.now);
+  const today = kwh !== null ? dt('ssTodayCap', { value: `${number(kwh, locale, kwh < 10 ? 1 : 0)} kWh` }) : '';
+  const big = <Big value={value} unit={unit} />;
+  const bars = hourlyMeans(points, c.now);
+  return {
+    icon: solar ? Sun : Zap,
+    tint: null,
+    mini: `${value} ${unit} · ${lower(word, locale)}`,
+    status: word,
+    body: (
+      <>
+        {big}
+        <Spark points={c.history} color={YELLOW} />
+      </>
+    ),
+    title: `${model.name} · ${value} ${unit}`,
+    expandedStatus: today || word,
+    expandedBody: (
+      <span className="flex flex-col gap-1">
+        <Bars values={bars} height={56} color="rgba(255, 214, 10, 0.8)" />
+        <Axis labels={DAY_AXIS(dt)} />
+      </span>
+    ),
+    short: { value: big, line: <Spark points={c.history} color={YELLOW} />, right: <DayBars values={bars} color="rgba(255, 214, 10, 0.8)" axis={DAY_AXIS(dt)} /> },
+  };
+}
+
 function energyFace(c: Context): Face {
   const { model, dt, locale, alert } = c;
-  if (model.value === null || !isMeteredPower(model.deviceClass, model.unit)) return measureFace(c, Zap);
+  if (model.value === null || !isMeteredPower(model.deviceClass, model.unit) || c.kind === 'other') return measureFace(c, Zap);
+  if (c.kind === 'appliance' || c.kind === 'solar') return ownPowerFace(c);
   const kw = toKw(model.value, model.unit);
   const kwText = number(kw, locale, kw < 10 ? 1 : 0);
   const meter = c.meterKw;
@@ -816,7 +959,7 @@ function energyFace(c: Context): Face {
 
 function waterFace(c: Context): Face {
   const { model, dt, locale, alert } = c;
-  if (model.value === null || model.deviceClass === 'volume_storage') return measureFace(c, Droplets);
+  if (model.value === null || model.deviceClass === 'volume_storage' || c.kind === 'other') return measureFace(c, Droplets);
   const flow = model.deviceClass === 'volume_flow_rate';
   // A water meter in m³ reads in litres for the day.
   const litres = !flow && model.unit === 'm³' && model.deviceClass !== 'gas';
@@ -838,7 +981,7 @@ function waterFace(c: Context): Face {
     tint: leak ? 'amber' : 'blue',
     fill: leak ? FILLS.amber : null,
     mini: leak ? dt('ssFlowingFor', { time: since }) : flow ? r.text : today ? dt('ssToday', { value: today }) : r.text,
-    status: leak ? dt('ssLeakCap') : dt(flowing ? 'ssFlowNow' : 'ssFlowNone'),
+    status: leak ? dt('ssLeakCap') : dt(!flowing ? 'ssFlowNone' : c.kind === 'irrigation' ? 'ssIrrigating' : 'ssFlowNow'),
     // The body of a leak is short: its headline may take two lines.
     statusWraps: leak,
     body: leak ? (
@@ -880,15 +1023,21 @@ function waterFace(c: Context): Face {
 
 function batteryFace(c: Context): Face {
   const { model, dt, locale, alert } = c;
-  if (model.value === null) return measureFace(c, BatteryMedium);
+  if (model.value === null || c.kind === 'other') return measureFace(c, BatteryMedium);
+  if (c.kind === 'store') {
+    // The battery of the house goes up and down every day: what is left, never a battery to change.
+    const face = measureFace(c, BatteryMedium);
+    return { ...face, mini: `${number(model.value, locale, 0)}% · ${lower(dt('ssBattLeft'), locale)}`, status: dt('ssBattLeft') };
+  }
   const band = batteryBand(model.value);
-  const word = dt((['ssBattChange', 'ssBattDraining', 'ssBattHalf', 'ssBattFull'] as const)[band]);
+  const phone = c.kind === 'phone';
+  const word = dt(phone && band === 0 ? 'ssBattCharge' : (['ssBattChange', 'ssBattDraining', 'ssBattHalf', 'ssBattFull'] as const)[band]);
   const kind = typeof model.attributes.battery_type === 'string' ? model.attributes.battery_type : '';
   const all = houseBatteries(c.house);
   const list = (all.some((row) => row.entityId === model.entityId) ? all : [{ ...model, value: model.value } as unknown as SensorHouseRow, ...all]).filter(
     (row) => row.value !== null,
   );
-  const low = list.filter((row) => (row.value ?? 100) <= T.battery.low);
+  const low = list.filter((row) => (row.value ?? 100) <= T.battery.low && (row.entityId === model.entityId || !isQuietBattery(resolveSensorKind(row))));
   list.sort((a, b) => (low.length > 0 ? (a.value ?? 0) - (b.value ?? 0) : (b.value ?? 0) - (a.value ?? 0)));
   const lowest = Math.min(...list.map((row) => row.value ?? 100));
   // The W×3 names this battery on top: on the right, the others of the house.
@@ -896,7 +1045,7 @@ function batteryFace(c: Context): Face {
   return {
     icon: alert ? BatteryLow : BatteryMedium,
     tint: alert ? 'amber' : 'green',
-    mini: alert ? `${number(model.value, locale, 0)}% · ${dt('ssBattChangeLower')}` : `${number(model.value, locale, 0)}%`,
+    mini: alert ? `${number(model.value, locale, 0)}% · ${phone ? lower(word, locale) : dt('ssBattChangeLower')}` : `${number(model.value, locale, 0)}%`,
     status: alert && kind ? `${word} · ${kind}` : word,
     body: (
       <>
@@ -907,7 +1056,7 @@ function batteryFace(c: Context): Face {
       </>
     ),
     title: dt('ssBattHouse'),
-    expandedStatus: low.length > 0 ? dt('ssBattToChange', { count: low.length }) : dt('ssBattAllAbove', { pct: Math.floor(lowest / 10) * 10 }),
+    expandedStatus: phone && alert ? word : low.length > 0 ? dt('ssBattToChange', { count: low.length }) : dt('ssBattAllAbove', { pct: Math.floor(lowest / 10) * 10 }),
     expandedBody: (
       <Rows
         rows={list.slice(0, 3).map((row) => ({
@@ -977,6 +1126,7 @@ function weatherFace(c: Context): Face {
   const { model, dt, locale, alert } = c;
   const wind = model.deviceClass === 'wind_speed' || model.deviceClass === 'speed';
   const bearingOnly = model.deviceClass === 'wind_direction';
+  if (wind && c.kind === 'other') return measureFace(c, Wind);
   if (!wind && !bearingOnly) return measureFace(c, model.deviceClass.startsWith('precipitation') ? CloudRain : Gauge);
   const peers = sensorPeers(c.house, model.entityId, ['weather']);
   const direction = bearingOnly ? model.value : peers.find((row) => row.deviceClass === 'wind_direction')?.value ?? null;
@@ -1268,7 +1418,7 @@ function openingFace(c: Context): Face {
   const feminine = model.deviceClass === 'door' || model.deviceClass === 'window';
   const word = dt(open ? feminine ? 'ssOpenF' : 'ssOpenM' : feminine ? 'ssClosedF' : 'ssClosedM');
   const openWord = dt(feminine ? 'ssOpenF' : 'ssOpenM');
-  const icon = model.deviceClass === 'door' ? (open ? DoorOpen : DoorClosed) : model.deviceClass === 'garage_door' ? Warehouse : Grid2x2;
+  const icon = model.deviceClass === 'door' ? (open ? DoorOpen : DoorClosed) : model.deviceClass === 'garage_door' ? Warehouse : model.deviceClass === 'gate' ? Fence : Grid2x2;
   const since = model.changedAt !== null ? duration(c.now - model.changedAt, dt) : null;
   const midnight = startOfDay(c.now);
   const changes = c.changes.length > 0 ? c.changes : model.changedAt !== null ? [{ t: model.changedAt, state: open ? 'on' : 'off' }] : [];
@@ -1387,8 +1537,8 @@ function safetyFace(c: Context): Face {
   const list = detectors.some((row) => row.entityId === model.entityId) ? detectors : [{ ...model, state: model.state.toLowerCase() } as unknown as SensorHouseRow, ...detectors];
   const ringing = list.filter((row) => row.state === 'on');
   const since = model.changedAt !== null ? upper(dt('ssSince', { time: duration(c.now - model.changedAt, dt) }), locale) : '';
-  const wordOf = (row: Pick<SensorHouseRow, 'deviceClass' | 'state'>) => {
-    const [on, off] = SAFETY_WORDS[row.deviceClass] ?? SAFETY_WORDS.safety;
+  const wordOf = (row: Pick<SensorHouseRow, 'entityId' | 'deviceClass' | 'state'>) => {
+    const [on, off] = SAFETY_WORDS[row.entityId === model.entityId ? model.deviceClass : row.deviceClass] ?? SAFETY_WORDS.safety;
     return dt(row.state === 'on' ? on : off);
   };
   return {
@@ -1511,14 +1661,18 @@ const FACES: Record<SensorFamily, (c: Context) => Face> = {
   device: deviceFace,
 };
 
-/** What the card reads of a sensor: its alert and its words, for the panel to say the same. */
-export function describeFamilySensor(
-  model: FamilySensorModel,
-  options: { history: SeriesPoint[]; changes: StateChange[]; house: SensorHouse | null; meterKw?: number; now: number; dt: DevicesTranslator; locale: string },
-) {
-  const { history, now, meterKw = T.energy.meterKw } = options;
-  const notRoom = model.family === 'temperature' && !isRoomTemperature({ name: model.name, value: model.value, unit: model.unit, history });
+type ReadOptions = { history: SeriesPoint[]; now: number; chosenKind?: SensorKind | null; meterKw?: number };
+
+/** A sensor with its type, read once for its face: its words, its icon and its alert. */
+function readSensor(given: FamilySensorModel, { history, now, chosenKind, meterKw }: ReadOptions) {
+  const friendly = given.attributes.friendly_name;
+  const kind = resolveSensorKind(
+    { ...given, friendlyName: typeof friendly === 'string' ? friendly : null, history, hasMeter: meterKw !== undefined },
+    chosenKind,
+  );
+  const model = { ...given, deviceClass: classOfKind(given.deviceClass, kind) };
   const prices = model.family === 'price' ? dayPrices(model.attributes, now) : null;
+  const meter = meterKw ?? T.energy.meterKw;
   const alert = model.available
     ? resolveSensorAlert({
       family: model.family,
@@ -1529,26 +1683,38 @@ export function describeFamilySensor(
       history,
       now,
       dayMean: prices ? prices.reduce((sum, value) => sum + value, 0) / prices.length : null,
-      meterKw,
-      notRoom,
+      meterKw: meter,
+      kindLimits: model.family === 'temperature' && kind ? kindLimitsOf(kind as TemperatureKind) : undefined,
+      kind,
     })
     : null;
-  // The panel of a boiler or a freezer says its number, with no word on comfort (punto 38); the card stays as it is.
-  const face = !model.available ? null
-    : notRoom && model.value !== null ? measureFace({ ...options, model, alert, meterKw }, Thermometer)
-      : FACES[model.family]({ ...options, model, alert, meterKw });
-  return { alert, face, reading: reading(model, options.locale, model.family === 'temperature' ? 1 : model.family === 'price' ? 2 : undefined) };
+  return { model, kind, alert, meterKw: meter };
+}
+
+/** What the card reads of a sensor: its alert and its words, for the panel to say the same. */
+export function describeFamilySensor(
+  given: FamilySensorModel,
+  options: {
+    history: SeriesPoint[]; changes: StateChange[]; house: SensorHouse | null; meterKw?: number; now: number; dt: DevicesTranslator; locale: string;
+    /** The type chosen in the edit mode of a card, if any. */
+    chosenKind?: SensorKind | null;
+  },
+) {
+  const { model, kind, alert, meterKw } = readSensor(given, options);
+  // The panel says what the card says: a freezer or a boiler with the words of its kind.
+  const face = !model.available ? null : FACES[model.family]({ ...options, model, alert, meterKw, kind });
+  return { alert, face, kind, reading: reading(model, options.locale, model.family === 'temperature' ? 1 : model.family === 'price' ? 2 : undefined) };
 }
 
 export function SensorFamilyCard({
-  model,
+  model: given,
   history = [],
   changes = [],
   format,
   editing = false,
   selected = false,
   hiddenItem = false,
-  meterKw = T.energy.meterKw,
+  meterKw: givenMeterKw,
   now: nowProp,
   onOpen,
   onSelect,
@@ -1557,22 +1723,10 @@ export function SensorFamilyCard({
   const { locale } = useI18n();
   const house = useSensorHouse();
   const now = nowProp ?? Date.now();
+  const chosenKind = useChosenSensorKind(sensorKindsOf(given).length > 0 ? given.entityId : null);
+  const { model, kind, alert, meterKw } = readSensor(given, { history, now, chosenKind, meterKw: givenMeterKw });
   const size = deviceCardSize(format);
-  const prices = model.family === 'price' ? dayPrices(model.attributes, now) : null;
-  const alert = model.available
-    ? resolveSensorAlert({
-      family: model.family,
-      deviceClass: model.deviceClass,
-      unit: model.unit,
-      value: model.value,
-      state: model.state,
-      history,
-      now,
-      dayMean: prices ? prices.reduce((sum, value) => sum + value, 0) / prices.length : null,
-      meterKw,
-    })
-    : null;
-  const face = model.available ? FACES[model.family]({ model, alert, history, changes, house, meterKw, now, dt, locale }) : null;
+  const face = model.available ? FACES[model.family]({ model, alert, history, changes, house, meterKw, now, dt, locale, kind }) : null;
   // The icon keeps the colour of its family when the face leaves it neutral, as on the cards of Stanze;
   // never over an alert, whose face chooses on purpose.
   const tint: Tint = face ? face.tint ?? (alert || face.fill ? null : lookOf(model)?.tint ?? null) : null;

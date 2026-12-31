@@ -25,6 +25,8 @@ export type GlassModalProps = {
   variant?: GlassModalVariant;
   closeLabel?: string;
   closeIcon?: React.ReactNode;
+  /** A control at the start of the head, before the title: the ‹ of a sheet that goes back a step. */
+  leading?: React.ReactNode;
   /** Mount inside an existing surface instead of the document body. */
   portalTarget?: HTMLElement | null;
   /** Called after the closing animation has left the DOM. */
@@ -118,6 +120,7 @@ export function GlassModal({
   variant = 'dialog',
   closeLabel,
   closeIcon,
+  leading,
   portalTarget,
   onExitComplete,
   onEnterComplete,
@@ -291,6 +294,7 @@ export function GlassModal({
                 headerClassName,
               )}
             >
+              {leading}
               {icon ? <span aria-hidden="true" className="flex shrink-0">{icon}</span> : null}
               {icon ? (
                 <div className="min-w-0 flex-1">

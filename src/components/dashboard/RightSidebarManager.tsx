@@ -84,7 +84,6 @@ import LazyLoadBoundary from '../common/LazyLoadBoundary';
 import { GlassSkeleton } from '../ui/GlassSkeleton';
 import { useI18n } from '../../i18n/I18nProvider';
 import { translateBuilderDetail } from '../../i18n/builderDetailCopy';
-import type { CalendarAgendaController } from '../../hooks/useCalendarAgenda';
 import { onceLoaded } from '../common/onceLoaded';
 
 const loadContextSidebar = onceLoaded(() =>
@@ -489,7 +488,6 @@ type RightSidebarManagerProps = {
     supportsStopTilt?: boolean;
     rawAttributes?: Record<string, unknown>;
   };
-  calendarAgenda: CalendarAgendaController;
   vacuumAreas?: VacuumMappedArea[];
   actions: ContextSidebarActions;
   onAuthorizeAlarmDeviceAuth?: (label: string) => Promise<boolean>;
@@ -579,7 +577,6 @@ export function RightSidebarManager({
   vacuum,
   lock,
   cover,
-  calendarAgenda,
   vacuumAreas = [],
   actions,
   onAuthorizeAlarmDeviceAuth,
@@ -836,7 +833,6 @@ export function RightSidebarManager({
         alarm={alarm}
         lock={lock}
         cover={cover}
-        calendarAgenda={calendarAgenda}
         weatherConfig={
           weatherConfig
             ? {
@@ -932,7 +928,6 @@ export function RightSidebarManager({
             alarm={alarm}
             lock={lock}
             cover={cover}
-            calendarAgenda={calendarAgenda}
             weatherConfig={
               weatherConfig
                 ? {

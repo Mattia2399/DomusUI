@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import clsx from 'clsx';
 import {
-  AirVent, BedDouble, Check, ChevronLeft, Clock, DoorOpen, Droplets, Eye, Fan, Flame, Hand, Heater, House, Leaf, MousePointerClick,
+  AirVent, BedDouble, Check, ChevronLeft, Clock, DoorOpen, Droplets, Eye, Fan, Flame, Hand, Heater, House, Info, Leaf, MousePointerClick,
   Plug, Plus, Snowflake, Sofa, Sparkles, Sun, Thermometer, UserRound, Wind, X,
 } from 'lucide-react';
 import { GlassButton } from '../../../components/ui/GlassButton';
@@ -443,6 +443,7 @@ export default function ClimateSetupWizard({ house, busy, onSave, onClose }: Cli
     text = s('cmd.text');
     content = (
       <div className="climate-setup-stack">
+        <p className="climate-setup-callout"><Info size={20} strokeWidth={2.2} aria-hidden="true" /><span>{s('cmd.beta')}</span></p>
         <GlassChoiceRows
           ariaLabel={title}
           options={(['watch', 'confirm'] as const).map((command) => ({ value: command, label: s(`cmd.${command}`), note: s(`cmd.${command}Note`), icon: command === 'watch' ? <Eye size={17} strokeWidth={2.2} /> : <MousePointerClick size={17} strokeWidth={2.2} /> }))}

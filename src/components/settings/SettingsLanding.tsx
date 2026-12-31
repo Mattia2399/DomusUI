@@ -9,6 +9,7 @@ import {
   Languages,
   Layers3,
   LayoutDashboard,
+  LayoutGrid,
   Link2,
   MonitorSmartphone,
   Palette,
@@ -48,6 +49,8 @@ export type SettingsLandingProps = {
   appearanceLabel: string;
   languageLabel: string;
   attentionLabel: string;
+  /** "2 configurate, 3 da configurare"; without it the functions are still being read. */
+  functionsLabel?: string;
   /** Domus has something to do (install, restart, reload): a dot on Aggiornamenti e diagnostica. */
   domusAlert?: string;
   canOpen: (route: string) => boolean;
@@ -55,8 +58,8 @@ export type SettingsLandingProps = {
   onSignOut?: () => void;
 };
 
-/** The 14 destinations of impostazioni.html; older detail routes remain addressable. */
-export function SettingsLanding({ account, connectionLabel, floorCount, roomCount, personCount, deviceCount, updateCount, version, appearanceLabel, languageLabel, attentionLabel, domusAlert, canOpen, onNavigate, onSignOut }: SettingsLandingProps) {
+/** The destinations of impostazioni.html and Funzioni (impostazioni-funzioni.html); older detail routes remain addressable. */
+export function SettingsLanding({ account, connectionLabel, floorCount, roomCount, personCount, deviceCount, updateCount, version, appearanceLabel, languageLabel, attentionLabel, functionsLabel, domusAlert, canOpen, onNavigate, onSignOut }: SettingsLandingProps) {
   const { t } = useI18n();
   const [avatarFailed, setAvatarFailed] = useState(false);
   const accountName = account?.name?.trim() || t('profile.fallback.name');
@@ -71,6 +74,7 @@ export function SettingsLanding({ account, connectionLabel, floorCount, roomCoun
   const groups: { id: string; caption: string; footer?: string; rows: LandingRow[] }[] = [
     {
       id: 'house', caption: t('settings.overview.house'), rows: [
+        { id: 'functions', route: '/settings/functions', title: t('casa.all.title'), note: functionsLabel ?? t('settings.functions.detail'), icon: LayoutGrid, tone: 'casa' },
         fromEntry('floors', Layers3, 'app', { note: roomCount > 0 ? floorCount > 0
           ? `${floorsLabel} · ${roomsLabel}`
           : roomsLabel : t('settings.overview.floorsEmpty') }),

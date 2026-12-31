@@ -1,3 +1,4 @@
+import { createDashboardContextActions } from './mainboard/dashboardContextActions';
 import { useLockAlarmCommands } from './mainboard/useLockAlarmCommands';
 import { useLockAlarmActivityController } from './mainboard/useLockAlarmActivityController';
 import { useLockAlarmPendingController } from './mainboard/useLockAlarmPendingController';
@@ -27,16 +28,11 @@ import {
 import {
   ALARM_CARD_MODE_KEYS,
 } from './mainboard/mainBoardAlarmModel';
+import { resolveDashboardCoverPanel } from './mainboard/mainBoardCoverModel';
+import { VACUUM_COMMAND_TTL_MS, normalizeVacuumState } from './mainboard/mainBoardVacuumModel';
 import {
-  buildFallbackCoverAttributes,
-  resolveCoverCapabilities,
-} from './mainboard/mainBoardCoverModel';
-import { VACUUM_COMMAND_TTL_MS, normalizeVacuumState, translateVacuumState } from './mainboard/mainBoardVacuumModel';
-import {
-  buildFallbackVacuumAttributes,
   buildVacuumDeviceContext,
-  resolveVacuumMapUrl,
-  resolveVacuumCapabilities,
+  resolveDashboardVacuumPanel,
   isDemoVacuumEntity,
   VACUUM_DEMO_MAP_URL,
 } from './mainboard/mainBoardVacuumDeviceModel';
@@ -95,16 +91,14 @@ import HomeAttentionCenter, { HomeAttentionBanner } from '../homeAttention/HomeA
 import type { HomeAttentionItem } from '../homeAttention/homeAttentionEngine';
 import {
   CLIMATE_LIVING_ROOM_MOCK_ENTITY_ID,
-  createLivingRoomClimateMock,
-  resolveMockClimateAction,
 } from './mainboard/mainBoardClimateMock';
-import { resolveClimateCapabilities } from './mainboard/mainBoardClimateModel';
+import { resolveDashboardClimatePanel } from './mainboard/mainBoardClimateModel';
+import { useClimateCommands, useClimateControllerState } from './mainboard/useClimateCommands';
+import { useCameraCommands, useCameraControllerState } from './mainboard/useCameraCommands';
 import {
-  resolveLightCapabilities,
+  resolveDashboardLightPanel,
 } from './mainboard/mainBoardLightModel';
 import {
-  CAMERA_PTZ_DIRECTION_VECTORS,
-  CAMERA_PTZ_SERVICE_CANDIDATES,
   buildCameraDeviceContext,
   extractCameraHistoryEntries,
   hasAnyCameraPtzButton,
@@ -112,12 +106,10 @@ import {
   normalizeCameraState,
   resolveCameraDerivedActivity,
   resolveCameraPreviewUrls,
-  resolveCameraPtzButtonPressSequence,
   resolveCameraPtzButtons,
   resolveCameraPtzServiceTarget,
   resolveCameraSupportsPtz,
   type CameraPtzButtonMap,
-  type CameraPtzServiceTarget,
   type HaServiceRegistry,
 } from './mainboard/mainBoardCameraModel';
 import {
@@ -135,16 +127,15 @@ import { useLightSwitchCommands } from './mainboard/useLightSwitchCommands';
 import { useFanCommands, useFanControllerState, enrichFanPending } from './mainboard/useFanCommands';
 import { DEMO_RELATED_STATES, DEMO_STOVE_ENTITY_ID, DEMO_STOVE_STATE } from '../../demo/demoRelatedFixtures';
 import { getSceneIconNode, SCENES_CATALOG } from '../widgets/ScenesCard';
+import { useSceneExecution } from './mainboard/useSceneExecution';
 import { PUSH_PAGE_ATTRIBUTE, routeDepth, usePagePushTransition } from '../ui/usePagePushTransition';
 import { resolveFanModel } from '../widgets/fanModel';
 import { useHumidifierCommands, useHumidifierControllerState, enrichHumidifierPending } from './mainboard/useHumidifierCommands';
 import { createCalendarStateMocks } from '../widgets/calendarMock';
-import { useCalendarAgenda } from '../../hooks/useCalendarAgenda';
 import { useCalendarCardAgendas } from '../../hooks/useCalendarCardAgendas';
-import { CALENDAR_UPCOMING_EVENTS_ATTRIBUTE, type CalendarAgendaEvent } from '../../services/calendarClient';
+import { CALENDAR_UPCOMING_EVENTS_ATTRIBUTE } from '../../services/calendarClient';
 import { resolveHumidifierModel } from '../widgets/humidifierModel';
 import {
-  CLIMATE_PENDING_TTL_MS,
   hasClimatePendingValues,
   hasCoverPendingValues,
   useClimateCoverPendingController,
@@ -168,19 +159,12 @@ import { createHomeAlarmMock, HOME_ALARM_MOCK_ENTITY_ID } from '../widgets/alarm
 import {
   createMediaPlayerStateMocks,
 } from '../widgets/mediaMock';
-import { createCoverStateMocks } from '../widgets/coverMock';
+import { useCoverCommands, useCoverControllerState } from './mainboard/useCoverCommands';
 import { createLockStateMocks } from '../widgets/lockMock';
 import {
   CAMERA_MAX_COMPAT_MOCK_ENTITY_ID,
-  createCameraStateMocks,
 } from '../widgets/cameraMock';
-import {
-  enrichVacuumEntity,
-  parseVacuumMappedAreas,
-  type VacuumDeviceInfo,
-  type VacuumMappedArea,
-  type VacuumRelatedEntityInfo,
-} from '../widgets/vacuumDeviceModel';
+import { enrichVacuumEntity } from '../widgets/vacuumDeviceModel';
 import {
   isCompactViewportNow,
   isDesktopViewportNow,
@@ -205,8 +189,6 @@ import type {
   CameraDeviceInfo,
   CameraHistoryEntry,
   CameraHistoryStatus,
-  CameraPtzDirection,
-  CameraRelatedEntityActionRequest,
   CameraRelatedEntityCategory,
   CameraRelatedEntityInfo,
 } from '../settings/deviceContextTypes';
@@ -237,7 +219,6 @@ import {
   type DashboardSection,
   type GridItem,
   type SceneKey,
-  type SceneRunState,
   type SectionKind,
   type Widget,
   type WidgetCatalogDestination,
@@ -259,6 +240,7 @@ import {
   saveDashboardLayout,
 } from '../../services/dashboardStorage';
 import {
+  bringDashboardToToday,
   createDashboardOfToday,
   emptyDashboardOfToday,
   gridV2CapabilityIn,
@@ -279,7 +261,7 @@ import {
 } from '../../hooks/useConsumptionConfig';
 import { useProfileSettings, type SidebarQuickPath } from '../../hooks/useProfileSettings';
 import { resolveApplicationRoutePath } from '../../navigation/applicationRoutes';
-import { useEmbeddedRouteSync } from './mainboard/useEmbeddedRouteSync';
+import { useDashboardRoute } from './mainboard/useDashboardRoute';
 import { isProfileSettingsRoute, resolveLegacySettingsRoute } from '../../navigation/settingsRoutes';
 import { useSettingsPageTransition } from '../settings/useSettingsPageTransition';
 import { loadHaStateTranslations } from '../../services/haStateTranslations';
@@ -411,7 +393,6 @@ import {
   resolveInitialDashboardRuntimeMode,
 } from '../../services/dashboardRuntime';
 import type { MockEntityState, MockEntityStateMap } from '../../types/ha';
-import { resolveSensorDisplayPrecision } from '../../utils/sensorValue';
 import {
   resolveDeviceBatteryLevel,
   resolveDeviceConnection,
@@ -459,14 +440,12 @@ import { useAlarmAuthorization, type AlarmAuthTarget } from '../security/useAlar
 import { ALARM_SERVICE_BY_STATE } from '../security/alarmCommandModel';
 import { useLockCodeGate } from '../security/useLockCodeGate';
 import {
-  clampPercent,
   normalizeCoverState,
   resolveCoverPosition,
   resolveCoverPositionAttribute,
   resolveCoverSupportedFeatures,
   resolveCoverTiltAttribute,
   resolveCoverTiltPosition,
-  translateCoverState,
 } from '../../utils/coverUtils';
 import { translateMediaPlayerState } from '../../utils/mediaPlayerState';
 import { DomusScreensaver } from '../screensaver/DomusScreensaver';
@@ -479,18 +458,12 @@ import { PanelServicesProvider } from '../devices/panels/panelServicesContext';
 import { useDashboardHouseContext } from '../../hooks/useDashboardHouseContext';
 import {
   createOAuthNonce,
-  isIrrigationNavigationTarget,
-  isAutomationNavigationTarget,
-  isConsumptionDetailNavigationTarget,
-  isConsumptionNavigationTarget,
   isExternalNavigationTarget,
-  isHomeNavigationTarget,
   isNestedDashboardNavigationTarget,
   isNavigationPathnameAllowed,
-  isRoomsNavigationTarget,
-  isSecurityNavigationTarget,
   isSettingsNavigationTarget,
   normalizeNavigationPathname,
+  resolveDashboardNavigationState,
   resolveIrrigationFromLocation,
   resolveAutomationFromLocation,
   resolveConsumptionDetailFromLocation,
@@ -507,6 +480,7 @@ const loadAutomationsBuilder = () => import('../../pages/AutomationsBuilder');
 const loadIrrigationRoute = () => import('../../pages/IrrigationRoute');
 const loadRoomsDashboard = () => import('../../pages/rooms/RoomsPage');
 const loadCasaPage = () => import('../../pages/casa/CasaPage');
+const loadCalendarPage = () => import('../../pages/calendar/CalendarPage');
 const loadSecurityPage = () => import('../../pages/security/SecurityPage');
 const loadSettingsDashboard = () => import('../../pages/SettingsDashboard');
 const rightSidebarManagerOnce = onceLoaded(() =>
@@ -536,6 +510,7 @@ const AutomationsBuilder = React.lazy(loadAutomationsBuilder);
 const IrrigationRoute = React.lazy(loadIrrigationRoute);
 const RoomsDashboard = React.lazy(loadRoomsDashboard);
 const CasaPage = React.lazy(loadCasaPage);
+const CalendarPage = React.lazy(loadCalendarPage);
 const SecurityPage = React.lazy(loadSecurityPage);
 const SettingsDashboard = React.lazy(loadSettingsDashboard);
 const RightSidebarManager = React.lazy(loadRightSidebarManager);
@@ -558,6 +533,7 @@ function prefetchDashboardWorkspace(path: string) {
 
   if (normalizedPath === '/rooms') return void loadRoomsDashboard();
   if (normalizedPath === '/casa') return void loadCasaPage();
+  if (normalizedPath === '/calendar') return void loadCalendarPage();
   if (normalizedPath.startsWith('/security')) return void loadSecurityPage();
   if (normalizedPath.startsWith('/consumi')) return void loadConsumptionDashboard();
   if (normalizedPath.startsWith('/automations')) return void loadAutomationsBuilder();
@@ -626,7 +602,6 @@ const VACUUM_DEMO_AREA_OPTIONS = [
 const BACKUP_FILENAME_PREFIX = 'ha-dashboard-backup';
 const HA_OAUTH_CALLBACK_PARAM = 'ha_oauth_callback';
 const HA_OAUTH_SESSION_STATE_KEY = 'ha.dashboard.oauth.state';
-const SCENE_SCRIPT_START_GRACE_MS = 5000;
 const PROFILE_MOVEMENT_WINDOW_HOURS = 72;
 const PROFILE_MOVEMENT_MAX_ENTRIES = 18;
 const CLIMATE_PENDING_TARGET_ATTRIBUTE_KEY = '__dashboard_pending_climate_target';
@@ -870,12 +845,12 @@ export function MainBoard() {
     },
     addNotification,
   });
-  const [livingRoomClimateMock, setLivingRoomClimateMock] = useState<MockEntityState>(createLivingRoomClimateMock);
+  const { livingRoomClimateMock, setLivingRoomClimateMock } = useClimateControllerState();
   const [homeAlarmMock, setHomeAlarmMock] = useState<MockEntityState>(createHomeAlarmMock);
   const [mediaPlayerStateMocks] = useState<MockEntityStateMap>(createMediaPlayerStateMocks);
-  const [coverStateMocks, setCoverStateMocks] = useState<MockEntityStateMap>(createCoverStateMocks);
+  const { coverStateMocks, setCoverStateMocks } = useCoverControllerState();
   const [lockStateMocks] = useState<MockEntityStateMap>(createLockStateMocks);
-  const [cameraStateMocks, setCameraStateMocks] = useState<MockEntityStateMap>(createCameraStateMocks);
+  const { cameraStateMocks, setCameraStateMocks } = useCameraControllerState();
   const { vacuumStateMocks, setVacuumStateMocks, vacuumReturnToBaseTimeoutRef } = useVacuumDemoController({
     effectiveRuntimeMode, isHaConnected, haStates, setWidgets,
   });
@@ -1469,34 +1444,6 @@ export function MainBoard() {
     haCallApi: callHaApi,
   });
   const [activeDevice, setActiveDevice] = useState<ActiveDevice | null>(null);
-  const activeCalendarEntityId = activeDevice?.type === 'calendar'
-    ? activeDevice.calendarEntityId ?? ''
-    : '';
-  const demoCalendarEvents = useMemo<CalendarAgendaEvent[]>(() => {
-    const source = calendarStateMocks['calendar.domus_ui'];
-    const attributes = source?.rawAttributes ?? {};
-    const start = typeof attributes.start_time === 'string' ? attributes.start_time : '';
-    const end = typeof attributes.end_time === 'string' ? attributes.end_time : '';
-    const summary = typeof attributes.message === 'string' ? attributes.message : '';
-    if (!start || !end || !summary) return [];
-    return [{
-      uid: 'demo-calendar-event',
-      summary,
-      description: typeof attributes.description === 'string' ? attributes.description : undefined,
-      location: typeof attributes.location === 'string' ? attributes.location : undefined,
-      start,
-      end,
-      allDay: attributes.all_day === true,
-    }];
-  }, [calendarStateMocks]);
-  const calendarAgenda = useCalendarAgenda({
-    entityId: activeCalendarEntityId,
-    enabled: activeDevice?.type === 'calendar',
-    isDemo: effectiveRuntimeMode === 'demo',
-    demoEvents: demoCalendarEvents,
-    callApi: callHaApi,
-    subscribeApi: subscribeHaApi,
-  });
   const [isLockAuthBusy, setIsLockAuthBusy] = useState(false);
   const deviceAuthUser = useMemo(
     () => ({
@@ -1569,7 +1516,6 @@ export function MainBoard() {
   useEffect(() => {
     if (!isEditMode || (!selectedWidgetId && !selectedSectionId)) setCompactEditSheet('auto');
   }, [isEditMode, selectedSectionId, selectedWidgetId]);
-  const [runningSceneBySectionId, setRunningSceneBySectionId] = useState<Partial<Record<string, SceneRunState>>>({});
   const [isCatalogOpen, setIsCatalogOpen] = useState(false);
   // "Disposizione delle card" (Libera / Compatta), opened by the chip under "Modifica"; it gives way to Aggiungi and to a selection.
   const dashboardArrangement = useDashboardArrangement();
@@ -1594,11 +1540,12 @@ export function MainBoard() {
   const [isSecurityView, setIsSecurityView] = useState(resolveSecurityFromLocation);
   const [isSettingsView, setIsSettingsView] = useState(resolveSettingsFromLocation);
   const [isEditAvailableForRoute, setIsEditAvailableForRoute] = useState(resolveEditAvailabilityFromLocation);
-  const [internalNavigationRoute, setInternalNavigationRoute] = useState(() =>
-    typeof window === 'undefined' || !canUseBrowserRouteNavigation ? '/home' : window.location.href,
-  );
-  // Inside Home Assistant each page is an address of the panel, so Back stays in Domus UI.
-  useEmbeddedRouteSync(internalNavigationRoute, setInternalNavigationRoute, !canUseBrowserRouteNavigation);
+  const { currentNavigationRoute, internalNavigationRoute, setInternalNavigationRoute, navigateWithinDashboard, navigateFromBar } = useDashboardRoute({
+    browserNavigation: canUseBrowserRouteNavigation,
+    location: routerLocation,
+    navigate,
+    prefetch: prefetchDashboardWorkspace,
+  });
   const [oauthFlowError, setOAuthFlowError] = useState<string | null>(null);
   const [isOAuthFlowBusy, setIsOAuthFlowBusy] = useState(false);
   const oauthExchangePromiseRef = useRef<ReturnType<typeof exchangeHaOAuthCode> | null>(null);
@@ -1613,7 +1560,6 @@ export function MainBoard() {
 
   const nextWidgetIdRef = useRef(1);
   const nextSectionIdRef = useRef(1);
-  const cameraPtzControlModeRef = useRef<'button' | 'service' | null>(null);
   const previousHaStatusRef = useRef<typeof haStatus | null>(null);
   const reconnectToastIdRef = useRef<string | null>(null);
   const reconnectInFlightRef = useRef(false);
@@ -2761,218 +2707,15 @@ export function MainBoard() {
     previousHaStatusRef.current = haStatus;
   }, [addNotification, haStatus, removeNotification]);
 
-  const contextLamp = useMemo(() => {
-    if (activeWidget?.kind !== 'light') {
-      return state.lamp;
-    }
-    const liveEntity = haStatesForUi[activeWidget.entityId];
-    const useDemoFallback = effectiveRuntimeMode === 'demo' && activeWidget.dataSource === 'mock';
-    const capabilities = resolveLightCapabilities(liveEntity);
-    return {
-      name: activeWidget.title,
-      isOn: typeof liveEntity?.toggleOn === 'boolean' ? liveEntity.toggleOn : activeWidget.isOn,
-      brightness:
-        typeof liveEntity?.brightness === 'number'
-          ? liveEntity.brightness
-          : activeWidget.value ?? (useDemoFallback ? state.lamp.brightness : 0),
-      status: liveEntity?.stateLabel ?? liveEntity?.state ?? activeWidget.status,
-      hsColor: liveEntity?.hsColor ?? liveEntity?.hs_color ?? (useDemoFallback ? state.lamp.hsColor : undefined),
-      colorTemp:
-        typeof liveEntity?.colorTempKelvin === 'number'
-          ? liveEntity.colorTempKelvin
-          : liveEntity?.color_temp_kelvin ?? (useDemoFallback ? state.lamp.colorTemp : undefined),
-      supportsBrightness: capabilities.supportsBrightness,
-      supportsColorTemp: capabilities.supportsColorTemp,
-      supportsColor: capabilities.supportsColor,
-      supportsWhite: capabilities.supportsWhite,
-      supportsEffects: capabilities.supportsEffects,
-      supportsFlash: capabilities.supportsFlash,
-      supportsTransition: capabilities.supportsTransition,
-      preferredColorMode: capabilities.preferredColorMode,
-      minColorTempKelvin: capabilities.minColorTempKelvin,
-      maxColorTempKelvin: capabilities.maxColorTempKelvin,
-      effect: capabilities.activeEffect,
-      effectList: capabilities.effectList,
-    };
-  }, [activeWidget, effectiveRuntimeMode, haStatesForUi, state.lamp]);
+  const contextLamp = useMemo(
+    () => resolveDashboardLightPanel(activeWidget, activeWidget ? haStatesForUi[activeWidget.entityId] : undefined, effectiveRuntimeMode, state.lamp),
+    [activeWidget, effectiveRuntimeMode, haStatesForUi, state.lamp],
+  );
 
-  const contextClimate = useMemo(() => {
-    if (activeWidget?.kind !== 'climate') {
-      return state.climate;
-    }
-    const liveEntity = haStatesForUi[activeWidget.entityId];
-    if (!liveEntity) {
-      if (effectiveRuntimeMode !== 'demo' || activeWidget.dataSource !== 'mock') {
-        return {
-          ...state.climate,
-          name: activeWidget.title || 'Clima',
-          mode: 'off',
-          isOn: false,
-          status: 'Non disponibile',
-          currentTemp: Number.NaN,
-          targetTemp: Number.NaN,
-          minTemp: Number.NaN,
-          maxTemp: Number.NaN,
-          targetTempLow: undefined,
-          targetTempHigh: undefined,
-          hvacModes: [],
-          fanMode: undefined,
-          fanModes: [],
-          supportedFeatures: 0,
-          currentHumidity: undefined,
-          targetHumidity: undefined,
-          presetMode: undefined,
-          presetModes: [],
-          swingMode: undefined,
-          swingModes: [],
-          swingHorizontalMode: undefined,
-          swingHorizontalModes: [],
-          supportsTargetTemperature: false,
-          supportsTargetTemperatureRange: false,
-          supportsTargetHumidity: false,
-          supportsFanMode: false,
-          supportsPresetMode: false,
-          supportsSwingMode: false,
-          supportsSwingHorizontalMode: false,
-          supportsTurnOn: false,
-          supportsTurnOff: false,
-          temperatureUnit: '',
-          rawAttributes: {},
-        };
-      }
-      return {
-        ...state.climate,
-        name: activeWidget.title || state.climate.name,
-        rawAttributes: {
-          ...(state.climate.rawAttributes ?? {}),
-          friendly_name: activeWidget.title || state.climate.name,
-        },
-      };
-    }
-    const rawAttributes = liveEntity?.rawAttributes;
-    const capabilities = resolveClimateCapabilities(liveEntity);
-    const hvacMode =
-      toTrimmedString(liveEntity?.hvacMode) ??
-      toTrimmedString(rawAttributes?.hvac_mode) ??
-      toTrimmedString(liveEntity?.state) ??
-      '';
-    const hvacAction =
-      toTrimmedString(liveEntity?.hvacAction) ??
-      toTrimmedString(rawAttributes?.hvac_action) ??
-      '';
-    const hvacModes =
-      Array.isArray(liveEntity?.hvacModes) && liveEntity.hvacModes.length > 0
-        ? liveEntity.hvacModes
-        : Array.isArray(rawAttributes?.hvac_modes)
-          ? rawAttributes.hvac_modes.filter(
-              (entry): entry is string => typeof entry === 'string' && entry.trim().length > 0,
-            )
-          : [];
-    const fanMode =
-      toTrimmedString(liveEntity?.fanMode) ??
-      toTrimmedString(rawAttributes?.fan_mode) ??
-      '';
-    const fanModes =
-      Array.isArray(liveEntity?.fanModes) && liveEntity.fanModes.length > 0
-        ? liveEntity.fanModes
-        : Array.isArray(rawAttributes?.fan_modes)
-          ? rawAttributes.fan_modes.filter(
-              (entry): entry is string => typeof entry === 'string' && entry.trim().length > 0,
-            )
-          : [];
-    const presetModes =
-      Array.isArray(liveEntity?.presetModes) && liveEntity.presetModes.length > 0
-        ? liveEntity.presetModes
-        : capabilities.presetModes;
-    const swingModes =
-      Array.isArray(liveEntity?.swingModes) && liveEntity.swingModes.length > 0
-        ? liveEntity.swingModes
-        : capabilities.swingModes;
-    const swingHorizontalModes =
-      Array.isArray(liveEntity?.swingHorizontalModes) && liveEntity.swingHorizontalModes.length > 0
-        ? liveEntity.swingHorizontalModes
-        : capabilities.swingHorizontalModes;
-    const minTemp =
-      toFiniteNumber(liveEntity?.minTemp) ??
-      toFiniteNumber(rawAttributes?.min_temp) ??
-      Number.NaN;
-    const maxTemp =
-      toFiniteNumber(liveEntity?.maxTemp) ??
-      toFiniteNumber(rawAttributes?.max_temp) ??
-      Number.NaN;
-    const targetTempStep =
-      toFiniteNumber(liveEntity?.targetTempStep) ??
-      toFiniteNumber(rawAttributes?.target_temp_step);
-    const targetTempLow =
-      toFiniteNumber(liveEntity?.targetTempLow) ??
-      toFiniteNumber(rawAttributes?.target_temp_low);
-    const targetTempHigh =
-      toFiniteNumber(liveEntity?.targetTempHigh) ??
-      toFiniteNumber(rawAttributes?.target_temp_high);
-    const currentTempFromAttributes =
-      toFiniteNumber(rawAttributes?.current_temperature) ?? toFiniteNumber(rawAttributes?.temperature);
-    const currentTemp =
-      typeof liveEntity?.currentValue === 'number'
-        ? liveEntity.currentValue
-        : currentTempFromAttributes ?? Number.NaN;
-    const targetTemp =
-      typeof liveEntity?.targetValue === 'number'
-        ? liveEntity.targetValue
-        : toFiniteNumber(rawAttributes?.temperature) ?? Number.NaN;
-    const isOn =
-      hvacMode !== undefined
-        ? hvacMode.toLowerCase() !== 'off'
-        : typeof liveEntity?.state === 'string'
-          ? liveEntity.state !== 'off'
-          : false;
-    return {
-      name:
-        activeWidget.title ||
-        toTrimmedString(rawAttributes?.friendly_name) ||
-        state.climate.name,
-      mode: hvacMode,
-      isOn,
-      status: hvacAction || liveEntity?.stateLabel || liveEntity?.state || '',
-      currentTemp,
-      targetTemp,
-      minTemp,
-      maxTemp,
-      targetTempLow,
-      targetTempHigh,
-      targetTempStep,
-      hvacModes,
-      hvacAction,
-      fanMode,
-      fanModes,
-      supportedFeatures: capabilities.supportedFeatures,
-      precision: capabilities.precision,
-      currentHumidity: capabilities.currentHumidity,
-      targetHumidity: capabilities.targetHumidity,
-      minHumidity: capabilities.minHumidity,
-      maxHumidity: capabilities.maxHumidity,
-      targetHumidityStep: capabilities.targetHumidityStep,
-      presetMode: capabilities.presetMode,
-      presetModes,
-      swingMode: capabilities.swingMode,
-      swingModes,
-      swingHorizontalMode: capabilities.swingHorizontalMode,
-      swingHorizontalModes,
-      supportsTargetTemperature: capabilities.supportsTargetTemperature,
-      supportsTargetTemperatureRange: capabilities.supportsTargetTemperatureRange,
-      supportsTargetHumidity: capabilities.supportsTargetHumidity,
-      supportsFanMode: capabilities.supportsFanMode,
-      supportsPresetMode: capabilities.supportsPresetMode,
-      supportsSwingMode: capabilities.supportsSwingMode,
-      supportsSwingHorizontalMode: capabilities.supportsSwingHorizontalMode,
-      supportsTurnOn: capabilities.supportsTurnOn,
-      supportsTurnOff: capabilities.supportsTurnOff,
-      temperatureUnit:
-        toTrimmedString(liveEntity?.unit) ??
-        toTrimmedString(rawAttributes?.temperature_unit) ??
-        '',
-      rawAttributes,
-    };
-  }, [activeWidget, effectiveRuntimeMode, haStatesForUi, state.climate]);
+  const contextClimate = useMemo(
+    () => resolveDashboardClimatePanel(activeWidget, activeWidget ? haStatesForUi[activeWidget.entityId] : undefined, effectiveRuntimeMode, state.climate),
+    [activeWidget, effectiveRuntimeMode, haStatesForUi, state.climate],
+  );
 
   const cameraPtzServiceTarget = useMemo(
     () => resolveCameraPtzServiceTarget(haServiceRegistry),
@@ -3436,105 +3179,10 @@ export function MainBoard() {
     };
   }, [activeWidget, effectiveRuntimeMode, haStatesForUi, isHaConnected, state.speaker]);
 
-  const contextVacuum = useMemo(() => {
-    if (activeWidget?.kind !== 'vacuum') {
-      return {
-        name: 'Robot aspirapolvere',
-        state: 'unknown',
-        status: translateVacuumState('unknown'),
-        batteryLevel: undefined as number | undefined,
-        cleanedArea: undefined as number | undefined,
-        cleanedAreaUnit: undefined as string | undefined,
-        cleaningMinutes: undefined as number | undefined,
-        fanSpeed: undefined as string | undefined,
-        fanSpeedList: [] as string[],
-        mapUrl: undefined as string | undefined,
-        supportedFeatures: undefined as number | undefined,
-        supportsStart: false,
-        supportsPause: false,
-        supportsStop: false,
-        supportsReturnToBase: false,
-        supportsLocate: false,
-        supportsCleanSpot: false,
-        supportsCleanArea: false,
-        supportsFanSpeed: false,
-        supportsMap: false,
-        supportsSendCommand: false,
-        deviceInfo: undefined as VacuumDeviceInfo | undefined,
-        relatedEntities: [] as VacuumRelatedEntityInfo[],
-        areaOptions: [] as VacuumMappedArea[],
-        rawAttributes: undefined as Record<string, unknown> | undefined,
-      };
-    }
-
-    const deviceContext = buildVacuumDeviceContext({
-      vacuumEntityId: activeWidget.entityId,
-      haStates: haStatesForUi,
-      entityRegistry: haEntityRegistry,
-      deviceRegistry: haDeviceRegistry,
-      haUrl,
-    });
-    const liveEntity = deviceContext.mainEntity;
-    const sourceAttributes = liveEntity?.rawAttributes;
-    const normalizedState = normalizeVacuumState(
-      toTrimmedString(liveEntity?.state) ??
-        toTrimmedString(liveEntity?.stateLabel) ??
-        activeWidget.status,
-    );
-    const statusText = normalizedState === 'error'
-      ? toTrimmedString(sourceAttributes?.error_description) ??
-        toTrimmedString(sourceAttributes?.error) ??
-        translateVacuumState(normalizedState)
-      : translateVacuumState(normalizedState);
-    const fanSpeed =
-      toTrimmedString(sourceAttributes?.fan_speed) ??
-      toTrimmedString(sourceAttributes?.fan_mode);
-    const fanSpeedListSource =
-      Array.isArray(sourceAttributes?.fan_speed_list)
-        ? sourceAttributes.fan_speed_list
-        : Array.isArray(sourceAttributes?.fan_speeds)
-          ? sourceAttributes.fan_speeds
-          : Array.isArray(sourceAttributes?.fan_modes)
-            ? sourceAttributes.fan_modes
-            : [];
-    const fanSpeedList = fanSpeedListSource.filter(
-      (entry): entry is string => typeof entry === 'string' && entry.trim().length > 0,
-    );
-    const capabilities = resolveVacuumCapabilities(liveEntity);
-    const areaNameMap = new Map(haAreas.map((area) => [area.area_id, area.name]));
-    const areaOptions = parseVacuumMappedAreas(deviceContext.registryOptions, areaNameMap);
-
-    return {
-      name:
-        activeWidget.title ||
-        toTrimmedString(sourceAttributes?.friendly_name) ||
-        'Robot aspirapolvere',
-      state: normalizedState,
-      status: statusText,
-      batteryLevel: deviceContext.snapshot.batteryLevel,
-      cleanedArea: deviceContext.snapshot.cleanedArea,
-      cleanedAreaUnit: deviceContext.snapshot.cleanedAreaUnit,
-      cleaningMinutes: deviceContext.snapshot.cleaningMinutes,
-      fanSpeed,
-      fanSpeedList,
-      mapUrl: deviceContext.snapshot.mapUrl,
-      supportedFeatures: capabilities.supportedFeatures,
-      supportsStart: capabilities.supportsStart,
-      supportsPause: capabilities.supportsPause,
-      supportsStop: capabilities.supportsStop,
-      supportsReturnToBase: capabilities.supportsReturnHome,
-      supportsLocate: capabilities.supportsLocate,
-      supportsCleanSpot: capabilities.supportsCleanSpot,
-      supportsCleanArea: capabilities.supportsCleanArea,
-      supportsFanSpeed: capabilities.supportsFanSpeed,
-      supportsMap: capabilities.supportsMap,
-      supportsSendCommand: capabilities.supportsSendCommand,
-      deviceInfo: deviceContext.deviceInfo,
-      relatedEntities: deviceContext.relatedEntities,
-      areaOptions,
-      rawAttributes: sourceAttributes,
-    };
-  }, [activeWidget, haAreas, haDeviceRegistry, haEntityRegistry, haStatesForUi, haUrl]);
+  const contextVacuum = useMemo(
+    () => resolveDashboardVacuumPanel({ activeWidget, haAreas, haDeviceRegistry, haEntityRegistry, haStatesForUi, haUrl }),
+    [activeWidget, haAreas, haDeviceRegistry, haEntityRegistry, haStatesForUi, haUrl],
+  );
 
   const contextAlarm = useMemo(() => {
     if (activeWidget?.kind !== 'alarm') {
@@ -3684,66 +3332,10 @@ export function MainBoard() {
     };
   }, [activeWidget, activeWidgetSecrets.values, haCurrentUser?.name, haEntityRegistry, haStatesForUi, isHaConnected, lockActivityStatusByEntity, lockTimelineByEntity, t]);
 
-  const contextCover = useMemo(() => {
-    if (activeWidget?.kind !== 'cover') {
-      return {
-        name: 'Tapparella',
-        state: 'unknown',
-        status: translateCoverState('unknown'),
-        position: 70,
-        tiltPosition: 50,
-        supportedFeatures: undefined as number | undefined,
-        supportsOpen: true,
-        supportsClose: true,
-        supportsStop: true,
-        supportsSetPosition: true,
-        supportsOpenTilt: false,
-        supportsCloseTilt: false,
-        supportsSetTiltPosition: false,
-        supportsStopTilt: false,
-        rawAttributes: undefined as Record<string, unknown> | undefined,
-      };
-    }
-
-    const liveEntity = activeWidget.entityId ? haStatesForUi[activeWidget.entityId] : undefined;
-    const rawAttributes = liveEntity?.rawAttributes ?? buildFallbackCoverAttributes(activeWidget);
-    const stateValue = normalizeCoverState(
-      toTrimmedString(liveEntity?.state) ??
-        toTrimmedString(liveEntity?.stateLabel) ??
-        activeWidget.status,
-    );
-    const position = resolveCoverPosition(
-      stateValue,
-      resolveCoverPositionAttribute(rawAttributes) ?? activeWidget.value,
-      typeof activeWidget.value === 'number' ? activeWidget.value : 70,
-    );
-    const tiltPosition = resolveCoverTiltPosition(
-      resolveCoverTiltAttribute(rawAttributes) ?? activeWidget.coverTiltPosition,
-      typeof activeWidget.coverTiltPosition === 'number' ? activeWidget.coverTiltPosition : 50,
-    );
-    const capabilities = resolveCoverCapabilities(liveEntity, rawAttributes);
-
-    return {
-      name:
-        activeWidget.title ||
-        toTrimmedString(rawAttributes?.friendly_name) ||
-        'Tapparella',
-      state: stateValue,
-      status: `${translateCoverState(stateValue)} ${position}%`,
-      position,
-      tiltPosition,
-      supportedFeatures: capabilities.supportedFeatures,
-      supportsOpen: capabilities.supportsOpen,
-      supportsClose: capabilities.supportsClose,
-      supportsStop: capabilities.supportsStop,
-      supportsSetPosition: capabilities.supportsSetPosition,
-      supportsOpenTilt: capabilities.supportsOpenTilt,
-      supportsCloseTilt: capabilities.supportsCloseTilt,
-      supportsSetTiltPosition: capabilities.supportsSetTiltPosition,
-      supportsStopTilt: capabilities.supportsStopTilt,
-      rawAttributes,
-    };
-  }, [activeWidget, haStatesForUi]);
+  const contextCover = useMemo(
+    () => resolveDashboardCoverPanel(activeWidget, activeWidget?.entityId ? haStatesForUi[activeWidget.entityId] : undefined),
+    [activeWidget, haStatesForUi],
+  );
 
   const stateWithConnectedUser = useMemo(
     () => ({
@@ -4759,35 +4351,16 @@ export function MainBoard() {
     const currentRoute = canUseBrowserRouteNavigation
       ? `${routerLocation.pathname}${routerLocation.search}${routerLocation.hash}`
       : internalNavigationRoute;
-    const nextIsConsumption = isConsumptionNavigationTarget(currentRoute);
-    const nextIsConsumptionDetail = nextIsConsumption && isConsumptionDetailNavigationTarget(currentRoute);
-    const nextIsAutomation = isAutomationNavigationTarget(currentRoute);
-    const nextIsIrrigation = isIrrigationNavigationTarget(currentRoute);
-    const nextIsRooms = isRoomsNavigationTarget(currentRoute);
-    const nextIsSecurity = isSecurityNavigationTarget(currentRoute);
-    const nextIsProfile = isProfileSettingsRoute(currentRoute);
-    const nextIsSettings = isSettingsNavigationTarget(currentRoute);
-    const nextIsKnownRoute =
-      isHomeNavigationTarget(currentRoute) ||
-      nextIsConsumption ||
-      nextIsAutomation ||
-      nextIsIrrigation ||
-      nextIsRooms ||
-      nextIsSecurity ||
-      nextIsProfile ||
-      nextIsSettings;
-    const nextEditAvailability =
-      isHomeNavigationTarget(currentRoute) ||
-      (!canUseBrowserRouteNavigation && !nextIsKnownRoute);
-    setIsConsumptionView(nextIsConsumption);
-    setIsConsumptionDetailView(nextIsConsumptionDetail);
-    setIsAutomationView(nextIsAutomation);
-    setIsIrrigationView(nextIsIrrigation);
-    setIsRoomsView(nextIsRooms);
-    setIsSecurityView(nextIsSecurity);
-    setIsSettingsView(nextIsSettings);
-    setIsProfileOpen(nextIsProfile);
-    setIsEditAvailableForRoute(nextEditAvailability);
+    const routeState = resolveDashboardNavigationState(currentRoute, canUseBrowserRouteNavigation);
+    setIsConsumptionView(routeState.isConsumption);
+    setIsConsumptionDetailView(routeState.isConsumptionDetail);
+    setIsAutomationView(routeState.isAutomation);
+    setIsIrrigationView(routeState.isIrrigation);
+    setIsRoomsView(routeState.isRooms);
+    setIsSecurityView(routeState.isSecurity);
+    setIsSettingsView(routeState.isSettings);
+    setIsProfileOpen(routeState.isProfile);
+    setIsEditAvailableForRoute(routeState.isEditAvailable);
   }, [
     canUseBrowserRouteNavigation,
     internalNavigationRoute,
@@ -5593,8 +5166,8 @@ export function MainBoard() {
   }, [isDemoSeedPending]);
 
   /*
-   * A home Dashboard saved with the old grid or the old sizes starts again from the Dashboard of today
-   * (point 22, 09/12/2026): the recommended one for its devices, or an empty one if it was empty. It waits
+   * A home Dashboard saved with the old grid or the old sizes (1.6.0 and before) is brought to the Dashboard of
+   * today with all its cards; only one that cannot be read starts again from the recommended one. It waits
    * for the saved Dashboard and the devices of Home Assistant, then it is saved once. An account that
    * cannot save sees it the same; the first one who can, saves it.
    */
@@ -5606,16 +5179,15 @@ export function MainBoard() {
     if (effectiveRuntimeMode !== 'real' || isLayoutOfToday || oldDashboardReplacedRef.current) return;
     if (!isHomeLayoutLoaded || !hasHomeDevices || isEditMode) return;
     oldDashboardReplacedRef.current = true;
-    const wasEmpty = sections.length === 0 && widgets.length === 0;
-    void (wasEmpty ? Promise.resolve(emptyDashboardOfToday()) : createDashboardOfToday('real', haStatesForUi))
-      .then(async (dashboard) => {
+    void bringDashboardToToday(authoritativeDashboardLayout, haStatesForUi)
+      .then(async ({ dashboard, kept }) => {
         const { storageVersion: _storageVersion, ...snapshot } = dashboard;
         applyDashboardEditorSnapshot(snapshot);
         if (!dashboardSecurity.can('edit_dashboard')) return;
         const result = requiresDashboardLayoutMigration
           ? await haDashboardLayoutPersistence.initializeDashboard(dashboard)
           : await haDashboardLayoutPersistence.saveDashboard(dashboard);
-        if (result.ok) addNotification('info', t('home.today.replaced'));
+        if (result.ok) addNotification('info', t(kept ? 'home.today.updated' : 'home.today.replaced'));
         else console.warn('[DomusUI:dashboard] the Dashboard of today is not saved yet', result);
       })
       .catch((error) => {
@@ -5625,6 +5197,7 @@ export function MainBoard() {
   }, [
     addNotification,
     applyDashboardEditorSnapshot,
+    authoritativeDashboardLayout,
     dashboardSecurity,
     effectiveRuntimeMode,
     hasHomeDevices,
@@ -5634,9 +5207,7 @@ export function MainBoard() {
     isHomeLayoutLoaded,
     isLayoutOfToday,
     requiresDashboardLayoutMigration,
-    sections.length,
     t,
-    widgets.length,
   ]);
 
   const openGridV2Conversion = useCallback(() => {
@@ -6379,481 +5950,20 @@ export function MainBoard() {
       : undefined,
   });
 
-  const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
-
-  const resolvePreferredHvacMode = (entity?: { hvacModes?: string[]; hvacMode?: string; state?: string }) => {
-    const modes = entity?.hvacModes ?? [];
-    const preferredOrder = ['cool', 'auto', 'heat', 'heat_cool', 'fan_only', 'dry'];
-    const preferred = preferredOrder.find((mode) => modes.includes(mode));
-    if (preferred) {
-      return preferred;
-    }
-    if (entity?.hvacMode && entity.hvacMode !== 'off') {
-      return entity.hvacMode;
-    }
-    if (entity?.state && entity.state !== 'off') {
-      return entity.state;
-    }
-    return modes[0] ?? 'cool';
-  };
-
   const reportUnconfirmedCommand = (reason: DeviceCommandRollbackReason, message: string) => {
     if (reason === 'superseded' || reason === 'cancelled' || reason === 'connection_lost') return;
     addNotification('alert', message);
   };
 
-  const updateLivingRoomClimateMock = (
-    patch: Partial<MockEntityState>,
-    rawPatch: Record<string, unknown> = {},
-  ) => {
-    setLivingRoomClimateMock((current) => ({
-      ...current,
-      ...patch,
-      rawAttributes: {
-        ...(current.rawAttributes ?? {}),
-        ...rawPatch,
-      },
-    }));
-  };
-
-  const isLivingRoomClimateMock = (widget: Widget | undefined) =>
-    effectiveRuntimeMode === 'demo' &&
-    widget?.dataSource === 'mock' &&
-    widget?.entityId === CLIMATE_LIVING_ROOM_MOCK_ENTITY_ID &&
-    !haStates[CLIMATE_LIVING_ROOM_MOCK_ENTITY_ID];
-
-  const resolveClimateTargetContext = (widget?: Widget) => {
-    const targetWidget = widget?.kind === 'climate' ? widget : activeWidget?.kind === 'climate' ? activeWidget : undefined;
-    const entityId = targetWidget?.entityId;
-    const liveEntity = entityId ? haStatesForUi[entityId] : undefined;
-    const rawAttributes = liveEntity?.rawAttributes;
-    const minTemp =
-      toFiniteNumber(liveEntity?.minTemp) ??
-      toFiniteNumber(rawAttributes?.min_temp);
-    const maxTemp =
-      toFiniteNumber(liveEntity?.maxTemp) ??
-      toFiniteNumber(rawAttributes?.max_temp);
-    const step =
-      toFiniteNumber(liveEntity?.targetTempStep) ??
-      toFiniteNumber(rawAttributes?.target_temp_step) ??
-      0.5;
-    const hvacMode =
-      toTrimmedString(liveEntity?.hvacMode) ??
-      toTrimmedString(rawAttributes?.hvac_mode) ??
-      toTrimmedString(liveEntity?.state) ??
-      '';
-    const isOn = hvacMode ? hvacMode.toLowerCase() !== 'off' : false;
-    const targetTemp =
-      toFiniteNumber(liveEntity?.targetValue) ??
-      toFiniteNumber(rawAttributes?.temperature);
-    const currentTemp =
-      toFiniteNumber(liveEntity?.currentValue) ??
-      toFiniteNumber(rawAttributes?.current_temperature);
-    return {
-      targetWidget,
-      entityId,
-      liveEntity,
-      minTemp,
-      maxTemp,
-      step,
-      hvacMode,
-      isOn,
-      targetTemp,
-      currentTemp,
-    };
-  };
-
-  const setClimateMode = (nextMode: string, widget?: Widget) => {
-    const { targetWidget, entityId, liveEntity } = resolveClimateTargetContext(widget);
-    const normalizedMode = nextMode.trim().toLowerCase();
-    if (!normalizedMode) {
-      return;
-    }
-
-    if (isHaConnected && entityId && !isLivingRoomClimateMock(targetWidget)) {
-      void commandCoordinator.run({
-        key: `climate-mode:${entityId}`,
-        entityId,
-        domain: 'climate',
-        service: 'set_hvac_mode',
-        timeoutMs: CLIMATE_PENDING_TTL_MS,
-        send: () => callHaService('climate', 'set_hvac_mode', {
-          entity_id: entityId,
-          hvac_mode: normalizedMode,
-        }),
-        confirm: (entity) => normalizeLower(
-          toTrimmedString(entity?.hvacMode) ??
-            toTrimmedString(entity?.rawAttributes?.hvac_mode) ??
-            toTrimmedString(entity?.state),
-        ) === normalizedMode,
-        onRollback: (reason) => reportUnconfirmedCommand(
-          reason,
-          t('home.command.climateUnconfirmed'),
-        ),
-      });
-      return;
-    }
-
-    if (isLivingRoomClimateMock(targetWidget)) {
-      const hvacAction = resolveMockClimateAction(normalizedMode);
-      const usesRange = normalizedMode === 'heat_cool' || normalizedMode === 'auto';
-      updateLivingRoomClimateMock(
-        {
-          state: normalizedMode,
-          stateLabel: hvacAction,
-          toggleOn: normalizedMode !== 'off',
-          hvacMode: normalizedMode,
-          hvacAction,
-          targetTempLow: usesRange ? liveEntity?.targetTempLow ?? 20 : undefined,
-          targetTempHigh: usesRange ? liveEntity?.targetTempHigh ?? 24 : undefined,
-        },
-        {
-          hvac_mode: normalizedMode,
-          hvac_action: hvacAction,
-          target_temp_low: usesRange ? liveEntity?.targetTempLow ?? 20 : undefined,
-          target_temp_high: usesRange ? liveEntity?.targetTempHigh ?? 24 : undefined,
-        },
-      );
-      return;
-    }
-
-    if (targetWidget?.kind === 'climate' && targetWidget.id !== 'climate.air_conditioner') {
-      updateWidget(targetWidget.id, (current) => ({
-        ...current,
-        isOn: normalizedMode !== 'off',
-        status: normalizedMode,
-      }));
-      return;
-    }
-
-    if (!liveEntity) {
-      actions.setClimateMode(normalizedMode);
-      return;
-    }
-    actions.nudgeClimateCurrent();
-  };
-
-  const setClimateFanMode = (nextFanMode: string, widget?: Widget) => {
-    const { targetWidget, entityId } = resolveClimateTargetContext(widget);
-    const normalizedFan = nextFanMode.trim().toLowerCase();
-    if (!normalizedFan) {
-      return;
-    }
-    if (isHaConnected && entityId && !isLivingRoomClimateMock(targetWidget)) {
-      upsertClimatePending(entityId, { fanMode: normalizedFan });
-      queueClimateCommandDispatch(entityId, { fanMode: normalizedFan });
-      return;
-    }
-    if (isLivingRoomClimateMock(targetWidget)) {
-      updateLivingRoomClimateMock({ fanMode: normalizedFan }, { fan_mode: normalizedFan });
-      return;
-    }
-    if (targetWidget?.kind === 'climate' && targetWidget.id !== 'climate.air_conditioner') {
-      updateWidget(targetWidget.id, (current) => ({
-        ...current,
-        status: normalizedFan,
-      }));
-      return;
-    }
-    actions.setClimateFanMode(normalizedFan);
-  };
-
-  const setClimateTargetHumidity = (nextValue: number, widget?: Widget) => {
-    const { targetWidget, entityId, liveEntity } = resolveClimateTargetContext(widget);
-    const capabilities = resolveClimateCapabilities(liveEntity);
-    const safeStep = capabilities.targetHumidityStep > 0 ? capabilities.targetHumidityStep : 1;
-    const safeMin = capabilities.minHumidity;
-    const safeMax = capabilities.maxHumidity;
-    const safeHumidity = clamp(Math.round(nextValue / safeStep) * safeStep, safeMin, safeMax);
-
-    if (isHaConnected && entityId && !isLivingRoomClimateMock(targetWidget)) {
-      upsertClimatePending(entityId, { targetHumidity: safeHumidity });
-      queueClimateCommandDispatch(entityId, { targetHumidity: safeHumidity });
-      return;
-    }
-    if (isLivingRoomClimateMock(targetWidget)) {
-      updateLivingRoomClimateMock(
-        { targetHumidity: safeHumidity },
-        { humidity: safeHumidity },
-      );
-      return;
-    }
-    if (targetWidget?.kind === 'climate' && targetWidget.id !== 'climate.air_conditioner') {
-      updateWidget(targetWidget.id, (current) => ({
-        ...current,
-        status: `${safeHumidity}% humidity`,
-      }));
-      return;
-    }
-    actions.setClimateTargetHumidity(safeHumidity);
-  };
-
-  const setClimatePresetMode = (nextPresetMode: string, widget?: Widget) => {
-    const { targetWidget, entityId } = resolveClimateTargetContext(widget);
-    const normalizedPreset = nextPresetMode.trim().toLowerCase();
-    if (!normalizedPreset) {
-      return;
-    }
-    if (isHaConnected && entityId && !isLivingRoomClimateMock(targetWidget)) {
-      upsertClimatePending(entityId, { presetMode: normalizedPreset });
-      queueClimateCommandDispatch(entityId, { presetMode: normalizedPreset });
-      return;
-    }
-    if (isLivingRoomClimateMock(targetWidget)) {
-      updateLivingRoomClimateMock({ presetMode: normalizedPreset }, { preset_mode: normalizedPreset });
-      return;
-    }
-    if (targetWidget?.kind === 'climate' && targetWidget.id !== 'climate.air_conditioner') {
-      updateWidget(targetWidget.id, (current) => ({
-        ...current,
-        status: normalizedPreset,
-      }));
-      return;
-    }
-    actions.setClimatePresetMode(normalizedPreset);
-  };
-
-  const setClimateSwingMode = (nextSwingMode: string, widget?: Widget) => {
-    const { targetWidget, entityId } = resolveClimateTargetContext(widget);
-    const normalizedSwing = nextSwingMode.trim().toLowerCase();
-    if (!normalizedSwing) {
-      return;
-    }
-    if (isHaConnected && entityId && !isLivingRoomClimateMock(targetWidget)) {
-      upsertClimatePending(entityId, { swingMode: normalizedSwing });
-      queueClimateCommandDispatch(entityId, { swingMode: normalizedSwing });
-      return;
-    }
-    if (isLivingRoomClimateMock(targetWidget)) {
-      updateLivingRoomClimateMock({ swingMode: normalizedSwing }, { swing_mode: normalizedSwing });
-      return;
-    }
-    if (targetWidget?.kind === 'climate' && targetWidget.id !== 'climate.air_conditioner') {
-      updateWidget(targetWidget.id, (current) => ({
-        ...current,
-        status: normalizedSwing,
-      }));
-      return;
-    }
-    actions.setClimateSwingMode(normalizedSwing);
-  };
-
-  const setClimateSwingHorizontalMode = (nextSwingHorizontalMode: string, widget?: Widget) => {
-    const { targetWidget, entityId } = resolveClimateTargetContext(widget);
-    const normalizedSwingHorizontal = nextSwingHorizontalMode.trim().toLowerCase();
-    if (!normalizedSwingHorizontal) {
-      return;
-    }
-    if (isHaConnected && entityId && !isLivingRoomClimateMock(targetWidget)) {
-      upsertClimatePending(entityId, { swingHorizontalMode: normalizedSwingHorizontal });
-      queueClimateCommandDispatch(entityId, { swingHorizontalMode: normalizedSwingHorizontal });
-      return;
-    }
-    if (isLivingRoomClimateMock(targetWidget)) {
-      updateLivingRoomClimateMock(
-        { swingHorizontalMode: normalizedSwingHorizontal },
-        { swing_horizontal_mode: normalizedSwingHorizontal },
-      );
-      return;
-    }
-    if (targetWidget?.kind === 'climate' && targetWidget.id !== 'climate.air_conditioner') {
-      updateWidget(targetWidget.id, (current) => ({
-        ...current,
-        status: normalizedSwingHorizontal,
-      }));
-      return;
-    }
-    actions.setClimateSwingHorizontalMode(normalizedSwingHorizontal);
-  };
-
-  const toggleClimatePower = (widget?: Widget) => {
-    const { targetWidget, entityId, liveEntity, isOn } = resolveClimateTargetContext(widget);
-    if (isHaConnected && entityId && !isLivingRoomClimateMock(targetWidget)) {
-      const capabilities = resolveClimateCapabilities(liveEntity);
-      let service: 'turn_off' | 'turn_on' | 'set_hvac_mode';
-      let payload: Record<string, unknown> = { entity_id: entityId };
-      let expectedMode: string | undefined;
-      if (isOn && capabilities.supportsTurnOff) {
-        service = 'turn_off';
-        expectedMode = 'off';
-      } else if (!isOn && capabilities.supportsTurnOn) {
-        service = 'turn_on';
-      } else {
-        expectedMode = isOn ? 'off' : resolvePreferredHvacMode(liveEntity);
-        service = 'set_hvac_mode';
-        payload = { ...payload, hvac_mode: expectedMode };
-      }
-      void commandCoordinator.run({
-        key: `climate-power:${entityId}`,
-        entityId,
-        domain: 'climate',
-        service,
-        timeoutMs: CLIMATE_PENDING_TTL_MS,
-        send: () => callHaService('climate', service, payload),
-        confirm: (entity) => {
-          const mode = normalizeLower(
-            toTrimmedString(entity?.hvacMode) ??
-              toTrimmedString(entity?.rawAttributes?.hvac_mode) ??
-              toTrimmedString(entity?.state),
-          );
-          return expectedMode ? mode === expectedMode : mode.length > 0 && mode !== 'off';
-        },
-        onRollback: (reason) => reportUnconfirmedCommand(
-          reason,
-          'Il climatizzatore non ha confermato il nuovo stato.',
-        ),
-      });
-      return;
-    }
-    if (isLivingRoomClimateMock(targetWidget)) {
-      const nextMode = isOn ? 'off' : resolvePreferredHvacMode(liveEntity);
-      const hvacAction = resolveMockClimateAction(nextMode);
-      updateLivingRoomClimateMock(
-        {
-          state: nextMode,
-          stateLabel: hvacAction,
-          toggleOn: nextMode !== 'off',
-          hvacMode: nextMode,
-          hvacAction,
-        },
-        { hvac_mode: nextMode, hvac_action: hvacAction },
-      );
-      return;
-    }
-    if (targetWidget?.kind === 'climate' && targetWidget.id !== 'climate.air_conditioner') {
-      updateWidget(targetWidget.id, (current) => ({
-        ...current,
-        isOn: !current.isOn,
-        status: current.isOn ? 'off' : 'auto',
-      }));
-      return;
-    }
-    actions.toggleClimatePower();
-  };
-
-  const setClimateTargetTemp = (nextValue: number, widget?: Widget) => {
-    const { targetWidget, entityId, minTemp, maxTemp, step } = resolveClimateTargetContext(widget);
-    const safeStep = step > 0 ? step : 0.5;
-    const safeMin = minTemp ?? Number.NEGATIVE_INFINITY;
-    const safeMax = maxTemp ?? Number.POSITIVE_INFINITY;
-    const safeTarget = clamp(Math.round(nextValue / safeStep) * safeStep, safeMin, safeMax);
-
-    if (isHaConnected && entityId && !isLivingRoomClimateMock(targetWidget)) {
-      upsertClimatePending(entityId, {
-        targetTemp: safeTarget,
-        targetTempLow: undefined,
-        targetTempHigh: undefined,
-      });
-      queueClimateCommandDispatch(entityId, {
-        targetTemp: safeTarget,
-        targetTempLow: undefined,
-        targetTempHigh: undefined,
-      });
-      return;
-    }
-    if (isLivingRoomClimateMock(targetWidget)) {
-      updateLivingRoomClimateMock(
-        {
-          targetValue: safeTarget,
-          targetTempLow: undefined,
-          targetTempHigh: undefined,
-        },
-        {
-          temperature: safeTarget,
-          target_temp_low: undefined,
-          target_temp_high: undefined,
-        },
-      );
-      return;
-    }
-    if (targetWidget?.kind === 'climate' && targetWidget.id !== 'climate.air_conditioner') {
-      updateWidget(targetWidget.id, (current) => ({
-        ...current,
-        value: safeTarget,
-      }));
-      return;
-    }
-    actions.setClimateTarget(safeTarget);
-  };
-
-  const setClimateTargetRange = (nextLow: number, nextHigh: number, widget?: Widget) => {
-    const { targetWidget, entityId, minTemp, maxTemp, step } = resolveClimateTargetContext(widget);
-    const safeStep = step > 0 ? step : 0.5;
-    const safeMin = minTemp ?? Number.NEGATIVE_INFINITY;
-    const safeMax = maxTemp ?? Number.POSITIVE_INFINITY;
-    const safeLow = clamp(Math.round(nextLow / safeStep) * safeStep, safeMin, safeMax);
-    const safeHigh = clamp(Math.round(nextHigh / safeStep) * safeStep, safeMin, safeMax);
-    const low = Math.min(safeLow, safeHigh);
-    const high = Math.max(safeLow, safeHigh);
-
-    if (isHaConnected && entityId && !isLivingRoomClimateMock(targetWidget)) {
-      upsertClimatePending(entityId, {
-        targetTemp: Math.round(((low + high) / 2) * 10) / 10,
-        targetTempLow: low,
-        targetTempHigh: high,
-      });
-      queueClimateCommandDispatch(entityId, {
-        targetTemp: Math.round(((low + high) / 2) * 10) / 10,
-        targetTempLow: low,
-        targetTempHigh: high,
-      });
-      return;
-    }
-    if (isLivingRoomClimateMock(targetWidget)) {
-      const midpoint = Math.round(((low + high) / 2) * 10) / 10;
-      updateLivingRoomClimateMock(
-        {
-          targetValue: midpoint,
-          targetTempLow: low,
-          targetTempHigh: high,
-        },
-        {
-          temperature: midpoint,
-          target_temp_low: low,
-          target_temp_high: high,
-        },
-      );
-      return;
-    }
-    if (targetWidget?.kind === 'climate' && targetWidget.id !== 'climate.air_conditioner') {
-      updateWidget(targetWidget.id, (current) => ({
-        ...current,
-        value: Math.round(((low + high) / 2) * 10) / 10,
-      }));
-      return;
-    }
-    actions.setClimateTargetRange(low, high);
-  };
-
-  const increaseClimateTarget = () => {
-    if (!isHaConnected && activeWidget?.kind !== 'climate') {
-      actions.increaseClimateTarget();
-      return;
-    }
-    const { currentTemp, targetTemp } = resolveClimateTargetContext();
-    const currentTarget = Number.isFinite(targetTemp) ? targetTemp : currentTemp;
-    setClimateTargetTemp(currentTarget + 0.5);
-  };
-
-  const decreaseClimateTarget = () => {
-    if (!isHaConnected && activeWidget?.kind !== 'climate') {
-      actions.decreaseClimateTarget();
-      return;
-    }
-    const { currentTemp, targetTemp } = resolveClimateTargetContext();
-    const currentTarget = Number.isFinite(targetTemp) ? targetTemp : currentTemp;
-    setClimateTargetTemp(currentTarget - 0.5);
-  };
-
-  const autoAdjustClimate = () => {
-    if (!isHaConnected && activeWidget?.kind !== 'climate') {
-      actions.autoAdjustClimate();
-      return;
-    }
-    const { currentTemp } = resolveClimateTargetContext();
-    const currentValue = Number.isFinite(currentTemp) ? currentTemp : state.climate.currentTemp;
-    setClimateTargetTemp(currentValue);
-  };
+  const {
+    setClimateMode, setClimateFanMode, setClimateTargetHumidity, setClimatePresetMode,
+    setClimateSwingMode, setClimateSwingHorizontalMode, toggleClimatePower,
+    setClimateTargetTemp, setClimateTargetRange, increaseClimateTarget, decreaseClimateTarget, autoAdjustClimate,
+  } = useClimateCommands({
+    activeWidget, effectiveRuntimeMode, isHaConnected, haStates, haStatesForUi,
+    setLivingRoomClimateMock, updateWidget, commandCoordinator, callHaService,
+    upsertClimatePending, queueClimateCommandDispatch, reportUnconfirmedCommand, t, actions, state,
+  });
 
   const {
     callAlarmAction, resolveLockTargetContext, lockDoor, unlockDoor, openDoor,
@@ -7044,322 +6154,13 @@ export function MainBoard() {
     return false;
   };
 
-  const resolveCoverTargetContext = (widget?: Widget) => {
-    const targetWidget = widget?.kind === 'cover' ? widget : activeWidget?.kind === 'cover' ? activeWidget : undefined;
-    const entityId = targetWidget?.entityId;
-    const liveEntity = entityId ? haStatesForUi[entityId] : undefined;
-    const rawAttributes = liveEntity?.rawAttributes;
-    const stateValue = normalizeCoverState(
-      toTrimmedString(liveEntity?.state) ??
-        toTrimmedString(liveEntity?.stateLabel) ??
-        targetWidget?.status,
-    );
-    const position = resolveCoverPosition(
-      stateValue,
-      resolveCoverPositionAttribute(rawAttributes) ?? targetWidget?.value,
-      typeof targetWidget?.value === 'number' ? targetWidget.value : 70,
-    );
-    const tiltPosition = resolveCoverTiltPosition(
-      resolveCoverTiltAttribute(rawAttributes) ?? targetWidget?.coverTiltPosition,
-      typeof targetWidget?.coverTiltPosition === 'number' ? targetWidget.coverTiltPosition : 50,
-    );
-    const supportedFeatures = resolveCoverSupportedFeatures(liveEntity);
-    return {
-      targetWidget,
-      entityId,
-      stateValue,
-      position,
-      tiltPosition,
-      supportedFeatures,
-    };
-  };
-
-  const canCallCoverService = (entityId: string | undefined): entityId is string =>
-    Boolean(isHaConnected && entityId && haStates[entityId]);
-
-  const patchLocalCoverEntity = (
-    entityId: string | undefined,
-    patch: {
-      state?: string;
-      position?: number;
-      tiltPosition?: number;
-    },
-  ) => {
-    if (!entityId) {
-      return;
-    }
-    setCoverStateMocks((current) => {
-      const entity = current[entityId];
-      if (!entity) {
-        return current;
-      }
-      const rawAttributes = { ...(entity.rawAttributes ?? {}) };
-      const nextState = patch.state ? normalizeCoverState(patch.state) : normalizeCoverState(entity.stateLabel ?? entity.state);
-      const currentPosition = resolveCoverPosition(
-        nextState,
-        resolveCoverPositionAttribute(rawAttributes) ?? entity.numericValue,
-        typeof entity.numericValue === 'number' ? entity.numericValue : 70,
-      );
-      const nextPosition = Number.isFinite(patch.position) ? clampPercent(patch.position ?? currentPosition) : currentPosition;
-      const currentTiltPosition = resolveCoverTiltPosition(resolveCoverTiltAttribute(rawAttributes), 50);
-      const nextTiltPosition = Number.isFinite(patch.tiltPosition)
-        ? clampPercent(patch.tiltPosition ?? currentTiltPosition)
-        : currentTiltPosition;
-
-      rawAttributes.current_position = nextPosition;
-      rawAttributes.current_cover_position = nextPosition;
-      rawAttributes.position = nextPosition;
-      rawAttributes.current_tilt_position = nextTiltPosition;
-      rawAttributes.current_cover_tilt_position = nextTiltPosition;
-      rawAttributes.tilt_position = nextTiltPosition;
-
-      return {
-        ...current,
-        [entityId]: {
-          ...entity,
-          state: nextState,
-          stateLabel: nextState,
-          numericValue: nextPosition,
-          toggleOn: nextState !== 'closed' && nextState !== 'unavailable' && nextState !== 'unknown' && nextPosition > 0,
-          rawAttributes,
-        },
-      };
-    });
-  };
-
-  const openCover = (widget?: Widget) => {
-    const { targetWidget, entityId } = resolveCoverTargetContext(widget);
-    if (canCallCoverService(entityId)) {
-      runCoverCommand({
-        entityId,
-        key: 'cover-motion',
-        service: 'open_cover',
-        pending: { state: 'opening', position: 100 },
-        fields: ['state', 'position'],
-        confirm: (entity) => {
-          const state = normalizeCoverState(toTrimmedString(entity?.state) ?? toTrimmedString(entity?.stateLabel));
-          const position = toFiniteNumber(resolveCoverPositionAttribute(entity?.rawAttributes));
-          return state === 'open' || almostEqual(position, 100, 1);
-        },
-      });
-      return;
-    }
-    if (!targetWidget) {
-      return;
-    }
-    updateWidget(targetWidget.id, (current) => ({
-      ...current,
-      status: 'open',
-      value: 100,
-      isOn: true,
-    }));
-    patchLocalCoverEntity(entityId, { state: 'open', position: 100 });
-  };
-
-  const closeCover = (widget?: Widget) => {
-    const { targetWidget, entityId } = resolveCoverTargetContext(widget);
-    if (canCallCoverService(entityId)) {
-      runCoverCommand({
-        entityId,
-        key: 'cover-motion',
-        service: 'close_cover',
-        pending: { state: 'closing', position: 0 },
-        fields: ['state', 'position'],
-        confirm: (entity) => {
-          const state = normalizeCoverState(toTrimmedString(entity?.state) ?? toTrimmedString(entity?.stateLabel));
-          const position = toFiniteNumber(resolveCoverPositionAttribute(entity?.rawAttributes));
-          return state === 'closed' || almostEqual(position, 0, 1);
-        },
-      });
-      return;
-    }
-    if (!targetWidget) {
-      return;
-    }
-    updateWidget(targetWidget.id, (current) => ({
-      ...current,
-      status: 'closed',
-      value: 0,
-      isOn: false,
-    }));
-    patchLocalCoverEntity(entityId, { state: 'closed', position: 0 });
-  };
-
-  const stopCover = (widget?: Widget) => {
-    const { targetWidget, entityId, position } = resolveCoverTargetContext(widget);
-    if (canCallCoverService(entityId)) {
-      const previousUpdated = toTrimmedString(haStates[entityId]?.rawAttributes?.__last_updated);
-      runCoverCommand({
-        entityId,
-        key: 'cover-motion',
-        service: 'stop_cover',
-        pending: { state: 'stopped', position },
-        fields: ['state', 'position'],
-        confirm: (entity) => {
-          const state = normalizeCoverState(toTrimmedString(entity?.state) ?? toTrimmedString(entity?.stateLabel));
-          const updated = toTrimmedString(entity?.rawAttributes?.__last_updated);
-          return (
-            state !== 'opening' &&
-            state !== 'closing' &&
-            (!previousUpdated || !updated || updated !== previousUpdated)
-          );
-        },
-      });
-      return;
-    }
-    if (!targetWidget) {
-      return;
-    }
-    updateWidget(targetWidget.id, (current) => ({
-      ...current,
-      status: 'stopped',
-      value: position,
-      isOn: position > 0,
-    }));
-    patchLocalCoverEntity(entityId, { state: 'stopped', position });
-  };
-
-  const setCoverPosition = (position: number, widget?: Widget) => {
-    const { targetWidget, entityId, position: currentPosition } = resolveCoverTargetContext(widget);
-    const safePosition = clampPercent(position);
-    if (canCallCoverService(entityId)) {
-      const pendingState =
-        safePosition > currentPosition
-          ? 'opening'
-          : safePosition < currentPosition
-            ? 'closing'
-            : 'stopped';
-      runCoverCommand({
-        entityId,
-        key: 'cover-motion',
-        service: 'set_cover_position',
-        payload: { position: safePosition },
-        pending: { state: pendingState, position: safePosition },
-        fields: ['state', 'position'],
-        confirm: (entity) => almostEqual(
-          toFiniteNumber(resolveCoverPositionAttribute(entity?.rawAttributes)),
-          safePosition,
-          1,
-        ),
-      });
-      return;
-    }
-    if (!targetWidget) {
-      return;
-    }
-    updateWidget(targetWidget.id, (current) => ({
-      ...current,
-      status: safePosition <= 0 ? 'closed' : 'open',
-      value: safePosition,
-      isOn: safePosition > 0,
-    }));
-    patchLocalCoverEntity(entityId, {
-      state: safePosition <= 0 ? 'closed' : 'open',
-      position: safePosition,
-    });
-  };
-
-  const openCoverTilt = (widget?: Widget) => {
-    const { targetWidget, entityId } = resolveCoverTargetContext(widget);
-    if (canCallCoverService(entityId)) {
-      runCoverCommand({
-        entityId,
-        key: 'cover-tilt',
-        service: 'open_cover_tilt',
-        pending: { tiltPosition: 100 },
-        fields: ['tiltPosition'],
-        confirm: (entity) => almostEqual(toFiniteNumber(resolveCoverTiltAttribute(entity?.rawAttributes)), 100, 1),
-      });
-      return;
-    }
-    if (!targetWidget) {
-      return;
-    }
-    updateWidget(targetWidget.id, (current) => ({
-      ...current,
-      coverTiltPosition: 100,
-    }));
-    patchLocalCoverEntity(entityId, { tiltPosition: 100 });
-  };
-
-  const closeCoverTilt = (widget?: Widget) => {
-    const { targetWidget, entityId } = resolveCoverTargetContext(widget);
-    if (canCallCoverService(entityId)) {
-      runCoverCommand({
-        entityId,
-        key: 'cover-tilt',
-        service: 'close_cover_tilt',
-        pending: { tiltPosition: 0 },
-        fields: ['tiltPosition'],
-        confirm: (entity) => almostEqual(toFiniteNumber(resolveCoverTiltAttribute(entity?.rawAttributes)), 0, 1),
-      });
-      return;
-    }
-    if (!targetWidget) {
-      return;
-    }
-    updateWidget(targetWidget.id, (current) => ({
-      ...current,
-      coverTiltPosition: 0,
-    }));
-    patchLocalCoverEntity(entityId, { tiltPosition: 0 });
-  };
-
-  const stopCoverTilt = (widget?: Widget) => {
-    const { targetWidget, entityId, tiltPosition } = resolveCoverTargetContext(widget);
-    if (canCallCoverService(entityId)) {
-      const previousUpdated = toTrimmedString(haStates[entityId]?.rawAttributes?.__last_updated);
-      runCoverCommand({
-        entityId,
-        key: 'cover-tilt',
-        service: 'stop_cover_tilt',
-        pending: { tiltPosition },
-        fields: ['tiltPosition'],
-        confirm: (entity) => {
-          const updated = toTrimmedString(entity?.rawAttributes?.__last_updated);
-          return Boolean(updated && updated !== previousUpdated);
-        },
-      });
-      return;
-    }
-    if (!targetWidget) {
-      return;
-    }
-    updateWidget(targetWidget.id, (current) => ({
-      ...current,
-      coverTiltPosition: tiltPosition,
-    }));
-    patchLocalCoverEntity(entityId, { tiltPosition });
-  };
-
-  const setCoverTiltPosition = (position: number, widget?: Widget) => {
-    const { targetWidget, entityId } = resolveCoverTargetContext(widget);
-    const safePosition = clampPercent(position);
-    if (canCallCoverService(entityId)) {
-      runCoverCommand({
-        entityId,
-        key: 'cover-tilt',
-        service: 'set_cover_tilt_position',
-        payload: { tilt_position: safePosition },
-        pending: { tiltPosition: safePosition },
-        fields: ['tiltPosition'],
-        confirm: (entity) => almostEqual(
-          toFiniteNumber(resolveCoverTiltAttribute(entity?.rawAttributes)),
-          safePosition,
-          1,
-        ),
-      });
-      return;
-    }
-    if (!targetWidget) {
-      return;
-    }
-    updateWidget(targetWidget.id, (current) => ({
-      ...current,
-      coverTiltPosition: safePosition,
-    }));
-    patchLocalCoverEntity(entityId, { tiltPosition: safePosition });
-  };
+  const {
+    openCover, closeCover, stopCover, setCoverPosition,
+    openCoverTilt, closeCoverTilt, stopCoverTilt, setCoverTiltPosition,
+  } = useCoverCommands({
+    activeWidget, isHaConnected, haStates, haStatesForUi,
+    setCoverStateMocks, updateWidget, runCoverCommand,
+  });
 
   const runHaCoordinatedCommand = ({
     key,
@@ -7556,431 +6357,11 @@ export function MainBoard() {
     });
   };
 
-  const buildCameraPtzMovePayloads = (
-    entityId: string,
-    direction: CameraPtzDirection,
-    serviceTarget: CameraPtzServiceTarget,
-  ) => {
-    const vector = CAMERA_PTZ_DIRECTION_VECTORS[direction];
-    const hasField = (field: string) => serviceTarget.fields.has(field);
-    const payloads: Array<Record<string, unknown>> = [];
-    const basePayload: Record<string, unknown> = { entity_id: entityId };
-
-    if (hasField('movement')) {
-      payloads.push({ ...basePayload, movement: vector.movement });
-      payloads.push({ ...basePayload, movement: vector.movement.toUpperCase() });
-      payloads.push({ ...basePayload, movement: vector.movement.replace('_', '-') });
-    }
-
-    const panField = hasField('pan_velocity') ? 'pan_velocity' : hasField('pan') ? 'pan' : undefined;
-    const tiltField = hasField('tilt_velocity') ? 'tilt_velocity' : hasField('tilt') ? 'tilt' : undefined;
-    const zoomField = hasField('zoom_velocity') ? 'zoom_velocity' : hasField('zoom') ? 'zoom' : undefined;
-    const dynamicPayload: Record<string, unknown> = { ...basePayload };
-
-    if (panField) {
-      dynamicPayload[panField] = vector.pan;
-    }
-    if (tiltField) {
-      dynamicPayload[tiltField] = vector.tilt;
-    }
-    if (zoomField) {
-      dynamicPayload[zoomField] = 0;
-    }
-    if (hasField('distance')) {
-      dynamicPayload.distance = 0.15;
-    }
-    if (hasField('speed')) {
-      dynamicPayload.speed = 0.5;
-    }
-    if (hasField('move_mode')) {
-      dynamicPayload.move_mode = 'ContinuousMove';
-    }
-    if (hasField('continuous_duration')) {
-      dynamicPayload.continuous_duration = 0.5;
-    }
-    if (Object.keys(dynamicPayload).length > 1) {
-      payloads.push(dynamicPayload);
-    }
-
-    payloads.push({
-      ...basePayload,
-      pan: vector.pan,
-      tilt: vector.tilt,
-      zoom: 0,
-      speed: 0.5,
-      move_mode: 'ContinuousMove',
-    });
-
-    const seen = new Set<string>();
-    return payloads.filter((payload) => {
-      const key = JSON.stringify(payload);
-      if (seen.has(key)) {
-        return false;
-      }
-      seen.add(key);
-      return true;
-    });
-  };
-
-  const buildCameraPtzStopPayloads = (
-    entityId: string,
-    serviceTarget: CameraPtzServiceTarget,
-  ) => {
-    const hasField = (field: string) => serviceTarget.fields.has(field);
-    const payloads: Array<Record<string, unknown>> = [];
-    const basePayload: Record<string, unknown> = { entity_id: entityId };
-
-    if (hasField('movement')) {
-      payloads.push({ ...basePayload, movement: 'stop' });
-      payloads.push({ ...basePayload, movement: 'STOP' });
-    }
-
-    const panField = hasField('pan_velocity') ? 'pan_velocity' : hasField('pan') ? 'pan' : undefined;
-    const tiltField = hasField('tilt_velocity') ? 'tilt_velocity' : hasField('tilt') ? 'tilt' : undefined;
-    const zoomField = hasField('zoom_velocity') ? 'zoom_velocity' : hasField('zoom') ? 'zoom' : undefined;
-    const dynamicPayload: Record<string, unknown> = { ...basePayload };
-
-    if (panField) {
-      dynamicPayload[panField] = 0;
-    }
-    if (tiltField) {
-      dynamicPayload[tiltField] = 0;
-    }
-    if (zoomField) {
-      dynamicPayload[zoomField] = 0;
-    }
-    if (hasField('move_mode')) {
-      dynamicPayload.move_mode = 'Stop';
-    }
-    if (Object.keys(dynamicPayload).length > 1) {
-      payloads.push(dynamicPayload);
-    }
-
-    payloads.push({ ...basePayload, move_mode: 'Stop' });
-    payloads.push({ ...basePayload, movement: 'stop' });
-
-    const seen = new Set<string>();
-    return payloads.filter((payload) => {
-      const key = JSON.stringify(payload);
-      if (seen.has(key)) {
-        return false;
-      }
-      seen.add(key);
-      return true;
-    });
-  };
-
-  const runCameraPtzPayloads = async (
-    serviceTarget: CameraPtzServiceTarget,
-    payloads: Array<Record<string, unknown>>,
-  ) => {
-    for (const payload of payloads) {
-      const success = await callHaService(serviceTarget.domain, serviceTarget.service, payload);
-      if (success) {
-        return true;
-      }
-    }
-    return false;
-  };
-
-  const runCameraPtzButtonPresses = async (entityIds: string[]) => {
-    let success = false;
-    for (const buttonEntityId of entityIds) {
-      const pressed = await callHaService('button', 'press', {
-        entity_id: buttonEntityId,
-      });
-      if (pressed) {
-        success = true;
-      }
-    }
-    return success;
-  };
-
-  const resolveCameraPtzTargets = () => {
-    if (cameraPtzServiceTarget) {
-      return [cameraPtzServiceTarget];
-    }
-    return CAMERA_PTZ_SERVICE_CANDIDATES.map((candidate) => ({
-      domain: candidate.domain,
-      service: candidate.service,
-      fields: new Set<string>(),
-    }));
-  };
-
-  const moveCameraPtz = (direction: CameraPtzDirection, requestedEntityId?: string) => {
-    if (!isHaConnected) {
-      return;
-    }
-    const targetWidget = activeWidget?.kind === 'camera' ? activeWidget : undefined;
-    const entityId = (requestedEntityId ?? contextCamera.entityId ?? targetWidget?.entityId ?? '').trim();
-    const liveEntity = haStatesForUi[entityId];
-    const rawAttributes = liveEntity?.rawAttributes;
-    const cameraEntityId =
-      toTrimmedString(rawAttributes?.camera_entity_id) ??
-      toTrimmedString(rawAttributes?.entity_id) ??
-      entityId;
-    const cameraFriendlyName =
-      toTrimmedString(rawAttributes?.friendly_name) ??
-      targetWidget?.title ??
-      entityId;
-    const targetPtzButtons = resolveCameraPtzButtons(cameraEntityId, cameraFriendlyName, haStatesForUi);
-    const targetHasPtzButtons = hasAnyCameraPtzButton(targetPtzButtons);
-    const targetSupportsPtz = targetHasPtzButtons || resolveCameraSupportsPtz(cameraEntityId, rawAttributes, haServiceRegistry);
-    if (!entityId || !targetSupportsPtz) {
-      return;
-    }
-
-    const buttonSequence = resolveCameraPtzButtonPressSequence(direction, targetPtzButtons);
-    if (buttonSequence.length > 0) {
-      cameraPtzControlModeRef.current = 'button';
-      void commandCoordinator.run({
-        key: `camera-ptz:${entityId}`,
-        entityId,
-        domain: 'camera',
-        service: 'ptz',
-        confirmation: 'service_response',
-        send: () => runCameraPtzButtonPresses(buttonSequence),
-        onRollback: (reason) => reportUnconfirmedCommand(reason, 'La videocamera non ha accettato il movimento PTZ.'),
-      });
-      return;
-    }
-    if (targetHasPtzButtons && !cameraPtzServiceTarget) {
-      return;
-    }
-
-    cameraPtzControlModeRef.current = 'service';
-    const serviceTargets = resolveCameraPtzTargets();
-    void commandCoordinator.run({
-      key: `camera-ptz:${entityId}`,
-      entityId,
-      domain: 'camera',
-      service: 'ptz',
-      confirmation: 'service_response',
-      send: async () => {
-        for (const serviceTarget of serviceTargets) {
-          const payloads = buildCameraPtzMovePayloads(entityId, direction, serviceTarget);
-          if (await runCameraPtzPayloads(serviceTarget, payloads)) return true;
-        }
-        return false;
-      },
-      onRollback: (reason) => reportUnconfirmedCommand(reason, 'La videocamera non ha accettato il movimento PTZ.'),
-    });
-  };
-
-  const stopCameraPtz = (requestedEntityId?: string) => {
-    if (!isHaConnected) {
-      return;
-    }
-    const controlMode = cameraPtzControlModeRef.current;
-    if (controlMode === 'button') {
-      cameraPtzControlModeRef.current = null;
-      return;
-    }
-    const targetWidget = activeWidget?.kind === 'camera' ? activeWidget : undefined;
-    const entityId = (requestedEntityId ?? contextCamera.entityId ?? targetWidget?.entityId ?? '').trim();
-    const liveEntity = haStatesForUi[entityId];
-    const rawAttributes = liveEntity?.rawAttributes;
-    const cameraEntityId =
-      toTrimmedString(rawAttributes?.camera_entity_id) ??
-      toTrimmedString(rawAttributes?.entity_id) ??
-      entityId;
-    const cameraFriendlyName =
-      toTrimmedString(rawAttributes?.friendly_name) ??
-      targetWidget?.title ??
-      entityId;
-    const targetPtzButtons = resolveCameraPtzButtons(cameraEntityId, cameraFriendlyName, haStatesForUi);
-    const targetHasPtzButtons = hasAnyCameraPtzButton(targetPtzButtons);
-    const targetSupportsPtz = targetHasPtzButtons || resolveCameraSupportsPtz(cameraEntityId, rawAttributes, haServiceRegistry);
-    if (!entityId || !targetSupportsPtz) {
-      cameraPtzControlModeRef.current = null;
-      return;
-    }
-    if (targetHasPtzButtons && !cameraPtzServiceTarget) {
-      cameraPtzControlModeRef.current = null;
-      return;
-    }
-    const serviceTargets = resolveCameraPtzTargets();
-    void commandCoordinator.run({
-      key: `camera-ptz:${entityId}`,
-      entityId,
-      domain: 'camera',
-      service: 'ptz_stop',
-      confirmation: 'service_response',
-      send: async () => {
-        for (const serviceTarget of serviceTargets) {
-          const payloads = buildCameraPtzStopPayloads(entityId, serviceTarget);
-          if (await runCameraPtzPayloads(serviceTarget, payloads)) return true;
-        }
-        return false;
-      },
-      onConfirmed: () => {
-        cameraPtzControlModeRef.current = null;
-      },
-      onRollback: (reason) => {
-        cameraPtzControlModeRef.current = null;
-        reportUnconfirmedCommand(reason, 'La videocamera non ha accettato l’arresto PTZ.');
-      },
-    });
-  };
-
-  const runCameraRelatedEntityAction = async (request: CameraRelatedEntityActionRequest) => {
-    const entityId = request.entity.entityId.trim();
-    const domain = entityId.split('.')[0]?.trim();
-    if (!entityId || !domain) {
-      return false;
-    }
-
-    const isLocalCameraMock =
-      effectiveRuntimeMode === 'demo' &&
-      activeWidget?.dataSource === 'mock' &&
-      Boolean(cameraStateMocks[entityId]) &&
-      !haStates[entityId];
-    if (isLocalCameraMock) {
-      const current = cameraStateMocks[entityId];
-      if (!current) return false;
-      if (request.action === 'toggle') {
-        const nextOn = !Boolean(current.toggleOn ?? toBoolean(current.state));
-        setCameraStateMocks((states) => ({
-          ...states,
-          [entityId]: {
-            ...states[entityId],
-            state: nextOn ? 'on' : 'off',
-            stateLabel: nextOn ? 'Attivo' : 'Disattivato',
-            toggleOn: nextOn,
-          },
-        }));
-        return true;
-      }
-      if (request.action === 'select' && typeof request.value === 'string') {
-        setCameraStateMocks((states) => ({
-          ...states,
-          [entityId]: { ...states[entityId], state: request.value as string, stateLabel: request.value as string },
-        }));
-        return true;
-      }
-      if (request.action === 'set_value') {
-        const value = toFiniteNumber(request.value);
-        if (value === undefined) return false;
-        setCameraStateMocks((states) => ({
-          ...states,
-          [entityId]: { ...states[entityId], state: `${value}`, stateLabel: `${value}`, numericValue: value },
-        }));
-        return true;
-      }
-      if (request.action === 'press') {
-        const timestamp = new Date().toISOString();
-        setCameraStateMocks((states) => {
-          const camera = states[CAMERA_MAX_COMPAT_MOCK_ENTITY_ID];
-          const cameraAttributes = { ...(camera?.rawAttributes ?? {}) };
-          const previousEvents = Array.isArray(cameraAttributes.event_log) ? cameraAttributes.event_log : [];
-          cameraAttributes.event_log = [
-            {
-              title: 'Istantanea acquisita',
-              type: 'motion',
-              timestamp,
-              thumbnail_url: camera?.imageUrl,
-            },
-            ...previousEvents,
-          ].slice(0, 20);
-          return {
-            ...states,
-            [entityId]: { ...states[entityId], state: timestamp, stateLabel: 'Eseguito' },
-            [CAMERA_MAX_COMPAT_MOCK_ENTITY_ID]: { ...camera, rawAttributes: cameraAttributes },
-          };
-        });
-        return true;
-      }
-      return false;
-    }
-
-    if (!isHaConnected) {
-      return false;
-    }
-
-    if (request.action === 'press') {
-      if (domain !== 'button' && domain !== 'input_button') {
-        return false;
-      }
-      return runHaCoordinatedCommand({
-        key: 'camera-related-press',
-        entityId,
-        domain,
-        service: 'press',
-        timeoutMs: MEDIA_COMMAND_TTL_MS,
-        confirmation: 'service_response',
-        errorMessage: 'Il controllo della videocamera non ha accettato il comando.',
-      });
-    }
-
-    if (request.action === 'select') {
-      const option = toTrimmedString(request.value);
-      if (!option || (domain !== 'select' && domain !== 'input_select')) {
-        return false;
-      }
-      return runHaCoordinatedCommand({
-        key: 'camera-related-select',
-        entityId,
-        domain,
-        service: 'select_option',
-        payload: { option },
-        timeoutMs: MEDIA_COMMAND_TTL_MS,
-        confirm: (entity) => normalizeLower(toTrimmedString(entity?.state)) === normalizeLower(option),
-        errorMessage: 'Il controllo della videocamera non ha confermato la selezione.',
-      });
-    }
-
-    if (request.action === 'set_value') {
-      const value = toFiniteNumber(request.value);
-      if (value === undefined || (domain !== 'number' && domain !== 'input_number')) {
-        return false;
-      }
-      return runHaCoordinatedCommand({
-        key: 'camera-related-value',
-        entityId,
-        domain,
-        service: 'set_value',
-        payload: { value },
-        timeoutMs: MEDIA_COMMAND_TTL_MS,
-        confirm: (entity) => almostEqual(
-          toFiniteNumber(entity?.numericValue) ?? toFiniteNumber(entity?.state),
-          value,
-        ),
-        errorMessage: 'Il controllo della videocamera non ha confermato il valore.',
-      });
-    }
-
-    if (request.action === 'toggle') {
-      const liveEntity = haStatesForUi[entityId] ?? haStatesForUi[entityId.toLowerCase()];
-      const rawState = toTrimmedString(liveEntity?.state) ?? request.entity.state;
-      const normalizedState = normalizeLower(rawState);
-      const currentIsOn =
-        toBoolean(rawState) ??
-        ['open', 'opening', 'playing', 'recording', 'detected', 'active', 'home'].includes(normalizedState);
-      const nextService = currentIsOn ? 'turn_off' : 'turn_on';
-      const serviceDomain = domain === 'switch' || domain === 'input_boolean' || domain === 'light' || domain === 'fan' || domain === 'siren'
-        ? domain
-        : 'homeassistant';
-      const service = serviceDomain === 'homeassistant' ? 'toggle' : nextService;
-      return commandCoordinator.run({
-        key: `camera-related-toggle:${entityId}`,
-        entityId,
-        domain: serviceDomain,
-        service,
-        timeoutMs: MEDIA_COMMAND_TTL_MS,
-        send: () => callHaService(serviceDomain, service, { entity_id: entityId }),
-        confirm: (entity) => {
-          const state = normalizeLower(toTrimmedString(entity?.state));
-          const nextIsOn = typeof entity?.toggleOn === 'boolean'
-            ? entity.toggleOn
-            : ['on', 'open', 'playing', 'recording', 'detected', 'active', 'home'].includes(state);
-          return nextIsOn === !currentIsOn;
-        },
-        onRollback: (reason) => reportUnconfirmedCommand(reason, 'Il controllo della videocamera non ha confermato il nuovo stato.'),
-      });
-    }
-
-    return false;
-  };
+  const { moveCameraPtz, stopCameraPtz, runCameraRelatedEntityAction } = useCameraCommands({
+    activeWidget, effectiveRuntimeMode, isHaConnected, haStates, haStatesForUi,
+    cameraStateMocks, setCameraStateMocks, contextCamera, cameraPtzServiceTarget,
+    haServiceRegistry, commandCoordinator, callHaService, runHaCoordinatedCommand, reportUnconfirmedCommand,
+  });
 
   const loadSensorHistory = useCallback(
     async (entityId: string) => {
@@ -8149,378 +6530,21 @@ export function MainBoard() {
     widgets,
   ]);
 
-  const openLiveControls = (
-    widget: Widget,
-    options: { performPrimaryAction?: boolean } = {},
-  ) => {
-    preloadDashboardDeviceContext();
-    const liveEntity = isHaConnected ? haStatesForUi[widget.entityId] : undefined;
-    const microWidgets = widget.widgets ?? [];
+  const { openLiveControls, clearContextSelection, openWeatherControls } = createDashboardContextActions({
+    isHaConnected, haStatesForUi, haUrl, locale, t, weather: state.weather,
+    membersLivePresence, membersLiveMapPoints, sensorHistoryByEntity,
+    preloadDashboardDeviceContext, toggleLightEntity, loadSensorHistory,
+    setActiveDevice, setSelectedWidgetId, setSelectedSectionId,
+  });
 
-    if (widget.kind === 'calendar') {
-      const calendarEntity = liveEntity ?? haStatesForUi[widget.entityId];
-      const rawAttributes = calendarEntity?.rawAttributes;
-      const supportedFeatures = typeof calendarEntity?.supportedFeatures === 'number'
-        ? calendarEntity.supportedFeatures
-        : toFiniteNumber(rawAttributes?.supported_features) ?? 0;
-      setActiveDevice({
-        id: widget.id,
-        type: 'calendar',
-        name: widget.title || toTrimmedString(rawAttributes?.friendly_name) || t('home.catalog.widget.calendar'),
-        microWidgets,
-        status: calendarEntity?.state === 'on' ? t('calendar.panel.active') : t('calendar.panel.upcoming'),
-        calendarEntityId: widget.entityId,
-        calendarSupportedFeatures: supportedFeatures,
-      });
-      return;
-    }
-
-    if (widget.kind === 'members') {
-      setActiveDevice({
-        id: widget.id,
-        type: 'members',
-        name: widget.title || 'Members',
-        microWidgets,
-        status:
-          membersLiveMapPoints.length > 0
-            ? `${membersLiveMapPoints.length} posizioni rilevate`
-            : t('home.location.none'),
-        membersPresence: membersLivePresence,
-        membersMapPoints: membersLiveMapPoints,
-      });
-      return;
-    }
-
-    if (widget.kind === 'camera') {
-      const rawAttributes = liveEntity?.rawAttributes;
-      const stateValue = normalizeCameraState(
-        toTrimmedString(liveEntity?.stateLabel) ??
-          toTrimmedString(liveEntity?.state) ??
-          widget.status,
-      );
-      setActiveDevice({
-        id: widget.id,
-        type: 'camera',
-        name:
-          widget.title ||
-          toTrimmedString(rawAttributes?.friendly_name) ||
-          'Camera',
-        microWidgets,
-        status: isCameraOfflineState(stateValue) ? 'Offline' : 'Live',
-      });
-      return;
-    }
-
-    if (widget.kind === 'sensor') {
-      const sensorMeta = resolveSensorMeta(widget, liveEntity, haStatesForUi, locale);
-      const sensorHistory = sensorHistoryByEntity[widget.entityId] ?? [];
-      setActiveDevice({
-        id: widget.id,
-        type: 'sensor',
-        name: widget.title,
-        microWidgets,
-        status: sensorMeta.status,
-        sensorValue:
-          typeof liveEntity?.numericValue === 'number' && Number.isFinite(liveEntity.numericValue)
-            ? liveEntity.numericValue
-            : undefined,
-        sensorUnit: liveEntity?.unit ?? widget.unit,
-        sensorEntityId: widget.entityId,
-        sensorRawState: liveEntity?.state,
-        sensorDataSource: widget.dataSource,
-        sensorDeviceClass:
-          typeof liveEntity?.rawAttributes?.device_class === 'string'
-            ? liveEntity.rawAttributes.device_class
-            : undefined,
-        sensorDisplayPrecision: resolveSensorDisplayPrecision(
-          widget.sensorDisplayPrecision,
-          liveEntity?.rawAttributes,
-          liveEntity?.unit ?? widget.unit,
-        ),
-        sensorHistory,
-        sensorBattery: sensorMeta.battery,
-        sensorConnection: sensorMeta.connection,
-        sensorConnectionState: sensorMeta.connectionState,
-      });
-      if (isHaConnected && !widget.entityId.startsWith('binary_sensor.')) {
-        void loadSensorHistory(widget.entityId).then((nextHistory) => {
-          if (!nextHistory) {
-            return;
-          }
-          setActiveDevice((current) => {
-            if (!current || current.type !== 'sensor' || current.id !== widget.id) {
-              return current;
-            }
-            if (sameNumberSeries(current.sensorHistory, nextHistory)) {
-              return current;
-            }
-            return {
-              ...current,
-              sensorHistory: nextHistory,
-            };
-          });
-        });
-      }
-      return;
-    }
-
-    if (widget.kind === 'light' && options.performPrimaryAction !== false) {
-      toggleLightEntity(widget);
-    }
-
-    if (widget.kind === 'switch') {
-      const rawAttributes = liveEntity?.rawAttributes;
-      const stateValue = normalizeLower(
-        typeof liveEntity?.toggleOn === 'boolean'
-          ? liveEntity.toggleOn
-            ? 'on'
-            : 'off'
-          : liveEntity?.stateLabel ?? liveEntity?.state ?? widget.status,
-      );
-      setActiveDevice({
-        id: widget.id,
-        type: 'switch',
-        name:
-          widget.title ||
-          toTrimmedString(rawAttributes?.friendly_name) ||
-          'Switch',
-        microWidgets,
-        status:
-          stateValue === 'on'
-            ? 'Acceso'
-            : stateValue === 'off'
-              ? 'Spento'
-              : stateValue === 'unavailable'
-                ? 'Non disponibile'
-                : t('home.state.unknown'),
-        switchEntityId: widget.entityId,
-        switchConsumptionEntityId: widget.switchConsumptionEntityId,
-      });
-      return;
-    }
-    if (widget.kind === 'fan') {
-      const fan = resolveFanModel(liveEntity);
-      setActiveDevice({
-        id: widget.id,
-        type: 'fan',
-        name: widget.title || toTrimmedString(liveEntity?.rawAttributes?.friendly_name) || t('home.catalog.widget.fan'),
-        microWidgets,
-        status: fan.available ? (fan.isOn ? t('fan.state.on') : t('fan.state.off')) : t('fan.state.unavailable'),
-        fanEntityId: widget.entityId,
-      });
-      return;
-    }
-    if (widget.kind === 'humidifier') {
-      const humidifier = resolveHumidifierModel(liveEntity);
-      setActiveDevice({
-        id: widget.id,
-        type: 'humidifier',
-        name: widget.title || toTrimmedString(liveEntity?.rawAttributes?.friendly_name) || t('home.catalog.widget.humidifier'),
-        microWidgets,
-        status: humidifier.available ? (humidifier.isOn ? t('humidifier.state.on') : t('humidifier.state.off')) : t('humidifier.state.unavailable'),
-        humidifierEntityId: widget.entityId,
-      });
-      return;
-    }
-    if (widget.kind === 'alarm') {
-      const rawAttributes = liveEntity?.rawAttributes;
-      const supportedFeatures = resolveAlarmSupportedFeatures(liveEntity);
-      const stateValue = normalizeAlarmState(
-        toTrimmedString(liveEntity?.state) ??
-          toTrimmedString(liveEntity?.stateLabel) ??
-          widget.status,
-      );
-      setActiveDevice({
-        id: widget.id,
-        type: 'alarm',
-        name:
-          widget.title ||
-          toTrimmedString(rawAttributes?.friendly_name) ||
-          'Allarme',
-        microWidgets,
-        status: stateValue,
-        alarmState: stateValue,
-        alarmCodeRequired: typeof rawAttributes?.code_arm_required === 'boolean' ? rawAttributes.code_arm_required : false,
-        alarmChangedBy: toTrimmedString(rawAttributes?.changed_by),
-        alarmSupportedFeatures: supportedFeatures,
-      });
-      return;
-    }
-
-    if (widget.kind === 'vacuum') {
-      const useDemoData = !liveEntity && isDemoVacuumEntity(widget.entityId);
-      const sourceAttributes = liveEntity?.rawAttributes ?? buildFallbackVacuumAttributes(widget, useDemoData);
-      const normalizedState = normalizeVacuumState(
-        toTrimmedString(liveEntity?.stateLabel) ??
-          toTrimmedString(liveEntity?.state) ??
-          widget.status,
-      );
-      setActiveDevice({
-        id: widget.id,
-        type: 'vacuum',
-        name:
-          widget.title ||
-          toTrimmedString(sourceAttributes?.friendly_name) ||
-          'Robot Vacuum',
-        microWidgets,
-        status: toTrimmedString(sourceAttributes?.status) ?? translateVacuumState(normalizedState),
-        vacuumState: normalizedState,
-        vacuumBatteryLevel:
-          toFiniteNumber(sourceAttributes?.battery_level) ??
-          toFiniteNumber(sourceAttributes?.battery) ??
-          toFiniteNumber(widget.value),
-        vacuumFanSpeed:
-          toTrimmedString(sourceAttributes?.fan_speed) ??
-          toTrimmedString(sourceAttributes?.fan_mode) ??
-          toTrimmedString(widget.vacuumFanSpeed),
-        vacuumMapUrl: resolveVacuumMapUrl(liveEntity, haUrl) ?? toTrimmedString(sourceAttributes?.map_url),
-      });
-      return;
-    }
-
-    if (widget.kind === 'lock') {
-      const rawAttributes = liveEntity?.rawAttributes;
-      const stateValue = normalizeLockState(
-        toTrimmedString(liveEntity?.state) ??
-          toTrimmedString(liveEntity?.stateLabel) ??
-          widget.status,
-      );
-      const supportedFeatures =
-        typeof liveEntity?.supportedFeatures === 'number'
-          ? liveEntity.supportedFeatures
-          : toFiniteNumber(rawAttributes?.supported_features);
-      const supportsOpen = typeof supportedFeatures === 'number' && (supportedFeatures & LOCK_FEATURE_OPEN) !== 0;
-
-      setActiveDevice({
-        id: widget.id,
-        type: 'lock',
-        name:
-          widget.title ||
-          toTrimmedString(rawAttributes?.friendly_name) ||
-          t('home.lock'),
-        microWidgets,
-        status: translateLockState(stateValue),
-        lockState: stateValue,
-        lockChangedBy: toTrimmedString(rawAttributes?.changed_by),
-        lockSupportsOpen: supportsOpen,
-      });
-      return;
-    }
-
-    if (widget.kind === 'cover') {
-      const rawAttributes = liveEntity?.rawAttributes ?? buildFallbackCoverAttributes(widget);
-      const stateValue = normalizeCoverState(
-        toTrimmedString(liveEntity?.state) ??
-          toTrimmedString(liveEntity?.stateLabel) ??
-          widget.status,
-      );
-      const position = resolveCoverPosition(
-        stateValue,
-        resolveCoverPositionAttribute(rawAttributes) ?? widget.value,
-        typeof widget.value === 'number' ? widget.value : 70,
-      );
-      const tiltPosition = resolveCoverTiltPosition(
-        resolveCoverTiltAttribute(rawAttributes) ?? widget.coverTiltPosition,
-        typeof widget.coverTiltPosition === 'number' ? widget.coverTiltPosition : 50,
-      );
-      const supportedFeatures = resolveCoverSupportedFeatures(liveEntity);
-
-      setActiveDevice({
-        id: widget.id,
-        type: 'cover',
-        name:
-          widget.title ||
-          toTrimmedString(rawAttributes?.friendly_name) ||
-          'Tapparella',
-        microWidgets,
-        status: `${translateCoverState(stateValue)} ${position}%`,
-        coverState: stateValue,
-        coverPosition: position,
-        coverTiltPosition: tiltPosition,
-        coverSupportedFeatures: supportedFeatures,
-      });
-      return;
-    }
-
-    setActiveDevice({
-      id: widget.id,
-      type: widget.kind,
-      mediaEntityId: widget.kind === 'media' ? widget.entityId : undefined,
-      name: widget.title,
-      microWidgets,
-      status: liveEntity?.stateLabel ?? liveEntity?.state ?? widget.status,
-    } as ActiveDevice);
-  };
-
-  const clearContextSelection = () => {
-    setActiveDevice(null);
-    setSelectedWidgetId(null);
-    setSelectedSectionId(null);
-  };
-
-  const openWeatherControls = () => {
-    preloadDashboardDeviceContext();
-    setSelectedWidgetId(null);
-    setSelectedSectionId(null);
-    setActiveDevice({
-      id: 'weather.home',
-      type: 'weather',
-      name: state.weather.location,
-      status: state.weather.condition,
-    });
-  };
-
-  useEffect(() => {
-    if (!isHaConnected) {
-      setRunningSceneBySectionId((current) =>
-        Object.keys(current).length > 0 ? {} : current,
-      );
-      return;
-    }
-
-    setRunningSceneBySectionId((current) => {
-      if (Object.keys(current).length === 0) {
-        return current;
-      }
-
-      const now = Date.now();
-      let changed = false;
-      const next: Partial<Record<string, SceneRunState>> = { ...current };
-
-      Object.entries(current).forEach(([sectionId, runningScene]) => {
-        if (!runningScene || runningScene.actionType !== 'script' || !runningScene.scriptEntityId) {
-          return;
-        }
-
-        const scriptState = haStates[runningScene.scriptEntityId]?.state?.toLowerCase().trim() ?? '';
-        const isScriptRunning = scriptState === 'on' || scriptState === 'running' || scriptState === 'triggered';
-
-        if (isScriptRunning) {
-          if (!runningScene.observedRunning) {
-            next[sectionId] = {
-              ...runningScene,
-              observedRunning: true,
-            };
-            changed = true;
-          }
-          return;
-        }
-
-        if (runningScene.observedRunning) {
-          delete next[sectionId];
-          changed = true;
-          return;
-        }
-
-        if (now - runningScene.startedAt > SCENE_SCRIPT_START_GRACE_MS) {
-          delete next[sectionId];
-          changed = true;
-        }
-      });
-
-      return changed ? next : current;
-    });
-  }, [haStates, isHaConnected]);
+  const { runningSceneBySectionId, triggerSceneAction } = useSceneExecution({
+    isEditMode,
+    isHaConnected,
+    haStates,
+    callHaService,
+    addNotification,
+    t,
+  });
 
   // The scenes of the first Home scenes card, for the scenes quick card of the mobile menu.
   const sidebarScenesSection = useMemo(() => sections.find((section) => section.kind === 'scenes'), [sections]);
@@ -8537,125 +6561,6 @@ export function MainBoard() {
       }];
     });
   }, [sidebarScenesSection]);
-
-  /** False when Home Assistant refused the call, so that the card does not read as in place. */
-  const triggerSceneAction = async (section: DashboardSection, sceneId: SceneKey): Promise<boolean | void> => {
-    let failed = false;
-    if (isEditMode || section.kind !== 'scenes') {
-      return;
-    }
-    if (runningSceneBySectionId[section.id]) {
-      return;
-    }
-
-    const sceneLabel = section.sceneLabels?.[sceneId]?.trim() || sceneId.replace(/-/g, ' ');
-    if (!isHaConnected) {
-      addNotification('warning', 'Connetti Home Assistant per eseguire le azioni delle scene.');
-      return;
-    }
-
-    const actionConfig = section.sceneActions?.[sceneId];
-    const actionType = actionConfig?.type === 'service' ? 'service' : 'script';
-
-    if (actionType === 'service') {
-      const configuredService = actionConfig?.service?.trim() ?? '';
-      const dotIndex = configuredService.indexOf('.');
-      if (!configuredService || dotIndex <= 0 || dotIndex === configuredService.length - 1) {
-        addNotification(
-          'warning',
-          `Servizio non valido per la scena "${sceneLabel}". Usa formato dominio.servizio (es. light.turn_on).`,
-        );
-        return;
-      }
-
-      const domain = configuredService.slice(0, dotIndex);
-      const service = configuredService.slice(dotIndex + 1);
-      const payloadText = actionConfig?.payloadJson?.trim() ?? '';
-      let serviceData: Record<string, unknown> = {};
-
-      if (payloadText.length > 0) {
-        try {
-          const parsedPayload = JSON.parse(payloadText);
-          if (!parsedPayload || typeof parsedPayload !== 'object' || Array.isArray(parsedPayload)) {
-            addNotification('alert', `Payload JSON non valido per la scena "${sceneLabel}".`);
-            return;
-          }
-          serviceData = { ...(parsedPayload as Record<string, unknown>) };
-        } catch {
-          addNotification('alert', `Payload JSON non valido per la scena "${sceneLabel}".`);
-          return;
-        }
-      }
-
-      const configuredEntityId = actionConfig?.entityId?.trim();
-      if (configuredEntityId.length && serviceData.entity_id === undefined) {
-        serviceData.entity_id = configuredEntityId;
-      }
-
-      const startedAt = Date.now();
-      setRunningSceneBySectionId((current) => ({
-        ...current,
-        [section.id]: {
-          sceneId,
-          startedAt,
-          actionType: 'service',
-        },
-      }));
-      let serviceOk = false;
-      try {
-        serviceOk = await callHaService(domain, service, serviceData);
-      } finally {
-        setRunningSceneBySectionId((current) => {
-          const runningScene = current[section.id];
-          if (!runningScene || runningScene.sceneId !== sceneId) {
-            return current;
-          }
-          const next = { ...current };
-          delete next[section.id];
-          return next;
-        });
-      }
-      if (!serviceOk) {
-        addNotification('alert', `Azione scena "${sceneLabel}" non riuscita.`);
-      }
-      return serviceOk;
-    }
-
-    const configuredScript = actionConfig?.scriptEntityId?.trim() ?? section.sceneScripts?.[sceneId]?.trim() ?? '';
-    if (!configuredScript) {
-      addNotification('warning', t('home.scene.noScript', { scene: sceneLabel }));
-      return;
-    }
-
-    const scriptEntityId = configuredScript.startsWith('script.') ? configuredScript : `script.${configuredScript}`;
-    const startedAt = Date.now();
-    setRunningSceneBySectionId((current) => ({
-      ...current,
-      [section.id]: {
-        sceneId,
-        startedAt,
-        actionType: 'script',
-        scriptEntityId,
-        observedRunning: false,
-      },
-    }));
-    let scriptOk = false;
-    scriptOk = await callHaService('script', 'turn_on', { entity_id: scriptEntityId });
-    if (!scriptOk) failed = true;
-    if (!scriptOk) {
-      setRunningSceneBySectionId((current) => {
-        const runningScene = current[section.id];
-        if (!runningScene || runningScene.sceneId !== sceneId) {
-          return current;
-        }
-        const next = { ...current };
-        delete next[section.id];
-        return next;
-      });
-      addNotification('alert', `Esecuzione scena "${sceneLabel}" non riuscita.`);
-    }
-    return !failed;
-  };
 
   const handleWidgetClick = (widget: Widget) => {
     if (isEditMode) {
@@ -9594,55 +7499,22 @@ export function MainBoard() {
     }
 
     if (!isExternalNavigationTarget(normalized)) {
-      const currentRoute = `${routerLocation.pathname}${routerLocation.search}${routerLocation.hash}`;
-      const normalizedRouteForNavigate = normalized.startsWith('#')
-        ? `${routerLocation.pathname}${routerLocation.search}${normalized}`
-        : normalized.startsWith('?')
-          ? `${routerLocation.pathname}${normalized}`
-          : normalized;
-
-      if (canUseBrowserRouteNavigation) {
-        if (normalizedRouteForNavigate !== currentRoute) {
-          navigate(normalizedRouteForNavigate);
-        }
-      } else {
-        setInternalNavigationRoute(normalizedRouteForNavigate);
-      }
-
-      const nextIsConsumption = isConsumptionNavigationTarget(normalizedRouteForNavigate);
-      const nextIsConsumptionDetail = nextIsConsumption && isConsumptionDetailNavigationTarget(normalizedRouteForNavigate);
-      const nextIsAutomation = isAutomationNavigationTarget(normalizedRouteForNavigate);
-      const nextIsIrrigation = isIrrigationNavigationTarget(normalizedRouteForNavigate);
-      const nextIsRooms = isRoomsNavigationTarget(normalizedRouteForNavigate);
-      const nextIsSecurity = isSecurityNavigationTarget(normalizedRouteForNavigate);
-      const nextIsProfile = isProfileSettingsRoute(normalizedRouteForNavigate);
-      const nextIsSettings = isSettingsNavigationTarget(normalizedRouteForNavigate);
-      const nextIsKnownRoute =
-        isHomeNavigationTarget(normalizedRouteForNavigate) ||
-        nextIsConsumption ||
-        nextIsAutomation ||
-        nextIsIrrigation ||
-        nextIsRooms ||
-        nextIsSecurity ||
-        nextIsProfile ||
-        nextIsSettings;
-      const nextEditAvailability =
-        isHomeNavigationTarget(normalizedRouteForNavigate) ||
-        (!canUseBrowserRouteNavigation && !nextIsKnownRoute);
-      setIsConsumptionView(nextIsConsumption);
-      setIsConsumptionDetailView(nextIsConsumptionDetail);
-      setIsAutomationView(nextIsAutomation);
-      setIsIrrigationView(nextIsIrrigation);
-      setIsRoomsView(nextIsRooms);
-      setIsSecurityView(nextIsSecurity);
-      setIsSettingsView(nextIsSettings);
-      setIsProfileOpen(nextIsProfile);
-      setIsEditAvailableForRoute(nextEditAvailability);
+      const normalizedRouteForNavigate = navigateFromBar(normalized);
+      const routeState = resolveDashboardNavigationState(normalizedRouteForNavigate, canUseBrowserRouteNavigation);
+      setIsConsumptionView(routeState.isConsumption);
+      setIsConsumptionDetailView(routeState.isConsumptionDetail);
+      setIsAutomationView(routeState.isAutomation);
+      setIsIrrigationView(routeState.isIrrigation);
+      setIsRoomsView(routeState.isRooms);
+      setIsSecurityView(routeState.isSecurity);
+      setIsSettingsView(routeState.isSettings);
+      setIsProfileOpen(routeState.isProfile);
+      setIsEditAvailableForRoute(routeState.isEditAvailable);
       setActiveDevice(null);
       setSelectedWidgetId(null);
       setSelectedSectionId(null);
 
-      if (!nextEditAvailability) {
+      if (!routeState.isEditAvailable) {
         setIsEditMode(false);
         setEditConfirm(null);
         setIsCatalogOpen(false);
@@ -9776,9 +7648,6 @@ export function MainBoard() {
         : undefined,
     [callHaApi, stateTranslationsSupported],
   );
-  const currentNavigationRoute = canUseBrowserRouteNavigation
-    ? `${routerLocation.pathname}${routerLocation.search}${routerLocation.hash}`
-    : internalNavigationRoute;
   const isConsumptionImmersiveView = isConsumptionView && isConsumptionDetailView;
   const isIrrigationPage =
     isIrrigationView && /(?:^|#)\/?irrigation(?:[/?#]|$)/i.test(currentNavigationRoute);
@@ -9786,9 +7655,11 @@ export function MainBoard() {
     isIrrigationView && !isIrrigationPage && isNestedDashboardNavigationTarget(currentNavigationRoute);
   const isImmersiveView =
     isConsumptionImmersiveView || isIrrigationImmersiveView;
-  const isCasaView = currentNavigationRoute.split(/[?#]/, 1)[0].replace(/\/+$/, '').toLowerCase() === '/casa';
+  const currentPath = currentNavigationRoute.split(/[?#]/, 1)[0].replace(/\/+$/, '').toLowerCase();
+  const isCasaView = currentPath === '/casa';
+  const isCalendarView = currentPath === '/calendar';
   const isDashboardCanvasView =
-    !isConsumptionView && !isAutomationView && !isIrrigationView && !isRoomsView && !isSecurityView && !isSettingsView && !isCasaView;
+    !isConsumptionView && !isAutomationView && !isIrrigationView && !isRoomsView && !isSecurityView && !isSettingsView && !isCasaView && !isCalendarView;
   const viewportPreviewGridWidth = resolveDashboardViewportPreviewWidth(viewportPreviewMode);
   const shouldShowMobileSidebarShell =
     // While editing, the header "Modifica" takes the place of this row (dashboard-modifica.html).
@@ -9843,22 +7714,6 @@ export function MainBoard() {
         : settingsPath === '/settings/data' || settingsPath === '/settings/dashboard'
           ? 'config'
           : null;
-
-  const navigateWithinDashboard = (path: string, options?: { replace?: boolean }) => {
-    prefetchDashboardWorkspace(path);
-    if (canUseBrowserRouteNavigation) {
-      const currentRoute = `${routerLocation.pathname}${routerLocation.search}${routerLocation.hash}`;
-      if (path !== currentRoute) {
-        if (options?.replace) {
-          navigate(path, { replace: true });
-        } else {
-          navigate(path);
-        }
-      }
-      return;
-    }
-    setInternalNavigationRoute(path);
-  };
 
   // Appearance and language moved from the Profile to Settings › This device.
   // The old address is replaced before it paints, so Back never returns to it.
@@ -10184,6 +8039,14 @@ export function MainBoard() {
               onNavigate={navigateWithinDashboard}
               navigationRoute={activeNavigationRoute}
             />
+            </React.Suspense>
+          </div>
+        ) : isCalendarView ? (
+          <div className="h-full min-h-0 flex-1 overflow-hidden">
+            <React.Suspense fallback={<SecondaryWorkspaceLoading />}>
+              <PanelServicesProvider value={panelServices}>
+                <CalendarPage haStates={haStatesForUi} onNavigate={navigateWithinDashboard} />
+              </PanelServicesProvider>
             </React.Suspense>
           </div>
         ) : isSecurityView ? (
@@ -10726,7 +8589,6 @@ export function MainBoard() {
               vacuum={contextVacuum}
               lock={contextLock}
               cover={contextCover}
-              calendarAgenda={calendarAgenda}
               vacuumAreas={contextVacuum.areaOptions}
               actions={{
                 toggleLamp: () => toggleLightEntity(),
@@ -11082,6 +8944,8 @@ export function MainBoard() {
                   : hasGridEngine2Edits
                   ? gridEngine2SaveGate.allowed
                     ? t('home.ge2.validGeometry')
+                    : haDashboardLayoutPersistence.pendingRemoteUpdate
+                    ? t('home.ge2.blockedByRemote')
                     : t('home.ge2.blockedSave', { reason: gridEngine2SaveGate.reason ?? t('home.ge2.unverifiable') })
                   : t('dashboard.edit.description.exitDirty')
                 : t('dashboard.edit.description.exitClean')

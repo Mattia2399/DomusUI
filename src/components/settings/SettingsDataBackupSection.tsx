@@ -219,28 +219,26 @@ export function SettingsDataBackupSection({
 
         {slot.haBackup ?? null}
 
-        {(dashboardSecurity.can('restore_backup') && onRestoreStarterTemplate) || dashboardSecurity.can('reset_dashboard') ? (
-          <GlassList
-            ariaLabel={t('settings.ha.data.starter')}
-            footer={[
-              dashboardSecurity.can('restore_backup') && onRestoreStarterTemplate ? t('settings.ha.data.starterNote') : null,
-              dashboardSecurity.can('reset_dashboard') ? t('settings.ha.data.resetNote') : null,
-            ].filter(Boolean).join(' ')}
-          >
-            {dashboardSecurity.can('restore_backup') && onRestoreStarterTemplate ? (
-              <GlassListRow
-                command
-                className="is-danger"
-                title={t('settings.ha.data.starter')}
-                value={isActionBusy && !resetStage ? <GlassLoader size="sm" /> : undefined}
-                disabled={isActionBusy}
-                onPress={() => void handleRestoreStarterTemplate()}
-              />
-            ) : null}
-            {dashboardSecurity.can('reset_dashboard') ? (
-              <GlassListRow command className="is-danger" title={t('settings.backup.totalReset')} disabled={isActionBusy} onPress={() => void handleResetAll()} />
-            ) : null}
+        {dashboardSecurity.can('restore_backup') && onRestoreStarterTemplate ? (
+          <GlassList ariaLabel={t('settings.ha.data.starter')} footer={t('settings.ha.data.starterNote')}>
+            <GlassListRow
+              command
+              className="is-danger"
+              title={t('settings.ha.data.starter')}
+              value={isActionBusy && !resetStage ? <GlassLoader size="sm" /> : undefined}
+              disabled={isActionBusy}
+              onPress={() => void handleRestoreStarterTemplate()}
+            />
           </GlassList>
+        ) : null}
+
+        {/* What deletes everything stands by itself, last and away from the rest. */}
+        {dashboardSecurity.can('reset_dashboard') ? (
+          <div className="pt-[22px]">
+            <GlassList ariaLabel={t('settings.backup.totalReset')} footer={t('settings.ha.data.resetNote')}>
+              <GlassListRow command className="is-danger" title={t('settings.backup.totalReset')} disabled={isActionBusy} onPress={() => void handleResetAll()} />
+            </GlassList>
+          </div>
         ) : null}
       </div>
 

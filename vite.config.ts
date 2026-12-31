@@ -5,6 +5,7 @@ import path from 'path';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
 import { buildProductionCsp } from './src/security/contentSecurityPolicy';
 import { bundleGraphPlugin } from './scripts/bundle-graph-plugin.mjs';
+import { hostSafeAreaPlugin } from './scripts/host-safe-area-plugin';
 import { i18nCatalogPlugin } from './scripts/i18n-catalog-plugin';
 import { loadLocalHttpsOptions } from './vite.localHttps';
 import { packageVersion, productionCspPlugin } from './vite.shared';
@@ -39,17 +40,22 @@ export default defineConfig(({ mode }) => {
     .split(',')
     .map((value) => value.trim())
     .filter(Boolean);
+  // The Demo of the website (src/config/siteDemo.ts): the same app, served at
+  // /demo/ next to the presentation pages. No Home Assistant panel bridge, and
+  // the performance budget keeps measuring the HACS build only.
+  const siteDemo = mode === 'site-demo';
   return {
   plugins: [
     productionCspPlugin(buildProductionCsp(configuredOrigins)),
-    panelBridgeDistributionPlugin(),
+    ...(siteDemo ? [] : [panelBridgeDistributionPlugin()]),
     i18nCatalogPlugin(),
     react(),
     tailwindcss(),
+    hostSafeAreaPlugin(),
     // build/bundle-graph.json for the performance budget; dist is unchanged.
-    bundleGraphPlugin({ root: __dirname }),
+    ...(siteDemo ? [] : [bundleGraphPlugin({ root: __dirname })]),
   ],
-  base: './',
+  base: siteDemo ? '/demo/' : './',
   define: {
     __APP_VERSION__: JSON.stringify(packageVersion),
   },
@@ -65,6 +71,7 @@ export default defineConfig(({ mode }) => {
     legalComments: 'eof',
   },
   build: {
+    ...(siteDemo ? { outDir: 'dist-site/demo', emptyOutDir: true } : {}),
     rollupOptions: {
       input: [path.resolve(__dirname, 'index.html')],
       output: {

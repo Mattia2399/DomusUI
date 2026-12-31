@@ -67,6 +67,17 @@
   }
 }
 
+/* In a column, which scrolls, the picture with its events and the chart have the height they need: the groups come after them, never under. */
+.panel-shell[data-surface='column'] .panel-hero:has(> .panel-hero-main > .panel-camera) {
+  max-height: none;
+  flex: none;
+}
+
+.panel-shell[data-surface='column'] .panel-hero:has(> .panel-hero-main > .panel-sensor .dv-pn-period) {
+  max-height: 360px;
+  flex-basis: 340px;
+}
+
 /* A robot: its battery, what it is doing, how far it has gone. */
 .panel-vacuum {
   display: flex;
@@ -231,7 +242,7 @@
   text-align: left;
 }
 
-.panel-sensor > .dv-pn-value > span:first-child {
+.panel-sensor > .dv-pn-value > span:first-of-type {
   justify-content: flex-start;
 }
 
@@ -372,88 +383,6 @@
   .panel-sensor .dv-pn-note {
     display: none;
   }
-}
-
-/* The events of a day. */
-.panel-calendar-week {
-  width: 100%;
-}
-
-.panel-calendar {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.panel-calendar-day {
-  margin: 0;
-  color: var(--control-ink-2);
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.panel-calendar-day::first-letter {
-  text-transform: uppercase;
-}
-
-.panel-calendar-error {
-  margin: 0;
-  color: #ff453a;
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.panel-calendar-events {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.panel-calendar-waste.glass-btn {
-  align-self: flex-start;
-  margin-top: auto;
-}
-
-.panel-event {
-  display: flex;
-  width: 100%;
-  min-height: 44px;
-  gap: 10px;
-  border: 0;
-  padding: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-}
-
-button.panel-event {
-  cursor: pointer;
-}
-
-.panel-event > i {
-  width: 3px;
-  flex: none;
-  border-radius: 2px;
-}
-
-.panel-event > span {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  justify-content: center;
-  gap: 2px;
-}
-
-.panel-event b {
-  font-size: 15px;
-  font-weight: 700;
-}
-
-.panel-event > span > span {
-  color: var(--control-ink-2);
-  font-size: 13px;
-  font-weight: 500;
 }
 
 /* The people of the house (sezioni/pannello-persone.html, version A). */
@@ -998,4 +927,16 @@ button.panel-event {
 
 .panel-sensor .dv-pn-bars > i.is-now {
   box-shadow: 0 0 0 2px var(--dv-text);
+}
+
+/* What the sensor measures, above its value: to read only. */
+.dv-pn-kind {
+  align-self: flex-start;
+  border-radius: 999px;
+  padding: 4px 10px;
+  background: var(--control-soft);
+  color: var(--dv-t2);
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 600;
 }

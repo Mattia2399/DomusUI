@@ -1,4 +1,6 @@
 import type { SeriesPoint } from './sensor';
+import { humidityBand, type SensorKind } from './sensorKind';
+import { TEMPERATURE_KIND_SPECS, type TemperatureKind } from './temperatureKind';
 import { airBand, SENSOR_ALERT_THRESHOLDS as T, toCelsius, toKmh, toKw, type SensorFamily } from './sensorFamily';
 
 /*
@@ -56,6 +58,8 @@ export function statisticsQuery(entityId: string, period: Exclude<SensorPanelPer
     statistic_ids: [entityId],
     period: period === '7d' ? 'hour' : 'day',
     types: ['mean', 'min', 'max', 'change'],
+    // No conversion: the values stay in the unit of the sensor. The panel bridge asks for the key.
+    units: {},
   };
 }
 
@@ -111,7 +115,7 @@ export function idealBandOf(family: SensorFamily, deviceClass: string, unit: str
 
 export type ScaleZone = { label: ScaleWord; width: number; color: string };
 export type ScaleWord =
-  | 'ssTagCold' | 'ssTempComfort' | 'ssTagHot'
+  | 'ssSoilDry' | 'ssSoilWet' | 'ssBattCharge' | 'ssTagCold' | 'ssTempComfort' | 'ssTagHot' | 'ssKindNormal'
   | 'ssHumDry' | 'ssHumIdeal' | 'ssHumHumid'
   | 'ssAirGood' | 'ssAirFair' | 'ssAirPoor'
   | 'ssNormal' | 'snHigh' | 'snLimit'
@@ -134,13 +138,37 @@ const zonesFrom = (lo: number, hi: number, edges: [number, number], parts: Array
 };
 
 /** Where the value sits, for the families with a scale that means something. */
-export function scaleOf(family: SensorFamily, deviceClass: string, unit: string, value: number | null, meterKw: number): { zones: ScaleZone[]; mark: number } | null {
-  if (value === null) return null;
+export function scaleOf(
+  family: SensorFamily,
+  deviceClass: string,
+  unit: string,
+  value: number | null,
+  meterKw: number,
+  /** What the sensor measures (sensorKind.ts): its own normal, or no scale at all. */
+  kind: SensorKind | null = null,
+): { zones: ScaleZone[]; mark: number } | null {
+  if (value === null || kind === 'other' || kind === 'store' || kind === 'appliance' || kind === 'solar' || (family === 'humidity' && kind === 'outdoor')) return null;
+  const kindSpec = family === 'temperature' && kind && kind !== 'room' ? TEMPERATURE_KIND_SPECS[kind as Exclude<TemperatureKind, 'room'>] : undefined;
+  if (family === 'temperature' && kindSpec) {
+    if (!kindSpec.normal || !kindSpec.scale) return null;
+    const [lo, hi] = kindSpec.scale;
+    return {
+      zones: zonesFrom(lo, hi, kindSpec.normal, [['ssTagCold', BLUE], ['ssKindNormal', GREEN], ['ssTagHot', ORANGE]]).filter((zone) => zone.width > 0),
+      mark: fraction(toCelsius(value, unit), lo, hi),
+    };
+  }
   if (family === 'temperature' && deviceClass !== 'temperature_delta') {
     const [lo, hi] = T.temperature.scale;
     return {
       zones: zonesFrom(lo, hi, [18, T.temperature.hot], [['ssTagCold', BLUE], ['ssTempComfort', GREEN], ['ssTagHot', ORANGE]]),
       mark: fraction(toCelsius(value, unit), lo, hi),
+    };
+  }
+  if (family === 'humidity' && (kind === 'bath' || kind === 'soil')) {
+    const soil = kind === 'soil';
+    return {
+      zones: zonesFrom(0, 100, humidityBand(kind), [[soil ? 'ssSoilDry' : 'ssHumDry', ORANGE], ['ssKindNormal', GREEN], [soil ? 'ssSoilWet' : 'ssHumHumid', BLUE]]),
+      mark: fraction(value, 0, 100),
     };
   }
   if (family === 'humidity' && deviceClass === 'humidity') {
@@ -166,7 +194,7 @@ export function scaleOf(family: SensorFamily, deviceClass: string, unit: string,
   }
   if (family === 'battery') {
     return {
-      zones: zonesFrom(0, 100, [T.battery.low, T.battery.bands[2]], [['ssBattChange', RED], ['ssBattHalf', ORANGE], ['ssBattFull', GREEN]]),
+      zones: zonesFrom(0, 100, [T.battery.low, T.battery.bands[2]], [[kind === 'phone' ? 'ssBattCharge' : 'ssBattChange', RED], ['ssBattHalf', ORANGE], ['ssBattFull', GREEN]]),
       mark: fraction(value, 0, 100),
     };
   }
@@ -327,6 +355,8 @@ export type SensorChartInput = {
   /** A temperature of a room: false for a boiler, a freezer or the outside. */
   roomAir?: boolean;
   meterKw?: number;
+  /** What the sensor measures: only the whole house has the limit of the meter. */
+  kind?: SensorKind | null;
 };
 
 const airZones = (edges: readonly [number, number, number]): SensorChartZone[] => [
@@ -336,7 +366,7 @@ const airZones = (edges: readonly [number, number, number]): SensorChartZone[] =
   { to: Infinity, color: RED, word: 'ssAirBad' },
 ];
 
-export function chartOf({ family, deviceClass, stateClass, unit, value, roomAir = true, meterKw = T.energy.meterKw }: SensorChartInput): SensorChart {
+export function chartOf({ family, deviceClass, stateClass, unit, value, roomAir = true, meterKw = T.energy.meterKw, kind = null }: SensorChartInput): SensorChart {
   const cls = deviceClass;
   const total = stateClass === 'total' || stateClass === 'total_increasing';
   switch (family) {
@@ -350,7 +380,7 @@ export function chartOf({ family, deviceClass, stateClass, unit, value, roomAir 
     case 'time':
       return { shape: 'none' };
     case 'battery':
-      return { shape: 'steps', domain: [0, 100], low: T.battery.low };
+      return kind === 'store' || kind === 'other' ? { shape: 'steps', domain: [0, 100] } : { shape: 'steps', domain: [0, 100], low: T.battery.low };
     case 'price':
       return total ? { shape: 'bars', sum: true } : { shape: 'price' };
     default:
@@ -367,7 +397,7 @@ export function chartOf({ family, deviceClass, stateClass, unit, value, roomAir 
   }
   if (cls === 'power' || (!cls && family === 'energy' && /^(m?W|kW|MW)$/.test(unit))) {
     const factor = unit === 'W' ? 1000 : unit === 'mW' ? 1_000_000 : unit === 'MW' ? 0.001 : 1;
-    return { shape: 'area', limit: meterKw * factor };
+    return kind === null || kind === 'house' ? { shape: 'area', limit: meterKw * factor } : { shape: 'area' };
   }
   if (AREA_CLASSES.has(cls) || (!cls && (family === 'light' || family === 'energy'))) return { shape: 'area' };
   if (cls === 'voltage' && value !== null && value > 180 && value < 260) return { shape: 'line', nominal: { value: 230, lo: 207, hi: 253 }, minSpan: 20 };
@@ -381,6 +411,8 @@ export function chartOf({ family, deviceClass, stateClass, unit, value, roomAir 
     return band ? { shape: 'line', band } : { shape: 'line' };
   }
   if (family === 'humidity') {
+    if (kind === 'other' || kind === 'outdoor') return { shape: 'line' };
+    if (kind === 'bath' || kind === 'soil') return { shape: 'line', band: [...humidityBand(kind)] as [number, number] };
     if (cls === 'humidity') return { shape: 'line', band: [...T.humidity.ideal] as [number, number] };
     if (cls === 'moisture') return { shape: 'line', band: [...SENSOR_CHART_BANDS.moisture] as [number, number] };
     return { shape: 'line' };

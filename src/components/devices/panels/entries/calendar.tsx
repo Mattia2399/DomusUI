@@ -1,202 +1,116 @@
 import React from 'react';
-import { CalendarDays, Trash2 } from 'lucide-react';
-import type { CalendarAgendaController } from '../../../../hooks/useCalendarAgenda';
+import { CalendarDays } from 'lucide-react';
+import { Agenda, FailedCalendars, MiniMonth, NextEvent, rangeAround, useNow, WeekStrip } from '../../../calendar/CalendarPieces';
+import { useCalendarWords } from '../../../calendar/calendarWords';
+import { useCalendarEditor } from '../../../calendar/useCalendarEditor';
+import { useHouseCalendars } from '../../../../hooks/useHouseCalendars';
 import { useI18n } from '../../../../i18n/I18nProvider';
-import { usePanelSpecTranslations } from '../../../../i18n/panelSpecTranslations';
-import { usePanelsTranslations } from '../../../../i18n/panelsTranslations';
-import {
-  CALENDAR_FEATURE_CREATE_EVENT,
-  CALENDAR_FEATURE_DELETE_EVENT,
-  CALENDAR_FEATURE_UPDATE_EVENT,
-  isIrrigationCalendarEvent,
-  isWasteCalendarEvent,
-  type CalendarAgendaEvent,
-  type WasteTypeStyleMap,
-} from '../../../../services/calendarClient';
-import { CalendarEventForm, eventLook, initialForm, toDisplayDate, type EventFormState } from '../../../settings/CalendarEventForm';
+import { addDays, eventsOn, nextEvent, rgbOf } from '../../../../services/houseCalendars';
+import type { MockEntityStateMap } from '../../../../types/ha';
 import { GlassButton } from '../../../ui/GlassButton';
+import { GlassEmpty } from '../../../ui/GlassEmpty';
 import { GlassSkeleton } from '../../../ui/GlassSkeleton';
-import { localIsoDay, nextSevenDays, WeekDayStrip, type WeekDayBadge } from '../../../ui/WeekDayStrip';
-import type { PanelControl, PanelEntry, PanelSpec } from '../registry';
-import { PanelFitList } from './fitList';
-import { accentOf, ICON, PanelRows } from './shared';
-import './data.css';
+import type { PanelEntry, PanelSpec } from '../registry';
+import { PanelSurfaceContext } from '../shell/panelSurface';
+import { accentOf } from './shared';
 
 /*
- * A calendar: the events of the chosen day in the middle, the week always in view below,
- * when the next waste goes out, and + only if the entity can take a new event.
+ * The calendar (docs/design/calendario/calendario.html, version A): what comes next in large, the week,
+ * and the days one under the other. Every calendar of the house, each with its colour; the panel takes
+ * the one of the next event. In the window of Stanze the month stands at the left and the days at the right.
  */
 
 export type CalendarPanelInput = {
-  name: string;
-  /** The entity of the card: what the panel belongs to, as for every other device. Without it, its name. */
+  /** The entity of the card: what the panel belongs to, and where a new event starts. */
   entityId?: string;
-  supportedFeatures: number;
-  agenda: CalendarAgendaController;
-  wasteTypes?: WasteTypeStyleMap;
-  onConfigureWaste?: () => void;
+  name: string;
+  haStates: MockEntityStateMap;
+  onOpenCalendar?: () => void;
+  onOpenWaste?: () => void;
+  onOpenIrrigation?: () => void;
 };
 
-function useCalendarSpec({ name, entityId, supportedFeatures, agenda, wasteTypes = {}, onConfigureWaste }: CalendarPanelInput): PanelSpec {
-  const pt = usePanelsTranslations();
-  const sp = usePanelSpecTranslations();
-  const { locale, t, formatDate } = useI18n();
-  const [form, setForm] = React.useState<EventFormState | null>(null);
-  const [selectedDay, setSelectedDay] = React.useState<string | null>(null);
-  const [allOpen, setAllOpen] = React.useState(false);
-  const canCreate = (supportedFeatures & CALENDAR_FEATURE_CREATE_EVENT) !== 0;
-  const canUpdate = (supportedFeatures & CALENDAR_FEATURE_UPDATE_EVENT) !== 0;
-  const canDelete = (supportedFeatures & CALENDAR_FEATURE_DELETE_EVENT) !== 0;
-  const weekDays = nextSevenDays();
-  const today = weekDays[0].iso;
-  const tomorrow = weekDays[1].iso;
+const DAYS = 7;
+/** With nothing planned the panel is of the grey of the app, not of a calendar. */
+const NEUTRAL = '#8e8e93';
 
-  const eventsByDay = React.useMemo(() => {
-    const groups = new Map<string, CalendarAgendaEvent[]>();
-    agenda.events.forEach((event) => {
-      const date = toDisplayDate(event.start, event.allDay);
-      const startDay = Number.isFinite(date.getTime()) ? localIsoDay(date) : event.start.slice(0, 10);
-      // Events already running when the window opens belong to today.
-      const key = startDay < today ? today : startDay;
-      groups.set(key, [...(groups.get(key) ?? []), event]);
+function useCalendarSpec({ entityId, name, haStates, onOpenCalendar, onOpenWaste, onOpenIrrigation }: CalendarPanelInput): PanelSpec {
+  const { locale } = useI18n();
+  const now = useNow();
+  const words = useCalendarWords(now);
+  const { today, w } = words;
+  const wide = React.useContext(PanelSurfaceContext) === 'dialog';
+  const [day, setDay] = React.useState(today);
+  const range = rangeAround(today);
+  const month = addDays(today, 31);
+  const house = useHouseCalendars({ haStates, from: range.from, to: range.to > month ? range.to : month, today, language: locale });
+  const editor = useCalendarEditor({ house, words, now, preferred: entityId, onOpenWaste, onOpenIrrigation, onSaved: setDay });
+  const list = React.useRef<HTMLDivElement>(null);
+  const next = nextEvent(house.events, now);
+  const view = { events: house.events, calendars: house.calendars, now, words, onOpen: editor.openEvent };
+  const { openNew } = editor;
+
+  const choose = (chosen: string) => {
+    setDay(chosen);
+    // The list goes to that day, already there or drawn by this choice.
+    window.requestAnimationFrame(() => {
+      const box = list.current;
+      const target = box?.querySelector<HTMLElement>(`[data-day="${chosen}"]`);
+      if (box && target) box.scrollTo?.({ top: target.offsetTop - box.offsetTop, behavior: 'smooth' });
     });
-    return groups;
-  }, [agenda.events, today]);
-
-  const badgesByDay = new Map<string, WeekDayBadge[]>([...eventsByDay].map(([day, events]) => [day, events.map((event) => ({ key: event.uid, ...eventLook(event, wasteTypes) }))]));
-  const activeDay = selectedDay && weekDays.some((day) => day.iso === selectedDay) ? selectedDay : today;
-  const activeEvents = eventsByDay.get(activeDay) ?? [];
-  const todayCount = eventsByDay.get(today)?.length ?? 0;
-  const status = todayCount === 0 ? pt('calSubNone') : todayCount === 1 ? pt('calSubOne') : pt('calSubMany', { n: todayCount });
-  const dayLabel = (iso: string) => {
-    const date = formatDate(new Date(`${iso}T12:00:00`), { weekday: 'long', day: 'numeric', month: 'long' });
-    return iso === today ? `${pt('calToday')}, ${date}` : date;
   };
 
-  const nextWaste = weekDays.map((day) => ({ day: day.iso, event: eventsByDay.get(day.iso)?.find(isWasteCalendarEvent) })).find((entry) => entry.event);
-  const wasteWhen = nextWaste
-    ? nextWaste.day === today
-      ? pt('calToday').toLocaleLowerCase(locale)
-      : nextWaste.day === tomorrow
-        ? pt('calTomorrow')
-        : formatDate(new Date(`${nextWaste.day}T12:00:00`), { weekday: 'long' })
-    : '';
-  const wasteWhat = nextWaste?.event ? [nextWaste.event.summary, nextWaste.day === tomorrow ? pt('calWasteTonight') : null].filter(Boolean).join(' · ') : '';
-  // Only the Domus calendar publishes waste types, so they also reveal the link before any collection is due.
-  const showConfigureWaste = Boolean(onConfigureWaste) && (agenda.events.some(isWasteCalendarEvent) || Object.keys(wasteTypes).length > 0);
-
-  const week = (
-    <div className="panel-calendar-week">
-    <WeekDayStrip
-      days={weekDays}
-      badgesByDay={badgesByDay}
-      selectedDay={activeDay}
-      onSelectDay={setSelectedDay}
-      ariaLabel={t('calendar.panel.nextSevenDays')}
-      dayAccessibleName={({ iso }) => {
-        const events = eventsByDay.get(iso) ?? [];
-        return `${dayLabel(iso)}: ${events.length > 0 ? events.map((event) => event.summary).join(', ') : t('calendar.panel.empty')}`;
-      }}
-      locale={locale}
-      selectedClassName="bg-[#ff453a] text-white shadow-lg"
-    />
-    </div>
+  const waiting = house.loading && house.events.length === 0;
+  const agenda = waiting ? (
+    <GlassSkeleton shape="rows" count={4} label={w('loading')} />
+  ) : (
+    <Agenda from={wide ? day : today} count={DAYS} selected={day} {...view} />
   );
-
-  const eventRow = (event: CalendarAgendaEvent) => {
-    const fixed = isIrrigationCalendarEvent(event) || isWasteCalendarEvent(event);
-    const editable = !fixed && (canUpdate || canDelete);
-    const start = toDisplayDate(event.start, event.allDay);
-    const end = toDisplayDate(event.end, event.allDay);
-    const clockOf = (date: Date) => formatDate(date, { hour: '2-digit', minute: '2-digit' });
-    const when = event.allDay ? t('calendar.event.allDay') : Number.isFinite(end.getTime()) && end.getTime() > start.getTime() ? `${clockOf(start)} – ${clockOf(end)}` : clockOf(start);
-    const body = (
-      <>
-        <i style={{ background: eventLook(event, wasteTypes).color }} aria-hidden="true" />
-        <span>
-          <b>{event.summary}</b>
-          <span>{[when, event.location].filter(Boolean).join(' · ')}</span>
-        </span>
-      </>
-    );
-    return editable ? (
-      <button key={event.uid} type="button" className="panel-event" onClick={() => setForm(initialForm(event))}>
-        {body}
-      </button>
-    ) : (
-      <div key={event.uid} className="panel-event">
-        {body}
-      </div>
-    );
-  };
-
-  const big = (node: React.ReactNode) => ({ looks: ['rows' as const], big: () => node, group: node });
-  const controls: PanelControl[] = [{ id: 'week', icon: <CalendarDays {...ICON} />, label: sp.t('week'), ...big(week) }];
-  if (nextWaste?.event) {
-    controls.push({ id: 'waste', icon: <Trash2 {...ICON} />, label: pt('calWaste', { when: wasteWhen }), ...big(<PanelRows rows={[[wasteWhat, wasteWhen]]} />) });
-  }
-  const dayRows =
-    agenda.status === 'loading'
-      ? [<GlassSkeleton key="loading" shape="rows" label={t('calendar.panel.loading')} />]
-      : activeEvents.length === 0
-        ? [
-            <div key="empty" className="panel-event">
-          <span>
-            <b>{t('calendar.panel.dayEmpty')}</b>
-            <span>{pt('calFree')}</span>
-          </span>
-        </div>,
-          ]
-        : activeEvents.map(eventRow);
-  const page = form
-    ? {
-        title: form.uid ? t('calendar.form.edit') : t('calendar.form.new'),
-        onBack: () => setForm(null),
-        content: <CalendarEventForm form={form} agenda={agenda} canUpdate={canUpdate} canDelete={canDelete} onChange={setForm} onDone={() => setForm(null)} />,
-      }
-    : allOpen
-      ? { title: dayLabel(activeDay), onBack: () => setAllOpen(false), content: <div className="panel-calendar-events">{dayRows}</div> }
-      : undefined;
+  const failed = <FailedCalendars names={house.failed} words={words} onRetry={house.retry} />;
+  const hero = next ? <NextEvent event={next} words={words} onOpen={editor.openEvent} /> : null;
+  const toPage = onOpenCalendar ? (
+    <GlassButton variant="soft" onClick={onOpenCalendar}>
+      {w('open')}
+    </GlassButton>
+  ) : null;
+  const empty = !house.loading && house.calendars.length === 0;
 
   return {
     owner: entityId ?? name,
-    name,
-    status,
-    layout: 'calendar',
-    noRow: true,
-    heroName: dayLabel(activeDay),
-    accent: accentOf('255 69 58'),
-    tint: true,
+    name: w('title'),
+    status: waiting ? w('loading') : w('todayCount', { count: words.count(eventsOn(house.events, today).length) }),
+    accent: accentOf(rgbOf(next?.color ?? NEUTRAL)),
+    tint: Boolean(next),
     heroKind: 'data',
-    hero: (
-      <div className="dv-card panel-calendar">
-        {agenda.error ? (
-          <p className="panel-calendar-error" role="alert">
-            {agenda.error}
-          </p>
-        ) : null}
-        <p className="panel-calendar-day">{dayLabel(activeDay)}</p>
-        <PanelFitList className="panel-calendar-events" aria-live="polite" rows={dayRows} moreLabel={(count) => pt('listMore', { count })} onMore={() => setAllOpen(true)} />
-        {showConfigureWaste ? (
-          <GlassButton variant="soft" className="panel-group-action panel-calendar-waste" onClick={onConfigureWaste}>
-            {t('calendar.event.configureWaste')}
-          </GlassButton>
-        ) : null}
+    hero: null,
+    noRow: true,
+    page: editor.isOpen ? { title: editor.title, onBack: editor.close, content: <div className="hcal">{editor.body}</div> } : undefined,
+    free: empty ? (
+      <GlassEmpty icon={<CalendarDays size={26} strokeWidth={2} />} tone="app" title={w('none')} note={w('noneText')} />
+    ) : wide ? (
+      <div className="hcal hcal-panel is-window">
+        <div className="hcal-panel-side">
+          {failed}
+          {hero}
+          <MiniMonth events={house.events} words={words} selected={day} onSelect={choose} />
+          {toPage}
+        </div>
+        <div ref={list} className="hcal-panel-list">
+          {agenda}
+        </div>
+      </div>
+    ) : (
+      <div className="hcal hcal-panel">
+        {failed}
+        {hero}
+        <WeekStrip from={today} events={house.events} words={words} selected={day} onSelect={choose} />
+        <div ref={list} className="hcal-panel-list">
+          {agenda}
+        </div>
+        {toPage}
       </div>
     ),
-    controls,
-    page,
-    below: (
-      <>
-        {week}
-        {nextWaste?.event ? (
-          <p className="panel-screen-note">
-            {pt('calWaste', { when: wasteWhen })} · {wasteWhat}
-          </p>
-        ) : null}
-      </>
-    ),
-    action: canCreate && !form ? { kind: 'add', label: pt('calNew'), onPress: () => setForm(initialForm()) } : undefined,
+    action: openNew && !editor.isOpen ? { kind: 'add', label: w('newEvent'), onPress: () => openNew(day < today ? today : day) } : undefined,
   };
 }
 

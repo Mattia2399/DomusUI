@@ -133,10 +133,10 @@ export function ScreensaverDisplay({ mode, showDate, appearance, background, red
       <div
         className="absolute inset-0 flex flex-col items-center justify-center px-6"
         style={{
-          paddingTop: 'max(1.5rem, env(safe-area-inset-top))',
-          paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom))',
-          paddingLeft: 'max(1.5rem, env(safe-area-inset-left))',
-          paddingRight: 'max(1.5rem, env(safe-area-inset-right))',
+          paddingTop: 'max(1.5rem, var(--safe-area-inset-top, env(safe-area-inset-top)))',
+          paddingBottom: 'max(1.5rem, var(--safe-area-inset-bottom, env(safe-area-inset-bottom)))',
+          paddingLeft: 'max(1.5rem, var(--safe-area-inset-left, env(safe-area-inset-left)))',
+          paddingRight: 'max(1.5rem, var(--safe-area-inset-right, env(safe-area-inset-right)))',
         }}
       >
         <div
@@ -178,7 +178,7 @@ export function ScreensaverDisplay({ mode, showDate, appearance, background, red
       <div
         className="pointer-events-none absolute inset-x-0 flex flex-col items-center gap-2"
         style={{
-          bottom: 'max(1.5rem, env(safe-area-inset-bottom))',
+          bottom: 'max(1.5rem, var(--safe-area-inset-bottom, env(safe-area-inset-bottom)))',
           // The mark moves with the clock: nothing stays on the same pixels for hours.
           transform: `translate3d(${-offsetX}px, ${-offsetY / 2}px, 0)`,
           transition: reduceMotion ? undefined : 'transform 2.4s cubic-bezier(0.32, 0.72, 0, 1)',

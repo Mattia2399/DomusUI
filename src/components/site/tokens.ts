@@ -46,6 +46,9 @@ export const NAV_SECTIONS = [
 const REPOSITORY = 'https://github.com/Mattia2399/DomusUI';
 
 /** Only links that actually exist for the project. */
+/** The Demo of the app, published with the site at /demo/ (vite --mode site-demo). */
+export const siteDemoUrl = (locale: string) => `/demo/?lang=${locale === 'en' ? 'en' : 'it'}`;
+
 export const SITE_LINKS = {
   repository: REPOSITORY,
   releases: `${REPOSITORY}/releases`,

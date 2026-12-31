@@ -3,6 +3,9 @@ import { useRef } from 'react';
 import irrigationImage from '../assets/irrigation-smart-hero.webp';
 import poolImage from '../assets/pool-spa-preview.webp';
 import technicalImage from '../assets/technical-room-preview.webp';
+import climateScreen from '../assets/screen-climate.webp';
+import irrigationScreen from '../assets/screen-irrigation.webp';
+import roomsScreen from '../assets/screen-rooms.webp';
 import { useObservedElementSize } from '../../../hooks/useObservedElementSize';
 import { useIsWide } from '../hooks/useMediaQuery';
 import { useSceneProgress } from '../hooks/useSceneProgress';
@@ -10,17 +13,18 @@ import { useSiteCopy } from '../i18n/SiteLocaleProvider';
 import { DURATION, EASE_OUT, SECTION_IDS } from '../tokens';
 
 /**
- * APPS — the App Gallery as a horizontal, scroll-driven strip.
- * Statuses mirror docs/feature-status.md: only Irrigation is available (beta).
+ * HOME — the features of the house as a horizontal, scroll-driven strip:
+ * a photograph of the place and, over it, the real screen of the app
+ * (Demo screenshots, docs/design/sito/sito-prototipo.html).
  */
 
 type AppStatus = 'beta' | 'dev';
 
 // Visual data per app; the texts come from copy.apps.items (same order).
-const APPS: { status: AppStatus; image: string }[] = [
-  { status: 'beta', image: irrigationImage },
-  { status: 'dev', image: technicalImage },
-  { status: 'dev', image: poolImage },
+const APPS: { status: AppStatus; image: string; screen: string }[] = [
+  { status: 'beta', image: technicalImage, screen: climateScreen },
+  { status: 'beta', image: irrigationImage, screen: irrigationScreen },
+  { status: 'beta', image: poolImage, screen: roomsScreen },
 ];
 
 const STATUS_COLOR: Record<AppStatus, string> = {
@@ -40,11 +44,14 @@ function AppPanel({
   index,
   progress,
   className = '',
+  narrow = false,
 }: {
   app: App;
   index: number;
   progress?: MotionValue<number>;
   className?: string;
+  /** On phones the screen sits on top and the text below it. */
+  narrow?: boolean;
 }) {
   // Each image drifts against the strip for a subtle depth parallax.
   const still = useMotionValue(0);
@@ -69,7 +76,20 @@ function AppPanel({
           app.status === 'dev' ? 'bg-[rgb(3_5_10/0.55)]' : ''
         } bg-[linear-gradient(180deg,rgb(3_5_10/0.15)_0%,transparent_35%,rgb(3_5_10/0.88)_100%)]`}
       />
-      <div className="absolute inset-x-0 bottom-0 p-6 md:p-10">
+      <img
+        src={app.screen}
+        alt={app.screenAlt}
+        loading="lazy"
+        decoding="async"
+        width={600}
+        height={1298}
+        className={`s-app-screen absolute ${
+          narrow
+            ? 'left-1/2 top-6 h-[52%] -translate-x-1/2'
+            : 'right-[5%] top-1/2 w-[30%] max-h-[86%] -translate-y-1/2'
+        }`}
+      />
+      <div className={`absolute bottom-0 left-0 p-6 md:p-10 ${narrow ? 'right-0' : 'right-[38%]'}`}>
         <p className="s-chip mb-5 !bg-black/40 backdrop-blur-md" style={{ color: STATUS_COLOR[app.status] }}>
           <span className="s-dot" />
           {apps.status[app.status]}
@@ -84,9 +104,6 @@ function AppPanel({
           ))}
         </ul>
       </div>
-      <span aria-hidden className="s-label absolute right-6 top-6 md:right-10 md:top-9">
-        0{index + 1}
-      </span>
     </article>
   );
 }
@@ -130,7 +147,7 @@ function WideApps() {
               app={app}
               index={index}
               progress={progress}
-              className={`h-[74vh] shrink-0 ${index === 0 ? 'w-[62vw]' : 'w-[44vw]'}`}
+              className="h-[74vh] w-[58vw] shrink-0"
             />
           ))}
         </motion.div>
@@ -164,7 +181,7 @@ function NarrowApps() {
               viewport={{ once: true, margin: '-10% 0px' }}
               transition={{ duration: DURATION.slow, ease: EASE_OUT }}
             >
-              <AppPanel app={app} index={index} className="h-[68vh] min-h-[26rem]" />
+              <AppPanel app={app} index={index} narrow className="h-[86vh] min-h-[40rem]" />
             </motion.div>
           ))}
         </div>

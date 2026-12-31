@@ -7,7 +7,7 @@ import {
   useTransform,
   type MotionValue,
 } from 'framer-motion';
-import { ArrowDown } from 'lucide-react';
+import { ArrowDown, Play } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { DemoCard, type CardSpan } from '../demo/DemoCard';
 import type { DemoCardId } from '../demo/fixtures';
@@ -15,15 +15,15 @@ import { useFinePointer, useIsWide } from '../hooks/useMediaQuery';
 import { useSceneProgress } from '../hooks/useSceneProgress';
 import { AttentionBanner, BottomBar, Greeting, SideRail } from '../ui/BoardChrome';
 import { CtaLink } from '../ui/CtaLink';
-import { useSiteCopy } from '../i18n/SiteLocaleProvider';
+import { useSiteCopy, useSiteLocale } from '../i18n/SiteLocaleProvider';
 import { SplitReveal } from '../ui/SplitReveal';
-import { APP_VERSION, DURATION, EASE_OUT, SECTION_IDS, SITE_LINKS } from '../tokens';
+import { APP_VERSION, DURATION, EASE_OUT, SECTION_IDS, SITE_LINKS, siteDemoUrl } from '../tokens';
 
 /**
  * HERO — "the home assembles itself".
  *
  * Real cards float in depth around the wordmark. Scrolling pulls them into
- * the production grid (48px rows, 16px gaps) and the Domus UI shell fades in
+ * the Dashboard's grid (36px rows, 10px and 16px gaps) and the Domus UI shell fades in
  * around them. The assembled dashboard stays pinned while the manifesto
  * curtain slides over it.
  */
@@ -31,29 +31,29 @@ import { APP_VERSION, DURATION, EASE_OUT, SECTION_IDS, SITE_LINKS } from '../tok
 type Scatter = { x: number; y: number; r: number; s: number; depth: number };
 type HeroCell = { id: DemoCardId; col: number; row: number; span: CardSpan; scatter: Scatter };
 
-// 12-column xl board — same geometry as a real desktop dashboard.
-const WIDE_CELLS: HeroCell[] = [
-  // Top row orbits the wordmark…
-  { id: 'alarm', col: 4, row: 1, span: { w: 3, h: 3 }, scatter: { x: -20, y: -31, r: -4, s: 0.82, depth: 18 } },
-  { id: 'light', col: 7, row: 1, span: { w: 2, h: 2 }, scatter: { x: 10, y: -30, r: 5, s: 1.04, depth: 40 } },
-  { id: 'sensor', col: 9, row: 1, span: { w: 2, h: 3 }, scatter: { x: 21, y: -13, r: -5, s: 0.86, depth: 24 } },
-  { id: 'climate', col: 1, row: 1, span: { w: 3, h: 3 }, scatter: { x: -6, y: 12, r: -5, s: 0.94, depth: 34 } },
-  { id: 'switch', col: 7, row: 3, span: { w: 2, h: 1 }, scatter: { x: 15, y: 5, r: -3, s: 0.92, depth: 20 } },
-  { id: 'lock', col: 11, row: 1, span: { w: 2, h: 3 }, scatter: { x: 5, y: 20, r: 6, s: 0.96, depth: 46 } },
-  // …the bottom row rises from below the fold as the scroll begins.
-  { id: 'camera', col: 1, row: 4, span: { w: 4, h: 3 }, scatter: { x: -8, y: 50, r: 3, s: 0.94, depth: 28 } },
-  { id: 'media', col: 5, row: 4, span: { w: 2, h: 3 }, scatter: { x: -2, y: 60, r: -5, s: 1.04, depth: 52 } },
-  { id: 'cover', col: 7, row: 4, span: { w: 2, h: 3 }, scatter: { x: 4, y: 55, r: 4, s: 0.9, depth: 16 } },
-  { id: 'vacuum', col: 9, row: 4, span: { w: 4, h: 3 }, scatter: { x: 8, y: 48, r: -3, s: 0.92, depth: 30 } },
+// 12-column xl board — the Dashboard's grid: U is 2 columns, W is 4, the rows are the number after ×.
+export const WIDE_CELLS: HeroCell[] = [
+  // Top band orbits the wordmark…
+  { id: 'alarm', col: 5, row: 1, span: { w: 4, h: 2 }, scatter: { x: -20, y: -31, r: -4, s: 0.82, depth: 18 } },
+  { id: 'light', col: 9, row: 1, span: { w: 2, h: 2 }, scatter: { x: 10, y: -30, r: 5, s: 1.04, depth: 40 } },
+  { id: 'sensor', col: 11, row: 1, span: { w: 2, h: 4 }, scatter: { x: 21, y: -13, r: -5, s: 0.86, depth: 24 } },
+  { id: 'climate', col: 1, row: 1, span: { w: 4, h: 4 }, scatter: { x: -6, y: 12, r: -5, s: 0.94, depth: 34 } },
+  { id: 'switch', col: 9, row: 3, span: { w: 2, h: 2 }, scatter: { x: 15, y: 5, r: -3, s: 0.92, depth: 20 } },
+  { id: 'lock', col: 5, row: 3, span: { w: 4, h: 2 }, scatter: { x: 5, y: 20, r: 6, s: 0.96, depth: 46 } },
+  // …the bottom band rises from below the fold as the scroll begins.
+  { id: 'camera', col: 1, row: 5, span: { w: 4, h: 4 }, scatter: { x: -8, y: 50, r: 3, s: 0.94, depth: 28 } },
+  { id: 'media', col: 5, row: 5, span: { w: 4, h: 4 }, scatter: { x: -2, y: 60, r: -5, s: 1.04, depth: 52 } },
+  { id: 'cover', col: 9, row: 5, span: { w: 4, h: 2 }, scatter: { x: 4, y: 55, r: 4, s: 0.9, depth: 16 } },
+  { id: 'vacuum', col: 9, row: 7, span: { w: 4, h: 2 }, scatter: { x: 8, y: 48, r: -3, s: 0.92, depth: 30 } },
 ];
 
-// 2-column xs board — the phone layout of the same home.
-const NARROW_CELLS: HeroCell[] = [
+// 2-column xs board — the phone layout of the same home (U is 1 column, W is 2).
+export const NARROW_CELLS: HeroCell[] = [
   // On phones the cards wait below the fold and rise into the grid, keeping the wordmark clean.
-  { id: 'climate', col: 1, row: 1, span: { w: 2, h: 3 }, scatter: { x: -6, y: 78, r: -5, s: 0.92, depth: 0 } },
-  { id: 'light', col: 1, row: 4, span: { w: 1, h: 2 }, scatter: { x: -10, y: 82, r: -7, s: 0.9, depth: 0 } },
-  { id: 'lock', col: 2, row: 4, span: { w: 1, h: 2 }, scatter: { x: 10, y: 88, r: 7, s: 0.9, depth: 0 } },
-  { id: 'media', col: 1, row: 6, span: { w: 2, h: 3 }, scatter: { x: 0, y: 100, r: 3, s: 0.92, depth: 0 } },
+  { id: 'climate', col: 1, row: 1, span: { w: 2, h: 4 }, scatter: { x: -6, y: 78, r: -5, s: 0.92, depth: 0 } },
+  { id: 'light', col: 1, row: 5, span: { w: 1, h: 2 }, scatter: { x: -10, y: 82, r: -7, s: 0.9, depth: 0 } },
+  { id: 'lock', col: 2, row: 5, span: { w: 1, h: 2 }, scatter: { x: 10, y: 88, r: 7, s: 0.9, depth: 0 } },
+  { id: 'media', col: 1, row: 7, span: { w: 2, h: 4 }, scatter: { x: 0, y: 100, r: 3, s: 0.92, depth: 0 } },
 ];
 
 const ASSEMBLE_END = 0.4;
@@ -131,6 +131,7 @@ function FloatingCell({
 
 export function HeroSection() {
   const { hero } = useSiteCopy();
+  const { locale } = useSiteLocale();
   const trackRef = useRef<HTMLElement>(null);
   const wide = useIsWide();
   const finePointer = useFinePointer();
@@ -265,6 +266,9 @@ export function HeroSection() {
               transition={{ duration: DURATION.slow, ease: EASE_OUT, delay: 1.05 }}
             >
               <CtaLink href={SITE_LINKS.hacs}>{hero.install}</CtaLink>
+              <CtaLink href={siteDemoUrl(locale)} variant="ghost" external={false} icon={<Play className="h-4 w-4" />}>
+                {hero.demo}
+              </CtaLink>
               <CtaLink href={SITE_LINKS.repository} variant="ghost">
                 {hero.github}
               </CtaLink>

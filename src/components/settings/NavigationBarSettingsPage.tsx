@@ -27,6 +27,7 @@ const NAMES: Record<ApplicationRouteId, TranslationKey> = {
   security: 'navigation.security',
   consumi: 'navigation.consumption',
   irrigation: 'navigation.irrigation',
+  calendar: 'navigation.calendar',
   automation: 'navigation.automations',
 };
 

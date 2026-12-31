@@ -104,3 +104,48 @@
   border-radius: 50%;
   background: var(--ui-accent);
 }
+
+/* Foglio B: the two tabs over the whole width, each with its number (centro-notifiche.html, .tabs). */
+.notifications-tabs {
+  width: 100%;
+}
+
+.notifications-tabs .segmented-options > button {
+  gap: 6px;
+}
+
+.notifications-count {
+  display: inline-grid;
+  min-width: 20px;
+  height: 20px;
+  place-items: center;
+  border-radius: 10px;
+  padding: 0 6px;
+  background: var(--ui-warning);
+  color: var(--fn-on-fill);
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.notifications-count.is-urgent {
+  background: var(--ui-danger);
+}
+
+.notifications-count.is-unread {
+  background: var(--ui-accent);
+}
+
+/* A group of «Adesso»: its name at the left, how many at the right (.cap). */
+.notifications-cap {
+  display: flex;
+  width: 100%;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.notifications-cap > b {
+  color: var(--ui-text-primary);
+  font-weight: 700;
+}

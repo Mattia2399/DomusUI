@@ -5,7 +5,7 @@ import { PageFrame } from '../../../components/ui/PageFrame';
 import { PageHeader, PageHeaderButton } from '../../../components/ui/PageHeader';
 import { GlassList } from '../../../components/ui/GlassList';
 import { GlassListRow } from '../../../components/ui/GlassListRow';
-import { GlassInvite } from '../../../components/ui/GlassInvite';
+import { GlassEmpty } from '../../../components/ui/GlassEmpty';
 import { GlassButton } from '../../../components/ui/GlassButton';
 import { GlassNotice } from '../../../components/ui/GlassNotice';
 import { GlassSheet } from '../../../components/ui/GlassSheet';
@@ -23,6 +23,7 @@ import {
   consumptionTrend,
   contractWarning,
   dayMoment,
+  dayStory,
   energyNow,
   figuresOf,
   nowSentence,
@@ -125,30 +126,33 @@ export function EnergyPage({ state, data, live, failed, loading, canManage, onBa
 
   let body: React.ReactNode;
   if (!live) {
-    body = <GlassInvite title={c('offline.title')} text={c('offline.text')} icon={<WifiOff size={24} strokeWidth={2.2} />} />;
+    body = <GlassEmpty size="page" title={c('offline.title')} note={c('offline.text')} icon={<WifiOff size={24} strokeWidth={2.2} />} />;
   } else if (failed && !state) {
     body = (
-      <GlassInvite
+      <GlassEmpty
+        size="page"
         title={c('error.title')}
-        text={c('error.text')}
+        note={c('error.text')}
         icon={<WifiOff size={24} strokeWidth={2.2} />}
-        trailing={<GlassButton variant="pill" onClick={onRetry}>{c('error.retry')}</GlassButton>}
+        action={<GlassButton variant="pill" onClick={onRetry}>{c('error.retry')}</GlassButton>}
       />
     );
   } else if (!state || (loading && !state.configured)) {
     body = <GlassSkeleton shape="rows" count={4} label={c('title')} />;
   } else if (!state.configured) {
     body = (
-      <GlassInvite
+      <GlassEmpty
+        size="page"
         title={c('empty.title')}
-        text={c(canManage ? 'empty.text' : 'empty.textUse')}
+        note={c(canManage ? 'empty.text' : 'empty.textUse')}
         icon={<Zap size={24} strokeWidth={2.2} />}
-        trailing={canManage ? <GlassButton variant="pill" onClick={onConfigure}>{c('empty.action')}</GlassButton> : undefined}
+        tone="energy"
+        action={canManage ? <GlassButton variant="pill" onClick={onConfigure}>{c('empty.action')}</GlassButton> : undefined}
       />
     );
   } else {
     const flows = energyNow(state);
-    const sentence = nowSentence(flows, band);
+    const sentence = nowSentence(flows, band, dayMoment(now));
     const sayParams = {
       kw: fmt.kw(sentence.kw ?? 0),
       home: fmt.kw(sentence.home ?? 0),
@@ -331,10 +335,11 @@ function Chart({ read, c, now, hourly = false, showGen }: { read: EnergyRead; c:
   const bars: EnergyBar[] = barsOf(read.result, hourly ? 24 : 0, now);
   const top = Math.max(0.001, ...bars.map((bar) => Math.max(bar.use ?? 0, showGen ? bar.gen ?? 0 : 0)));
   const ticks = hourly ? ['0', '6', '12', '18', '24'] : axisOfDays(read.result);
+  const story = hourly ? dayStory(bars, showGen) : null;
   return (
     <div className="energy-chart page-glass" data-testid={hourly ? 'energy-chart-today' : 'energy-chart-period'}>
-      <h3>{c(hourly ? 'chart.title' : 'chart.daysTitle')}</h3>
-      <p>{c(showGen ? 'chart.text' : 'chart.textUse')}</p>
+      <h3>{story ? c(`chart.${story}` as EnergyPageCopyKey) : c(hourly ? 'chart.title' : 'chart.daysTitle')}</h3>
+      <p>{c(story ? (showGen ? 'chart.textHourly' : 'chart.textUseHourly') : showGen ? 'chart.text' : 'chart.textUse')}</p>
       <div className="energy-bars" role="img" aria-label={c('chart.label', { period: c(hourly ? 'chart.title' : 'chart.daysTitle').toLocaleLowerCase() })}>
         {bars.map((bar) => (
           <span key={bar.start} className={clsx('energy-bar', bar.future && 'is-future', bar.current && 'is-current')}>

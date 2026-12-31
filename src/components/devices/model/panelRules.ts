@@ -56,12 +56,6 @@ export function entityName(entityId: string, entity: MockEntityState | undefined
   return typeof name === 'string' && name.trim() ? name.trim() : entityId.split('.').pop()?.replace(/_/g, ' ') ?? entityId;
 }
 
-export function entityChangedAt(entity: MockEntityState | undefined, key: '__last_changed' | '__last_updated' = '__last_changed') {
-  const value = entity?.rawAttributes?.[key];
-  const time = typeof value === 'string' ? Date.parse(value) : Number.NaN;
-  return Number.isFinite(time) ? time : null;
-}
-
 const SENSOR_GROUPS = {
   doors: new Set(['door', 'garage_door', 'opening']),
   windows: new Set(['window']),
@@ -209,12 +203,4 @@ export function memberBattery(
 /** Whether someone is at home, and how many are in and out. */
 export function memberIsHome(state: string | undefined) {
   return state === 'home';
-}
-
-export function formatPanelSpan(ms: number, words: { min: string; hour: string; day: string }) {
-  const minutes = Math.max(1, Math.round(ms / 60000));
-  if (minutes < 60) return words.min.replace('{n}', String(minutes));
-  const hours = Math.round(minutes / 60);
-  if (hours < 48) return words.hour.replace('{n}', String(hours));
-  return words.day.replace('{n}', String(Math.round(hours / 24)));
 }

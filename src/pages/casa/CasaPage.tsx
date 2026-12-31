@@ -1,6 +1,5 @@
 import React from 'react';
 import {
-  BarChart3,
   Bell,
   BellRing,
   Box,
@@ -9,6 +8,9 @@ import {
   DoorOpen,
   Droplets,
   Euro,
+  Flame,
+  Gauge,
+  House,
   Leaf,
   Play,
   Plus,
@@ -34,6 +36,7 @@ import { SubPage } from '../../components/ui/SubPage';
 import { GlassList } from '../../components/ui/GlassList';
 import { GlassListRow, type GlassListTone } from '../../components/ui/GlassListRow';
 import { GlassFeatureRow } from '../../components/ui/GlassFeatureRow';
+import { GlassStatusBadge } from '../../components/ui/GlassStatusBadge';
 import { GlassButton } from '../../components/ui/GlassButton';
 import { GlassInvite } from '../../components/ui/GlassInvite';
 import { PageStateLine } from '../../components/ui/PageStateLine';
@@ -55,6 +58,8 @@ import {
 } from './casaModel';
 import type { IrrigationEntityState } from '../../components/apps/irrigation/irrigationConfigurationModel';
 import { useCasaData, type CasaCallApi } from './useCasaData';
+import { useCalendarTile } from './useCalendarTile';
+import { CALENDAR_ROUTE } from '../../navigation/functionRoutes';
 import { isComingSoon } from '../../navigation/comingSoon';
 import { useWasteCollection } from './waste/useWasteCollection';
 import { WasteSheet } from './waste/WasteSheet';
@@ -98,7 +103,8 @@ const FUNCTION_TONES: Record<CasaFunctionId, GlassListTone> = {
 const INTRO_POINTS: Record<CasaFunctionId, readonly [LucideIcon, LucideIcon, LucideIcon]> = {
   security: [ShieldCheck, DoorOpen, BellRing],
   climate: [Thermometer, Clock, Leaf],
-  energy: [Zap, BarChart3, Euro],
+  // Consumi asks first what to set up; these are the points of Energia (consumi-configura.html).
+  energy: [House, Euro, Gauge],
   irrigation: [Droplets, Sun, Play],
   waste: [CalendarDays, Bell, Users],
 };
@@ -131,15 +137,26 @@ export function CasaPage({ haConnected, haStates, onCallApi, onNavigate, navigat
   const waste = useWasteCollection(access.waste ? onCallApi : undefined, haConnected);
   const [chosenAlarm] = React.useState(readSecurityCenterAlarm);
   const [now] = React.useState(() => new Date());
+  const calendar = useCalendarTile(haStates, now);
   const [sub, setSub] = React.useState<CasaSub>(null);
   const [wasteOpen, setWasteOpen] = React.useState(false);
   const [intro, setIntro] = React.useState<CasaFunctionId | null>(null);
   const [climateSetup, setClimateSetup] = React.useState(false);
   const [irrigationSetup, setIrrigationSetup] = React.useState(false);
   const [energySetup, setEnergySetup] = React.useState(false);
+  // Consumi: first «Cosa vuoi configurare?», then the sheet of Energia (docs/design/sezioni/consumi-configura.html).
+  const [consumiStep, setConsumiStep] = React.useState<'choose' | 'energy'>('choose');
+  const [consumiNote, setConsumiNote] = React.useState('');
+  React.useEffect(() => {
+    if (!consumiNote) return undefined;
+    const timer = window.setTimeout(() => setConsumiNote(''), 2400);
+    return () => window.clearTimeout(timer);
+  }, [consumiNote]);
   // The last one presented stays drawn while its sheet closes.
   const [shownIntro, setShownIntro] = React.useState<CasaFunctionId | null>(null);
   const present = (id: CasaFunctionId) => {
+    setConsumiStep('choose');
+    setConsumiNote('');
     setShownIntro(id);
     setIntro(id);
   };
@@ -222,6 +239,8 @@ export function CasaPage({ haConnected, haStates, onCallApi, onNavigate, navigat
   const introFn = shownIntro ? CASA_FUNCTIONS.find((fn) => fn.id === shownIntro) : null;
   const IntroIcon = shownIntro ? functionLookOf(shownIntro).icon : null;
   const introKey = (suffix: string) => `casa.intro.${shownIntro}.${suffix}` as TranslationKey;
+  // Consumi holds Energia, Acqua and Gas: its sheet first asks which one to set up.
+  const consumiChoice = shownIntro === 'energy' && consumiStep === 'choose';
 
   const subPage =
     sub === 'all' ? (
@@ -321,19 +340,64 @@ export function CasaPage({ haConnected, haStates, onCallApi, onNavigate, navigat
             isOpen={intro !== null}
             onClose={() => setIntro(null)}
             fn={introFn.id}
-            icon={<IntroIcon size={40} strokeWidth={2} />}
-            title={t(introFn.nameKey)}
-            text={t(introKey('text'))}
-            points={INTRO_POINTS[introFn.id].map((Icon, index) => ({
-              key: String(index),
-              icon: <Icon size={28} strokeWidth={2} />,
-              title: t(introKey(`p${index + 1}`)),
-              text: t(introKey(`p${index + 1}Text`)),
-            }))}
-            configureLabel={t('casa.intro.configure')}
-            onConfigure={() => configure(introFn.id)}
+            icon={introFn.id === 'energy' && !consumiChoice ? <Zap size={40} strokeWidth={2} /> : <IntroIcon size={40} strokeWidth={2} />}
+            title={consumiChoice ? t(introFn.nameKey) : introFn.id === 'energy' ? t('casa.intro.energy.energy') : t(introFn.nameKey)}
+            text={introFn.id === 'energy' && !consumiChoice ? t('casa.intro.energy.energyText') : t(introKey('text'))}
+            points={
+              consumiChoice
+                ? []
+                : INTRO_POINTS[introFn.id].map((Icon, index) => ({
+                    key: String(index),
+                    icon: <Icon size={28} strokeWidth={2} />,
+                    title: t(introKey(`p${index + 1}`)),
+                    text: t(introKey(`p${index + 1}Text`)),
+                  }))
+            }
+            configureLabel={consumiChoice ? undefined : t('casa.intro.configure')}
+            onConfigure={consumiChoice ? undefined : () => configure(introFn.id)}
             laterLabel={t('casa.intro.later')}
+            back={introFn.id === 'energy' && !consumiChoice ? { label: t('casa.intro.energy.back'), onPress: () => setConsumiStep('choose') } : undefined}
           >
+            {consumiChoice ? (
+              <>
+                <GlassList caption={t('casa.intro.energy.choose')} ariaLabel={t('casa.intro.energy.choose')} footer={t('casa.intro.energy.chooseNote')}>
+                  <GlassListRow
+                    title={t('casa.intro.energy.energy')}
+                    note={t('casa.intro.energy.energyNote')}
+                    icon={<Zap size={17} strokeWidth={2.2} />}
+                    iconShape="square"
+                    tone="energy"
+                    opens
+                    onPress={() => setConsumiStep('energy')}
+                  />
+                  {(
+                    [
+                      ['water', Droplets],
+                      ['gas', Flame],
+                    ] as const
+                  ).map(([part, Icon]) => (
+                    // Not set up yet: «In arrivo», and a tap says when (DESIGN.md §5).
+                    <GlassListRow
+                      key={part}
+                      title={t(`casa.intro.energy.${part}`)}
+                      note={t(`casa.intro.energy.${part}Note`)}
+                      icon={<Icon size={17} strokeWidth={2.2} />}
+                      iconShape="square"
+                      tone={part}
+                      muted
+                      value={<GlassStatusBadge label={t('casa.intro.energy.soon')} />}
+                      onPress={() => setConsumiNote(t('casa.intro.energy.soonToast'))}
+                      ariaLabel={`${t(`casa.intro.energy.${part}`)}: ${t('casa.intro.energy.soonToast')}`}
+                    />
+                  ))}
+                </GlassList>
+                {consumiNote ? (
+                  <p className="page-sheet-note" role="status">
+                    {consumiNote}
+                  </p>
+                ) : null}
+              </>
+            ) : null}
             <React.Suspense fallback={null}>
               <FunctionIntroRestore
                 key={introFn.id}
@@ -391,7 +455,7 @@ export function CasaPage({ haConnected, haStates, onCallApi, onNavigate, navigat
             </h2>
             <span className="glass-list-detail">{activeCount}</span>
           </div>
-          {active.length ? (
+          {active.length || calendar ? (
             <div className="page-tiles">
               {active.map((fn) => {
                 const status = statuses[fn.id];
@@ -408,6 +472,10 @@ export function CasaPage({ haConnected, haStates, onCallApi, onNavigate, navigat
                   />
                 );
               })}
+              {/* Nothing to set up: it is there when Home Assistant has a calendar. */}
+              {calendar && allowed(CALENDAR_ROUTE) ? (
+                <GlassFeatureRow shape="tile" title={t('navigation.calendar')} status={calendar} icon={<CalendarDays size={19} strokeWidth={2.2} />} tone="app" onPress={() => open(CALENDAR_ROUTE)} />
+              ) : null}
             </div>
           ) : null}
         </section>

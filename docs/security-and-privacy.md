@@ -12,7 +12,7 @@ Domus UI is a client interface for Home Assistant. It is not a certified alarm s
 - If identity or connection cannot be verified, real mode becomes read-only and blocks commands and autosave.
 - Domus Access Control adds roles and capabilities on top of Home Assistant,
   never above it. Enforcement is incremental: see
-  [access-control-architecture.md](access-control-architecture.md) and the feature
+  the access-control design notes and the feature
   status page for each operation. A hidden frontend control is not a server-side
   authorization boundary.
 

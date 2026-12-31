@@ -3,7 +3,7 @@ import { usePanelLiveTranslations } from '../../../i18n/panelLiveTranslations';
 import { useI18n } from '../../../i18n/I18nProvider';
 import { loadHassAuthTokensFromStorage } from '../../../services/haLive';
 import type { MockEntityState } from '../../../types/ha';
-import { entityChangedAt, formatPanelSpan } from '../model/panelRules';
+import { entityChangedAt, formatPanelSpan } from '../model/panelTime';
 import { parseStateHistory } from '../model/security';
 import type { SensorFamily } from '../model/sensorFamily';
 import { PanelStates } from './shell/PanelStates';

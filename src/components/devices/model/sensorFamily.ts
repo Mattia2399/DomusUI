@@ -1,4 +1,6 @@
 import type { SeriesPoint } from './sensor';
+import type { SensorKind } from './sensorKind';
+import type { TemperatureKind } from './temperatureKind';
 
 /*
  * The families of the sensor card (docs/design-reference/sensori): the 62
@@ -111,7 +113,7 @@ export const SENSOR_ALERT_THRESHOLDS = {
   /** °C: above it fa caldo, below it fa freddo. */
   temperature: { hot: 26, cold: 16, scale: [16, 30] as [number, number] },
   /** %: the ideal band, and the edges that call for the window or the dehumidifier. */
-  humidity: { ideal: [40, 60] as [number, number], humid: 65, dry: 30 },
+  humidity: { ideal: [40, 60] as [number, number], humid: 65, dry: 30, bathHumid: 80, soilDry: 20, soilWet: 80 },
   /** The bands of the gauge: green below the first, yellow, orange, red from the last. Orange warns, red is critical. */
   air: {
     carbon_dioxide: [800, 1000, 1500],
@@ -176,7 +178,13 @@ export type SensorAlertReason =
   | 'offline'
   | 'update';
 
-export type SensorAlert = { level: SensorAlertLevel; reason: SensorAlertReason; since?: number | null };
+export type SensorAlert = {
+  level: SensorAlertLevel;
+  reason: SensorAlertReason;
+  since?: number | null;
+  /** For a temperature that is not a room: what it measures, which gives the words of hot and cold. */
+  kind?: Exclude<TemperatureKind, 'room'>;
+};
 
 export type SensorAlertInput = {
   family: SensorFamily;
@@ -193,8 +201,10 @@ export type SensorAlertInput = {
   /** The meter of the house in kW. */
   meterKw?: number;
   now?: number;
-  /** A boiler, a freezer or the outside (isRoomTemperature): no ideal of a room, no advice. */
-  notRoom?: boolean;
+  /** A temperature that is not a room: its kind and its limits (kindLimitsOf); a room when left out. */
+  kindLimits?: { kind: Exclude<TemperatureKind, 'room'>; hot: number | null; cold: number | null };
+  /** What the other families measure (resolveSensorKind): an oven has no limit of the meter. */
+  kind?: SensorKind | null;
 };
 
 const T = SENSOR_ALERT_THRESHOLDS;
@@ -303,24 +313,29 @@ export function resolveSensorAlert(input: SensorAlertInput): SensorAlert | null 
   const cls = `${input.deviceClass ?? ''}`.trim().toLowerCase();
   const state = `${input.state ?? ''}`.trim().toLowerCase();
   const now = input.now ?? Date.now();
+  const { kind } = input;
+  // "Solo il valore" says nothing; openings and detectors do not offer it.
+  if (kind === 'other' && family !== 'temperature') return null;
 
   switch (family) {
     case 'temperature': {
       if (value === null || cls === 'temperature_delta') return null;
-      if (input.notRoom) return null;
       const celsius = toCelsius(value, input.unit);
       const toC = (v: number) => toCelsius(v, input.unit);
-      if (celsius >= T.temperature.hot) {
-        return { level: 'warning', reason: 'hot', since: outsideSince(history, (v) => toC(v) >= T.temperature.hot) };
-      }
-      if (celsius <= T.temperature.cold) {
-        return { level: 'warning', reason: 'cold', since: outsideSince(history, (v) => toC(v) <= T.temperature.cold) };
-      }
-      return null;
+      // Room: the comfort limits. Other kinds (freezer, boiler…): their own limits, strictly outside.
+      const L = input.kindLimits;
+      const stateOf = (c: number) =>
+        L
+          ? c > (L.hot ?? Infinity) ? 'hot' : c < (L.cold ?? -Infinity) ? 'cold' : null
+          : c >= T.temperature.hot ? 'hot' : c <= T.temperature.cold ? 'cold' : null;
+      const reason = stateOf(celsius);
+      return reason && { level: 'warning', reason, kind: L?.kind, since: outsideSince(history, (v) => stateOf(toC(v)) === reason) };
     }
     case 'humidity': {
-      if (value === null || cls !== 'humidity') return null;
-      if (value >= T.humidity.humid) return { level: 'warning', reason: 'humid', since: outsideSince(history, (v) => v >= T.humidity.humid) };
+      if (value === null || (cls !== 'humidity' && !kind) || kind === 'outdoor') return null;
+      if (kind === 'soil') return value < T.humidity.soilDry ? { level: 'warning', reason: 'dry', since: outsideSince(history, (v) => v < T.humidity.soilDry) } : null;
+      const humid = kind === 'bath' ? T.humidity.bathHumid : T.humidity.humid;
+      if (value >= humid) return { level: 'warning', reason: 'humid', since: outsideSince(history, (v) => v >= humid) };
       if (value <= T.humidity.dry) return { level: 'warning', reason: 'dry', since: outsideSince(history, (v) => v <= T.humidity.dry) };
       return null;
     }
@@ -331,16 +346,17 @@ export function resolveSensorAlert(input: SensorAlertInput): SensorAlert | null 
       return { level: band >= 3 ? 'critical' : 'warning', reason: band >= 3 ? 'airBad' : 'airPoor' };
     }
     case 'energy': {
-      if (value === null || !isMeteredPower(cls, input.unit)) return null;
+      if (value === null || !isMeteredPower(cls, input.unit) || (kind && kind !== 'house')) return null;
       const share = toKw(value, input.unit) / (input.meterKw ?? T.energy.meterKw);
       return share >= T.energy.nearLimit ? { level: 'critical', reason: 'nearLimit' } : null;
     }
     case 'water': {
+      if (kind === 'irrigation') return null;
       const since = flowingSince(history, cls, now);
       return since !== null ? { level: 'warning', reason: 'leak', since } : null;
     }
     case 'battery': {
-      if (value === null) return null;
+      if (value === null || kind === 'store') return null;
       if (value <= T.battery.empty) return { level: 'critical', reason: 'batteryEmpty' };
       if (value <= T.battery.low) return { level: 'warning', reason: 'batteryLow' };
       return null;

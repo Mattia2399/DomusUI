@@ -1,0 +1,84 @@
+/* GlassEmpty: nothing to show. docs/design/sezioni/centro-notifiche.html (.empty), with no surface. */
+.glass-empty {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 22px 20px;
+  text-align: center;
+}
+
+.glass-empty-icon {
+  display: flex;
+  width: 56px;
+  height: 56px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 18px;
+  background: var(--empty-tone);
+  color: var(--fn-on-fill);
+}
+
+/* Several kinds of things: small squares side by side, each in its colour. */
+.glass-empty-marks {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.glass-empty-mark {
+  display: flex;
+  width: 40px;
+  height: 40px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  background: var(--empty-tone);
+  box-shadow: 0 8px 18px -12px var(--empty-tone);
+  color: var(--fn-on-fill);
+}
+
+.glass-empty-title {
+  color: var(--ui-text-primary);
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.glass-empty-note {
+  max-width: 30ch;
+  color: var(--ui-text-secondary);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.glass-empty-action {
+  margin-top: 8px;
+}
+
+/* Alone in a page: more air around it and the title of a section. */
+.glass-empty.is-page {
+  padding: 56px 20px 40px;
+}
+
+.glass-empty.is-page .glass-empty-title {
+  font-family: var(--ui-font-display);
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.glass-empty.is-page .glass-empty-note {
+  max-width: 34ch;
+}
+
+/* One square alone in a page: a little smaller than in a sheet, as the marks of a room. */
+.glass-empty.is-page .glass-empty-icon {
+  width: 48px;
+  height: 48px;
+  margin-bottom: 4px;
+  border-radius: 14px;
+  box-shadow: 0 8px 18px -12px var(--empty-tone);
+}
