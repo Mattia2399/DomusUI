@@ -1,3 +1,6 @@
+import type { DashboardStateShape } from '../../../hooks/useDashboardState';
+import type { DashboardRuntimeMode } from '../../../security/dashboardAccess';
+import type { Widget } from '../../../types/dashboardModels';
 import type { MockEntityState } from '../../../types/ha';
 import { toFiniteNumber, toTrimmedString } from './mainBoardValueUtils';
 
@@ -255,5 +258,45 @@ export function resolveLightCapabilities(entity?: MockEntityState) {
     maxColorTempKelvin: Math.max(minColorTempKelvin, maxColorTempKelvin),
     activeEffect: toTrimmedString(entity.effect) ?? toTrimmedString(entity.rawAttributes?.effect),
     effectList,
+  };
+}
+
+/** Projects the selected device into the Dashboard panel's data. */
+export function resolveDashboardLightPanel(
+  activeWidget: Widget | undefined,
+  liveEntity: MockEntityState | undefined,
+  effectiveRuntimeMode: DashboardRuntimeMode,
+  fallback: DashboardStateShape['lamp'],
+) {
+  if (activeWidget?.kind !== 'light') {
+    return fallback;
+  }
+  const useDemoFallback = effectiveRuntimeMode === 'demo' && activeWidget.dataSource === 'mock';
+  const capabilities = resolveLightCapabilities(liveEntity);
+  return {
+    name: activeWidget.title,
+    isOn: typeof liveEntity?.toggleOn === 'boolean' ? liveEntity.toggleOn : activeWidget.isOn,
+    brightness:
+      typeof liveEntity?.brightness === 'number'
+        ? liveEntity.brightness
+        : activeWidget.value ?? (useDemoFallback ? fallback.brightness : 0),
+    status: liveEntity?.stateLabel ?? liveEntity?.state ?? activeWidget.status,
+    hsColor: liveEntity?.hsColor ?? liveEntity?.hs_color ?? (useDemoFallback ? fallback.hsColor : undefined),
+    colorTemp:
+      typeof liveEntity?.colorTempKelvin === 'number'
+        ? liveEntity.colorTempKelvin
+        : liveEntity?.color_temp_kelvin ?? (useDemoFallback ? fallback.colorTemp : undefined),
+    supportsBrightness: capabilities.supportsBrightness,
+    supportsColorTemp: capabilities.supportsColorTemp,
+    supportsColor: capabilities.supportsColor,
+    supportsWhite: capabilities.supportsWhite,
+    supportsEffects: capabilities.supportsEffects,
+    supportsFlash: capabilities.supportsFlash,
+    supportsTransition: capabilities.supportsTransition,
+    preferredColorMode: capabilities.preferredColorMode,
+    minColorTempKelvin: capabilities.minColorTempKelvin,
+    maxColorTempKelvin: capabilities.maxColorTempKelvin,
+    effect: capabilities.activeEffect,
+    effectList: capabilities.effectList,
   };
 }

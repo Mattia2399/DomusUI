@@ -3,3 +3,10 @@
 /beta/ / 301
 /beta/en /en/ 301
 /beta/en/ /en/ 301
+# The Demo is the app itself at /demo/: its pages reload on the app, not on the presentation.
+/demo /demo/ 301
+/demo/home /demo/index.html 200
+/demo/home/* /demo/index.html 200
+/demo/rooms /demo/index.html 200
+/demo/rooms/* /demo/index.html 200
+/demo/setup /demo/index.html 200

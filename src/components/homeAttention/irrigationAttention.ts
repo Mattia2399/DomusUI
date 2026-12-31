@@ -24,7 +24,9 @@ const timestamp = (value: unknown) => {
 };
 
 export function buildIrrigationAttention(snapshot: IrrigationAttentionSnapshot | null | undefined, states: MockEntityStateMap, locale: AppLocale): HomeAttentionItem[] {
-  if (!snapshot) return [];
+  // Without zones nothing can be watered or checked: a latched fault left from a
+  // removed configuration must not keep alerting on Home.
+  if (!snapshot || snapshot.config.zones.length === 0) return [];
   const { config, state } = snapshot;
   const t = (key: string, values?: Record<string, string | number>) => translateForLocale(locale, key as TranslationKey, values);
   const zones: TodayZoneInput[] = config.zones.map((zone) => {

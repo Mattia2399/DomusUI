@@ -46,20 +46,6 @@
   overscroll-behavior: contain;
 }
 
-/* Rows in the space a protagonist has. */
-.panel-fit-list {
-  display: flex;
-  min-height: 0;
-  flex: 1 1 0;
-  flex-direction: column;
-}
-
-.panel-fit-more.glass-btn {
-  flex: none;
-  align-self: center;
-  margin-top: auto;
-}
-
 .panel-hero-value {
   display: flex;
   align-self: center;

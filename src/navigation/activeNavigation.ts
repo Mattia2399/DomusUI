@@ -1,4 +1,4 @@
-import { FUNCTION_ROUTES } from './functionRoutes';
+import { CALENDAR_ROUTE, FUNCTION_ROUTES } from './functionRoutes';
 import { isPathActiveForCurrentLocation, isPathActiveForLocation } from '../utils/navigationPathMatch';
 
 /*
@@ -29,7 +29,7 @@ export function activeNavigationIndex(
     if (isActive(path, activeRoute) && (best < 0 || path.length > paths[best].length)) best = index;
   });
   if (best >= 0 || !casaForFunctions) return best;
-  return Object.values(FUNCTION_ROUTES).some((route) => isActive(route, activeRoute)) ? paths.indexOf('/casa') : -1;
+  return [...Object.values(FUNCTION_ROUTES), CALENDAR_ROUTE].some((route) => isActive(route, activeRoute)) ? paths.indexOf('/casa') : -1;
 }
 
 /** The page the photo (Profilo) opens: Impostazioni itself, not its pages. */

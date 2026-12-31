@@ -29,7 +29,7 @@ import { DURATION, EASE_OUT, LAYOUT_SPRING, SECTION_IDS } from '../tokens';
 type Mode = 'desktop' | 'tablet' | 'phone';
 type Cell = { col: number; row: number; span: CardSpan };
 
-const MODES: Record<
+export const MODES: Record<
   Mode,
   {
     cols: number;
@@ -41,35 +41,35 @@ const MODES: Record<
   desktop: {
     cols: 12,
     breakpoint: 'xl',
-    width: 1000,
+    width: 1180,
     cells: {
-      climate: { col: 1, row: 1, span: { w: 3, h: 3 } },
-      alarm: { col: 4, row: 1, span: { w: 3, h: 3 } },
-      light: { col: 7, row: 1, span: { w: 2, h: 2 } },
-      switch: { col: 7, row: 3, span: { w: 2, h: 1 } },
-      sensor: { col: 9, row: 1, span: { w: 2, h: 3 } },
-      lock: { col: 11, row: 1, span: { w: 2, h: 3 } },
-      camera: { col: 1, row: 4, span: { w: 4, h: 3 } },
-      media: { col: 5, row: 4, span: { w: 2, h: 3 } },
-      cover: { col: 7, row: 4, span: { w: 2, h: 3 } },
-      vacuum: { col: 9, row: 4, span: { w: 4, h: 3 } },
+      climate: { col: 1, row: 1, span: { w: 4, h: 4 } },
+      alarm: { col: 5, row: 1, span: { w: 4, h: 2 } },
+      lock: { col: 5, row: 3, span: { w: 4, h: 2 } },
+      light: { col: 9, row: 1, span: { w: 2, h: 2 } },
+      switch: { col: 9, row: 3, span: { w: 2, h: 2 } },
+      sensor: { col: 11, row: 1, span: { w: 2, h: 4 } },
+      camera: { col: 1, row: 5, span: { w: 4, h: 4 } },
+      media: { col: 5, row: 5, span: { w: 4, h: 4 } },
+      cover: { col: 9, row: 5, span: { w: 4, h: 2 } },
+      vacuum: { col: 9, row: 7, span: { w: 4, h: 2 } },
     },
   },
   tablet: {
     cols: 8,
     breakpoint: 'lg',
-    width: 760,
+    width: 860,
     cells: {
-      climate: { col: 1, row: 1, span: { w: 3, h: 3 } },
-      alarm: { col: 4, row: 1, span: { w: 3, h: 3 } },
-      light: { col: 7, row: 1, span: { w: 2, h: 2 } },
-      switch: { col: 7, row: 3, span: { w: 2, h: 1 } },
-      camera: { col: 1, row: 4, span: { w: 4, h: 3 } },
-      media: { col: 5, row: 4, span: { w: 2, h: 3 } },
-      cover: { col: 7, row: 4, span: { w: 2, h: 3 } },
-      sensor: { col: 1, row: 7, span: { w: 2, h: 3 } },
-      lock: { col: 3, row: 7, span: { w: 2, h: 3 } },
-      vacuum: { col: 5, row: 7, span: { w: 4, h: 3 } },
+      climate: { col: 1, row: 1, span: { w: 4, h: 4 } },
+      alarm: { col: 5, row: 1, span: { w: 4, h: 2 } },
+      light: { col: 5, row: 3, span: { w: 2, h: 2 } },
+      switch: { col: 7, row: 3, span: { w: 2, h: 2 } },
+      camera: { col: 1, row: 5, span: { w: 4, h: 4 } },
+      media: { col: 5, row: 5, span: { w: 4, h: 4 } },
+      lock: { col: 1, row: 9, span: { w: 4, h: 2 } },
+      sensor: { col: 1, row: 11, span: { w: 4, h: 2 } },
+      cover: { col: 5, row: 9, span: { w: 4, h: 2 } },
+      vacuum: { col: 5, row: 11, span: { w: 4, h: 2 } },
     },
   },
   phone: {
@@ -77,16 +77,16 @@ const MODES: Record<
     breakpoint: 'xs',
     width: 340,
     cells: {
-      climate: { col: 1, row: 1, span: { w: 2, h: 3 } },
-      light: { col: 1, row: 4, span: { w: 1, h: 2 } },
-      lock: { col: 2, row: 4, span: { w: 1, h: 2 } },
-      media: { col: 1, row: 6, span: { w: 1, h: 3 } },
-      cover: { col: 2, row: 6, span: { w: 1, h: 3 } },
-      switch: { col: 1, row: 9, span: { w: 2, h: 1 } },
-      alarm: { col: 1, row: 10, span: { w: 2, h: 3 } },
-      camera: { col: 1, row: 13, span: { w: 2, h: 3 } },
-      sensor: { col: 1, row: 16, span: { w: 1, h: 3 } },
-      vacuum: { col: 1, row: 19, span: { w: 2, h: 3 } },
+      climate: { col: 1, row: 1, span: { w: 2, h: 4 } },
+      light: { col: 1, row: 5, span: { w: 1, h: 2 } },
+      lock: { col: 2, row: 5, span: { w: 1, h: 2 } },
+      media: { col: 1, row: 7, span: { w: 2, h: 4 } },
+      cover: { col: 1, row: 11, span: { w: 1, h: 3 } },
+      sensor: { col: 2, row: 11, span: { w: 1, h: 3 } },
+      switch: { col: 1, row: 14, span: { w: 2, h: 2 } },
+      alarm: { col: 1, row: 16, span: { w: 2, h: 2 } },
+      camera: { col: 1, row: 18, span: { w: 2, h: 3 } },
+      vacuum: { col: 1, row: 21, span: { w: 2, h: 2 } },
     },
   },
 };
@@ -139,7 +139,7 @@ function LayoutBoard({
   width: number;
   /** Phone screen height; shrinks on short viewports. */
   phoneHeight?: number;
-  /** Denser rows (40px / 12px gap) so tall layouts fit short laptop screens. */
+  /** Denser rows (32px / 8px between rows) so tall layouts fit short laptop screens. */
   compact?: boolean;
   phoneScroll?: MotionValue<number>;
 }) {
@@ -153,8 +153,8 @@ function LayoutBoard({
       className="s-board-grid"
       style={{
         gridTemplateColumns: `repeat(${config.cols}, minmax(0, 1fr))`,
-        gridAutoRows: compact ? 40 : undefined,
-        gap: compact ? 12 : undefined,
+        gridAutoRows: compact ? 32 : undefined,
+        rowGap: compact ? 8 : undefined,
         y: isPhone ? phoneScroll : undefined,
       }}
     >
@@ -356,7 +356,7 @@ function WideLayouts() {
 function ScaledBoard({ mode }: { mode: Mode }) {
   const { ref, size } = useObservedElementSize<HTMLDivElement>(`layouts-${mode}`);
   const config = MODES[mode];
-  const naturalHeight = mode === 'phone' ? PHONE_SCREEN_HEIGHT : mode === 'tablet' ? 690 : 500;
+  const naturalHeight = mode === 'phone' ? PHONE_SCREEN_HEIGHT : mode === 'tablet' ? 600 : 420;
   const scale = size ? Math.min(1, size.width / config.width) : 0;
   return (
     <div ref={ref} className="w-full" style={{ height: naturalHeight * (scale || 0.35) }}>

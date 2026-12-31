@@ -52,9 +52,10 @@ export function energyNow(state: EnergyState): EnergyNow {
 }
 
 /** What happens now, as a key of the page copy and its numbers (kW, one decimal). */
-export type NowSentence = { key: 'sunAll' | 'sunAllBattery' | 'sunAllExport' | 'sunAllBatteryExport' | 'battery' | 'batteryAll' | 'sunPart' | 'car' | 'carCheap' | 'grid' | 'unknown'; kw?: number; home?: number; car?: number; percent?: number };
+export type NowSentence = { key: 'sunAll' | 'sunAllBattery' | 'sunAllExport' | 'sunAllBatteryExport' | 'battery' | 'batteryEvening' | 'batteryAll' | 'sunPart' | 'car' | 'carCheap' | 'carNight' | 'grid' | 'sleeping' | 'unknown'; kw?: number; home?: number; car?: number; percent?: number };
 
-export function nowSentence(now: EnergyNow, band: string | null): NowSentence {
+/** `moment`: the sentences of the evening and of the night (energia.html, say). */
+export function nowSentence(now: EnergyNow, band: string | null, moment: DayMoment = 'day'): NowSentence {
   const { solar, grid, battery, home, car, total } = now;
   if (total === null || grid === null) return { key: 'unknown' };
   const sun = solar ?? 0;
@@ -65,9 +66,11 @@ export function nowSentence(now: EnergyNow, band: string | null): NowSentence {
     if (out > STILL_KW) return { key: charging ? 'sunAllBatteryExport' : 'sunAllExport', kw: out };
     return { key: charging ? 'sunAllBattery' : 'sunAll' };
   }
-  if (discharging) return grid > STILL_KW ? { key: 'battery', kw: grid } : { key: 'batteryAll' };
+  if (discharging) return grid > STILL_KW ? { key: moment === 'day' ? 'battery' : 'batteryEvening', kw: grid } : { key: 'batteryAll' };
   if (sun > STILL_KW && total > 0) return { key: 'sunPart', percent: Math.round(Math.min(sun / total, 1) * 100), kw: Math.max(grid, 0) };
-  if ((car ?? 0) > STILL_KW) return { key: band === 'F3' ? 'carCheap' : 'car', car: car ?? 0, home: home ?? 0 };
+  if ((car ?? 0) > STILL_KW) return { key: moment === 'night' ? (band === 'F3' ? 'carNight' : 'car') : band === 'F3' ? 'carCheap' : 'car', car: car ?? 0, home: home ?? 0 };
+  // At night, without the sun and the battery, the house sleeps on the grid.
+  if (moment === 'night' && sun <= STILL_KW) return { key: 'sleeping', kw: home ?? Math.max(grid, 0) };
   return { key: 'grid', kw: Math.max(grid, 0) };
 }
 
@@ -115,6 +118,34 @@ export function figuresOf(result: EnergyHistoryResult | null): EnergyFigures {
 }
 
 export type EnergyBar = { start: string; use: number | null; gen: number | null; future: boolean; current: boolean };
+
+/**
+ * The title of today's chart, told as the day (energia.html, «Oggi»): the sun covered the day and the evening
+ * weighs more, or (without panels) the evening weighed more than the whole day. Only from hours already closed;
+ * null when the day says nothing yet.
+ */
+export function dayStory(bars: EnergyBar[], hasSolar: boolean): 'sunDay' | 'eveningHeavy' | null {
+  let dayUse = 0;
+  let dayGen = 0;
+  let dayHours = 0;
+  let eveningUse = 0;
+  let eveningHours = 0;
+  for (const bar of bars) {
+    if (bar.future || bar.current || bar.use === null) continue;
+    const hour = new Date(bar.start).getHours();
+    if (hour >= 7 && hour < 18) {
+      dayUse += bar.use;
+      dayGen += bar.gen ?? 0;
+      dayHours += 1;
+    } else if (hour >= 18 && hour < 23) {
+      eveningUse += bar.use;
+      eveningHours += 1;
+    }
+  }
+  if (!dayHours || !eveningHours || dayUse <= 0) return null;
+  if (hasSolar) return dayGen >= dayUse * 0.6 && eveningUse / eveningHours > dayUse / dayHours ? 'sunDay' : null;
+  return eveningUse > dayUse ? 'eveningHeavy' : null;
+}
 
 /**
  * One bar for each bucket of the result: consumption and production. Today's chart always has 24 hours:

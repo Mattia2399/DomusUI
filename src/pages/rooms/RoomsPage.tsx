@@ -2,7 +2,7 @@ import React from 'react';
 import { GlassSheetSkeleton } from '../../components/ui/GlassSheetSkeleton';
 import { ChevronDown, House, Lightbulb, Plug, Plus, Thermometer } from 'lucide-react';
 import { GlassButton } from '../../components/ui/GlassButton';
-import { GlassInvite } from '../../components/ui/GlassInvite';
+import { GlassEmpty } from '../../components/ui/GlassEmpty';
 import {
   assignRoomAreaTargets,
   DEMO_ROOM_TABS,
@@ -1512,16 +1512,16 @@ function RoomsPageView({
           />
 
           {roomIsEmpty ? (
-            <GlassInvite
-              className="mt-2"
+            <GlassEmpty
+              size="page"
               title={dt('emptyRoomTitle')}
-              text={canMove ? dt('emptyRoomText') : dt('emptyRoomTextHa')}
+              note={canMove ? dt('emptyRoomText') : dt('emptyRoomTextHa')}
               marks={[
-                { key: 'lights', icon: <Lightbulb size={24} strokeWidth={2.2} />, tone: 'energy' },
-                { key: 'climate', icon: <Thermometer size={24} strokeWidth={2.2} />, tone: 'climate' },
-                { key: 'devices', icon: <Plug size={24} strokeWidth={2.2} />, tone: 'casa' },
+                { key: 'lights', icon: <Lightbulb size={20} strokeWidth={2.2} />, tone: 'energy' },
+                { key: 'climate', icon: <Thermometer size={20} strokeWidth={2.2} />, tone: 'climate' },
+                { key: 'devices', icon: <Plug size={20} strokeWidth={2.2} />, tone: 'casa' },
               ]}
-              trailing={
+              action={
                 canMove ? (
                   <GlassButton variant="pill" size="compact" onClick={() => setAddOpen(true)}>
                     {dt('addAccessories')}

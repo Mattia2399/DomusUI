@@ -14,6 +14,7 @@ import LazyLoadBoundary from '../common/LazyLoadBoundary';
 import { useDeviceAppearance } from './deviceAppearance';
 import { ArrowLeft, Languages } from 'lucide-react';
 import { useI18n } from '../../i18n/I18nProvider';
+import { IS_SITE_DEMO, siteInstallUrl } from '../../config/siteDemo';
 
 const loadOnboardingExperience = () => import('./OnboardingExperience');
 const OnboardingExperience = React.lazy(() =>
@@ -87,6 +88,11 @@ export function ExperienceGate() {
   const [connectingFromDemo, setConnectingFromDemo] = useState(false);
   // From the Demo, connecting the home starts at the address (inside the panel, at the reading).
   const connectFromDemo = useCallback(() => {
+    // On the website the Demo cannot connect a home: it shows how to install Domus UI.
+    if (IS_SITE_DEMO) {
+      window.location.assign(siteInstallUrl(locale));
+      return;
+    }
     const embedded = window.parent !== window;
     setConnectingFromDemo(true);
     setJourney(saveSetupJourney({
@@ -94,7 +100,7 @@ export function ExperienceGate() {
       mode: 'real',
       connectionMethod: embedded ? 'panel' : 'direct',
     }, window.localStorage));
-  }, []);
+  }, [locale]);
   const demoAsksToConnect = journey.phase === 'done' && journey.mode === 'demo' && setupRoute;
   const forceConfiguration = shouldForceCompletedConfiguration(
     location.pathname,

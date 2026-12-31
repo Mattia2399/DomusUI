@@ -153,7 +153,7 @@ itself invalidates the verified handover, even before an automation turns on.
 This protects software scheduling; it cannot provide an atomic physical interlock
 with arbitrary external automations or a powered-down actuator.
 
-See [migration safety and validation](irrigation-migration-safety.md). No internal
+No internal
 `/api/config/automation/config` writes are used.
 
 ## Important physical limitation

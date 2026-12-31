@@ -220,6 +220,10 @@
   background: var(--control-track);
 }
 
+.page-sheet > header > .glass-sheet-back {
+  grid-column: 1;
+}
+
 .page-sheet-body {
   margin-top: 0;
   padding: 8px 18px 18px;
@@ -306,6 +310,11 @@
     margin: 16px 16px 16px 0;
     border-radius: 30px;
     padding: 22px 20px 40px;
+  }
+
+  /* In Light the glass is the grey of the page, or its white cards would be lost on it. */
+  .dashboard-theme-light .page-subpage.page-glass {
+    background: color-mix(in srgb, var(--ui-bg-canvas) 88%, transparent);
   }
 }
 

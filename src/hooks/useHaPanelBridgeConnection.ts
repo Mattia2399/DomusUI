@@ -506,6 +506,8 @@ export function isValidDeviceTimerMessage(message: Record<string, unknown>) {
 
 const STATISTICS_KEYS = ['type', 'start_time', 'end_time', 'statistic_ids', 'period', 'types', 'units'];
 const STATISTICS_PERIODS = ['5minute', 'hour', 'day', 'week', 'month'];
+// The mean, lowest and highest value are what the chart of a sensor draws over 7 and 30 days.
+const STATISTICS_TYPES = ['change', 'mean', 'min', 'max'];
 const STATISTICS_UNITS: Record<string, readonly string[]> = { energy: ['Wh', 'kWh', 'MWh'], power: ['W', 'kW'] };
 
 /** Long-term statistics, read only: a few sensors, the periods and units of a meter. */
@@ -517,8 +519,9 @@ export function isValidStatisticsMessage(message: Record<string, unknown>) {
     && Array.isArray(ids) && ids.length >= 1 && ids.length <= 10
     && ids.every((id) => typeof id === 'string' && /^sensor\.[a-z0-9_]+$/.test(id))
     && typeof message.period === 'string' && STATISTICS_PERIODS.includes(message.period)
-    && Array.isArray(types) && types.length >= 1 && types.length <= 2
-    && types.every((type) => type === 'change' || type === 'mean')
+    && Array.isArray(types) && types.length >= 1 && types.length <= STATISTICS_TYPES.length
+    && types.every((type) => typeof type === 'string' && STATISTICS_TYPES.includes(type))
+    && new Set(types).size === types.length
     && isRecord(units) && Object.entries(units).every(([kind, unit]) =>
       Object.prototype.hasOwnProperty.call(STATISTICS_UNITS, kind) && typeof unit === 'string' && STATISTICS_UNITS[kind].includes(unit));
 }

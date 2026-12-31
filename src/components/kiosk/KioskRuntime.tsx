@@ -139,8 +139,8 @@ function KioskExitHandle({ label, onHold }: { label: string; onHold: () => void 
       title={label}
       className="group fixed z-[190] flex h-11 w-11 touch-none select-none items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--ui-focus-ring)]"
       style={{
-        left: 'max(0.25rem, env(safe-area-inset-left))',
-        bottom: 'max(0.25rem, env(safe-area-inset-bottom))',
+        left: 'max(0.25rem, var(--safe-area-inset-left, env(safe-area-inset-left)))',
+        bottom: 'max(0.25rem, var(--safe-area-inset-bottom, env(safe-area-inset-bottom)))',
         WebkitTouchCallout: 'none',
       }}
       onPointerDown={(event) => {

@@ -18,6 +18,10 @@ for (const path of ['index.html', 'en/index.html']) {
 }
 if (![...initial].some((file) => file.endsWith('.js'))) throw new Error('No site entry found');
 const all = (await readdir(new URL('assets/', root))).map((name) => `assets/${name}`);
+for (const file of all.filter((name) => name.endsWith('.js'))) {
+  const text = await readFile(new URL(file, root), 'utf8');
+  if (/["'`]settings\./.test(text)) throw new Error(`${file} asks for a text of Settings, which the site build omits (vite.site.config.ts)`);
+}
 async function size(files) {
   const buffers = await Promise.all(files.map((file) => readFile(new URL(file, root))));
   return { raw: buffers.reduce((sum, b) => sum + b.length, 0), gzip: buffers.reduce((sum, b) => sum + gzipSync(b).length, 0) };

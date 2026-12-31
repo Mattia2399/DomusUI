@@ -29,17 +29,17 @@ import { SITE_CATALOG } from '../catalog';
 type Cell = { id: DemoCardId; col: number; row: number; span: CardSpan };
 
 const BOARD_WIDTH = 1000;
-const CELLS: Cell[] = [
-  { id: 'climate', col: 1, row: 1, span: { w: 3, h: 3 } },
-  { id: 'alarm', col: 4, row: 1, span: { w: 3, h: 3 } },
-  { id: 'light', col: 7, row: 1, span: { w: 2, h: 2 } },
-  { id: 'switch', col: 7, row: 3, span: { w: 2, h: 1 } },
-  { id: 'sensor', col: 9, row: 1, span: { w: 2, h: 3 } },
-  { id: 'lock', col: 11, row: 1, span: { w: 2, h: 3 } },
-  { id: 'camera', col: 1, row: 4, span: { w: 4, h: 3 } },
-  { id: 'media', col: 5, row: 4, span: { w: 2, h: 3 } },
-  { id: 'cover', col: 7, row: 4, span: { w: 2, h: 3 } },
-  { id: 'vacuum', col: 9, row: 4, span: { w: 4, h: 3 } },
+export const CELLS: Cell[] = [
+  { id: 'climate', col: 1, row: 1, span: { w: 4, h: 4 } },
+  { id: 'alarm', col: 5, row: 1, span: { w: 4, h: 2 } },
+  { id: 'lock', col: 5, row: 3, span: { w: 4, h: 2 } },
+  { id: 'light', col: 9, row: 1, span: { w: 2, h: 2 } },
+  { id: 'switch', col: 9, row: 3, span: { w: 2, h: 2 } },
+  { id: 'sensor', col: 11, row: 1, span: { w: 2, h: 4 } },
+  { id: 'camera', col: 1, row: 5, span: { w: 4, h: 4 } },
+  { id: 'media', col: 5, row: 5, span: { w: 4, h: 4 } },
+  { id: 'cover', col: 9, row: 5, span: { w: 4, h: 2 } },
+  { id: 'vacuum', col: 9, row: 7, span: { w: 4, h: 2 } },
 ];
 
 // Focus order; the family name and description come from copy.cards.focus[id].

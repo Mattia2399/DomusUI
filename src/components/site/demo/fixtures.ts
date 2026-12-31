@@ -141,7 +141,7 @@ export const STATIC_ENTITIES = {
     state: '420',
     numericValue: 420,
     unit: 'W',
-    rawAttributes: { device_class: 'power', friendly_name: 'Energia casa', min: 0, max: 900 },
+    rawAttributes: { device_class: 'power', unit_of_measurement: 'W', friendly_name: 'Energia casa', min: 0, max: 900 },
   },
   vacuum: { state: 'docked' },
 } satisfies Record<string, MockEntityState>;

@@ -99,7 +99,7 @@
   gap: 4px;
 }
 
-.dv-pn-value > span:first-child {
+.dv-pn-value > span:first-of-type {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;

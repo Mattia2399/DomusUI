@@ -1,8 +1,8 @@
-import { ArrowUpRight, Layers3, MapPin, Users, Zap } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, Bell, Layers3, SlidersHorizontal } from 'lucide-react';
 import { useSiteCopy } from '../i18n/SiteLocaleProvider';
 import { SECTION_IDS, SITE_LINKS } from '../tokens';
 
-const ICONS = [Users, MapPin, Layers3, Zap];
+const ICONS = [Layers3, Bell, SlidersHorizontal, ArrowLeft];
 
 export function UpdatesSection() {
   const { updates, meta } = useSiteCopy();

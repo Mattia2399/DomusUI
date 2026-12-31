@@ -100,8 +100,10 @@
   outline-offset: 2px;
 }
 
+/* Above the message, which covers the whole picture. */
 .camera-picture-open {
   position: absolute;
+  z-index: 2;
   right: 8px;
   bottom: 8px;
 }

@@ -55,6 +55,11 @@ export type GlassSheetProps = {
    * (the confirmation of a sensitive action) takes that column's place instead of opening over it.
    */
   host?: 'nearest' | 'open';
+  /**
+   * One step back inside the sheet (consumi-configura.html: from Energia to «Cosa vuoi configurare?»): a ‹ at the
+   * left of the head. Where the sheet takes the place of a column, its ‹ already goes back: it does this instead.
+   */
+  back?: { label: string; onPress: () => void };
 };
 
 /** How many embedded sheets each surface holds: the surface shows its own content again only when all are gone. */
@@ -98,7 +103,7 @@ function useWideScreen(active: boolean) {
   return wide;
 }
 
-export function GlassSheet({ isOpen, onClose, title, detail, children, action, note, footer, closeLabel, layout: askedLayout, bare = false, zIndex, accent, fn, host = 'nearest' }: GlassSheetProps) {
+export function GlassSheet({ isOpen, onClose, title, detail, children, action, note, footer, closeLabel, layout: askedLayout, bare = false, zIndex, accent, fn, host = 'nearest', back }: GlassSheetProps) {
   const { t } = useI18n();
   const frame = usePageFrame();
   const wide = useWideScreen(askedLayout === 'auto');
@@ -171,11 +176,18 @@ export function GlassSheet({ isOpen, onClose, title, detail, children, action, n
       <GlassModal
         // Inside a page, it waits for the page to know its width: it opens with its shape, never with the other.
         isOpen={isOpen && (frame && !ownLayout ? frame.measured : true) && (layout !== 'column' || surface !== undefined)}
-        onClose={onClose}
+        onClose={embedded && back ? back.onPress : onClose}
         title={title}
         description={detail}
         footer={bottom}
-        closeLabel={closeLabel ?? t(embedded ? 'common.back' : 'common.closeDialog')}
+        leading={
+          back && !embedded && !bare ? (
+            <button type="button" className="glass-sheet-close glass-sheet-back h-10 w-10" onClick={back.onPress} aria-label={back.label}>
+              <ChevronLeft size={20} strokeWidth={2.4} />
+            </button>
+          ) : undefined
+        }
+        closeLabel={embedded && back ? back.label : closeLabel ?? t(embedded ? 'common.back' : 'common.closeDialog')}
         closeIcon={embedded ? <ChevronLeft size={22} strokeWidth={2} /> : undefined}
         portalTarget={embedded ? surface : undefined}
         onExitComplete={() => {

@@ -1,6 +1,6 @@
 # Updates and rollback
 
-Updated: 2026-09-02
+Updated: 2026-12-31 (v1.6.2)
 
 ## Before updating
 
@@ -19,6 +19,22 @@ Updated: 2026-09-02
 5. Check the version in Settings, then verify Home, Rooms, and Security.
 
 HACS updates the integration, bridge, and frontend together. Do not manually overwrite individual files: mixing files from different releases can cause a black page or incompatible bridge protocols.
+
+## From 1.6.0 to 1.6.2
+
+Home Assistant 2025.12 or newer is required. On older versions stay on 1.6.0.
+
+1. Follow [Before updating](#before-updating): the Dashboard backup matters here.
+2. In HACS choose version **1.6.2**, download it and restart Home Assistant.
+3. Reload every screen: close and reopen the Home Assistant app, tablets included. A screen left on 1.6.0 can still save the old Dashboard.
+4. Open Domus UI once as an administrator: the Dashboard moves to the new arrangement with all its cards. Check their positions in Edit. The previous one is in **Settings > Dashboard**, among the versions.
+5. Climate and Energy stay off until someone sets them up.
+
+## From 1.6.2 beta 6 to 1.6.2
+
+1. Make a Home Assistant backup.
+2. Choose version **1.6.2** in HACS and restart Home Assistant. You can then turn beta versions off for Domus UI.
+3. Reload every screen. Dashboard, functions and settings stay as they are: nothing is converted.
 
 ## Post-update checks
 

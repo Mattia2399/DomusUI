@@ -76,6 +76,15 @@
   font-weight: 500;
 }
 
+.panel-editor-kind .panel-editor-note {
+  margin: 10px 4px 0;
+}
+
+/* The label is one short word: the type has room to be read whole. */
+.panel-editor-kind > button > em {
+  max-width: 78%;
+}
+
 .panel-editor-card-preview {
   display: flex;
   min-height: 140px;

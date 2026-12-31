@@ -236,7 +236,7 @@ function resolveLegacyInstallation(
 ): DashboardRuntimeMode | null {
   const runtimeMode = readStoredDashboardRuntimeMode(storage);
   const hasRealLayout = Boolean(storage.getItem(REAL_DASHBOARD_LAYOUT_STORAGE_KEY));
-  if (runtimeMode === 'demo') return runtimeMode;
+  if (runtimeMode === 'demo' && !options?.embedded) return runtimeMode;
   if (hasRealLayout) {
     return 'real';
   }
@@ -261,21 +261,19 @@ export function readSetupJourney(
   options?: { embedded?: boolean },
 ): SetupJourney {
   if (!storage) return createJourney('intro', null);
-  const stored = parseStoredJourney(storage.getItem(SETUP_JOURNEY_STORAGE_KEY));
+  // A setup started before this version continues where it was. The old key
+  // goes only once the new one is written.
+  const stored = parseStoredJourney(storage.getItem(SETUP_JOURNEY_STORAGE_KEY)) ?? readLegacyJourney(storage, options);
   if (stored) {
+    storage.removeItem(LEGACY_SETUP_JOURNEY_STORAGE_KEY);
+    // Inside Home Assistant there is no Demo: setup starts at the reading of the home.
+    if (options?.embedded && (stored.mode === 'demo' || stored.phase === 'choice')) {
+      return saveSetupJourney({ phase: 'scan', mode: 'real', connectionMethod: 'panel' }, storage);
+    }
     if (options?.embedded && stored.mode === 'real' && !stored.connectionMethod) {
       return store(storage, { ...stored, connectionMethod: 'panel', updatedAt: Date.now() });
     }
-    return stored;
-  }
-
-  // A setup started before this version continues where it was. The old key
-  // goes only once the new one is written.
-  const migrated = readLegacyJourney(storage, options);
-  if (migrated) {
-    store(storage, migrated);
-    storage.removeItem(LEGACY_SETUP_JOURNEY_STORAGE_KEY);
-    return migrated;
+    return store(storage, stored);
   }
 
   // Existing installations must not be forced through a new first-run flow.
@@ -337,5 +335,5 @@ export function shouldAskHomeStart(storage?: Storage) {
 
 export function isDemoRouteAllowed(pathname: string) {
   const normalized = pathname.toLowerCase().replace(/\/+$/, '') || '/';
-  return normalized === '/home' || normalized.startsWith('/home/') || normalized === '/rooms' || normalized.startsWith('/rooms/');
+  return normalized === '/home' || normalized.startsWith('/home/') || normalized === '/rooms' || normalized.startsWith('/rooms/') || normalized === '/calendar';
 }

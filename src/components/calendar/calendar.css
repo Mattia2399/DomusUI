@@ -1,0 +1,928 @@
+/*
+ * The calendar, in its panel and in its page (docs/design/calendario/calendario.html). The colour of an
+ * event is the one of its calendar (--event); everything else is the ink and the surfaces of the app.
+ * --hcal-surface: the block of a list. Soft in a panel, the full surface of the cards in the page.
+ */
+.hcal {
+  --hcal-surface: var(--control-soft);
+  --hcal-on: var(--ui-bg-elevated);
+  --hcal-line: color-mix(in srgb, var(--control-ink) 12%, transparent);
+  --hcal-mix: 20%;
+  color: var(--control-ink);
+}
+
+.dashboard-theme-dark .hcal {
+  --hcal-mix: 32%;
+}
+
+/* Only the buttons drawn here: those of the app (GlassButton, GlassSwitch, GlassSegmented) keep their own look. */
+:where(.hcal :is(.hcal-next, .hcal-row, .hcal-bar, .hcal-block, .hcal-color), :is(.hcal-strip, .hcal-month, .hcal-chips, .hcal-choices, .hcal-failed) > button) {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+}
+
+.hcal :is(button, input, .hcal-hours):focus-visible {
+  outline: 2px solid var(--control-focus);
+  outline-offset: 2px;
+}
+
+.hcal-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--event);
+}
+
+/* What comes next. */
+.hcal .hcal-next {
+  display: flex;
+  width: 100%;
+  flex: none;
+  flex-direction: column;
+  gap: 3px;
+  border-radius: 24px;
+  padding: 16px;
+  background: color-mix(in srgb, var(--event) var(--hcal-mix), var(--hcal-on));
+}
+
+.hcal-next small {
+  color: var(--control-ink-2);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.hcal-next b {
+  overflow-wrap: anywhere;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.12;
+}
+
+.hcal-next > span {
+  color: var(--control-ink-2);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.hcal-next em {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  font-size: 15px;
+  font-style: normal;
+  font-weight: 700;
+}
+
+.hcal-next em::before {
+  width: 10px;
+  height: 10px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--event);
+  content: '';
+}
+
+.hcal-failed {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  border-radius: 18px;
+  padding: 6px 14px;
+  background: color-mix(in srgb, var(--state-warning) 18%, var(--hcal-on));
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.hcal-failed svg {
+  flex: none;
+  color: var(--state-warning);
+}
+
+.hcal-failed button {
+  min-height: 44px;
+  flex: none;
+  margin-left: auto;
+  padding: 0 6px;
+  font-weight: 700;
+}
+
+/* The days of a week, and their dots. */
+.hcal-strip {
+  display: grid;
+  flex: none;
+  gap: 4px;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.hcal .hcal-strip button {
+  display: flex;
+  height: 62px;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  border-radius: 18px;
+  padding-top: 8px;
+}
+
+.hcal-strip small {
+  color: var(--control-ink-2);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.hcal-strip b {
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.hcal-strip .is-today b {
+  color: var(--ui-accent);
+}
+
+.hcal .hcal-strip button[aria-pressed='true'] {
+  background: var(--control-on);
+}
+
+.hcal-strip button[aria-pressed='true'] :is(small, b) {
+  color: var(--control-on-ink);
+}
+
+.hcal-dots {
+  display: flex;
+  height: 6px;
+  justify-content: center;
+  gap: 3px;
+  margin-top: 2px;
+}
+
+.hcal-dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--event);
+}
+
+/* The events of the days. */
+.hcal-day {
+  padding-bottom: 16px;
+}
+
+.hcal-day h4 {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 4px 6px;
+  color: var(--control-ink-2);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.hcal-day h4 em {
+  font-style: normal;
+  font-weight: 600;
+}
+
+.hcal-group {
+  margin: 0;
+  border-radius: 22px;
+  padding: 2px 14px;
+  background: var(--hcal-surface);
+  box-shadow: var(--hcal-shadow, none);
+}
+
+.hcal-none {
+  padding: 16px;
+  color: var(--control-ink-2);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.hcal .hcal-row {
+  display: grid;
+  width: 100%;
+  min-height: 56px;
+  align-items: center;
+  gap: 12px;
+  border-top: 1px solid var(--hcal-line);
+  padding: 9px 0;
+  grid-template-columns: 44px 4px minmax(0, 1fr);
+}
+
+.hcal .hcal-row:first-child {
+  border-top: 0;
+}
+
+.hcal-row.is-past {
+  opacity: 0.55;
+}
+
+.hcal-row-time {
+  display: flex;
+  flex-direction: column;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.hcal-row-time small {
+  color: var(--control-ink-2);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.hcal-row-time svg {
+  color: var(--event);
+}
+
+.hcal-row > i {
+  align-self: stretch;
+  border-radius: 2px;
+  background: var(--event);
+}
+
+.hcal-row-text {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  overflow-wrap: anywhere;
+}
+
+.hcal-row-text b {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.hcal-row-text span {
+  color: var(--control-ink-2);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+/* The month: small with the dots, large with the titles. */
+.hcal-month {
+  display: grid;
+  flex: none;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.hcal-weekday {
+  padding-bottom: 4px;
+  color: var(--control-ink-2);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.hcal .hcal-month.is-mini button {
+  display: flex;
+  height: 46px;
+  flex-direction: column;
+  align-items: center;
+  border-radius: 14px;
+  padding-top: 3px;
+}
+
+.hcal-month.is-mini b {
+  display: grid;
+  width: 32px;
+  height: 30px;
+  border-radius: 15px;
+  font-size: 16px;
+  font-weight: 600;
+  place-items: center;
+}
+
+.hcal-month .is-out {
+  opacity: 0.35;
+}
+
+.hcal-month .is-today b {
+  color: var(--ui-accent);
+  font-weight: 800;
+}
+
+.hcal-month.is-mini button[aria-pressed='true'] b {
+  background: var(--control-on);
+  color: var(--control-on-ink);
+}
+
+.hcal-month.is-large {
+  overflow: hidden;
+  min-height: 0;
+  flex: 1;
+  border-radius: 24px;
+  padding-top: 10px;
+  background: var(--hcal-surface);
+  box-shadow: var(--hcal-shadow, none);
+  grid-auto-rows: minmax(0, 1fr);
+  grid-template-rows: auto;
+}
+
+.hcal .hcal-month.is-large button {
+  display: flex;
+  overflow: hidden;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+  border-top: 1px solid var(--hcal-line);
+  border-left: 1px solid var(--hcal-line);
+  padding: 4px 0 2px;
+}
+
+/* The names of the days are the first seven. */
+.hcal .hcal-month.is-large button:nth-child(7n + 1) {
+  border-left-color: transparent;
+}
+
+.hcal .hcal-month.is-large button:focus-visible {
+  outline-offset: -2px;
+}
+
+.hcal-month.is-large b {
+  display: grid;
+  min-width: 26px;
+  height: 24px;
+  align-self: flex-start;
+  margin-left: 4px;
+  padding: 0 4px;
+  font-size: 14px;
+  font-weight: 600;
+  place-items: center;
+}
+
+.hcal-month.is-large button[aria-pressed='true'] b {
+  border-radius: 13px;
+  background: var(--control-on);
+  color: var(--control-on-ink);
+}
+
+.hcal .hcal-month.is-large button[aria-pressed='true'] {
+  background: var(--control-soft);
+}
+
+.hcal-month.is-large em {
+  margin-left: 10px;
+  color: var(--control-ink-2);
+  font-size: 11.5px;
+  font-style: normal;
+  font-weight: 600;
+}
+
+.hcal .hcal-bar {
+  overflow: hidden;
+  height: 18px;
+  flex: none;
+  margin: 0 4px;
+  border-radius: 6px;
+  padding: 0 6px;
+  background: color-mix(in srgb, var(--event) calc(var(--hcal-mix) + 4%), var(--hcal-on));
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hcal .hcal-bar.from-before {
+  margin-left: -1px;
+  border-bottom-left-radius: 0;
+  border-top-left-radius: 0;
+}
+
+.hcal .hcal-bar.goes-on {
+  margin-right: 0;
+  border-bottom-right-radius: 0;
+  border-top-right-radius: 0;
+}
+
+/* The hours of one or seven days. */
+.hcal-chips {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.hcal .hcal-chips button {
+  display: inline-flex;
+  min-height: 32px;
+  align-items: center;
+  gap: 7px;
+  border-radius: 12px;
+  padding: 5px 11px 5px 9px;
+  background: color-mix(in srgb, var(--event) var(--hcal-mix), var(--hcal-on));
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.hcal-chips button::before {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--event);
+  content: '';
+}
+
+.hcal-hours {
+  overflow-y: auto;
+  min-height: 0;
+  flex: 1;
+  overscroll-behavior: contain;
+}
+
+.hcal-hours-body {
+  position: relative;
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr);
+}
+
+.hcal-hours-axis {
+  position: relative;
+}
+
+.hcal-hours-axis span {
+  position: absolute;
+  right: 8px;
+  color: var(--control-ink-2);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  transform: translateY(-50%);
+}
+
+.hcal-hours-days {
+  position: relative;
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+}
+
+.hcal-hours-line {
+  position: absolute;
+  right: 0;
+  left: 0;
+  height: 1px;
+  background: var(--hcal-line);
+}
+
+.hcal-hours-day {
+  position: relative;
+  border-left: 1px solid var(--hcal-line);
+}
+
+.hcal .hcal-block {
+  position: absolute;
+  display: flex;
+  overflow: hidden;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  border-radius: 10px;
+  padding: 4px 8px 3px 11px;
+  background: color-mix(in srgb, var(--event) calc(var(--hcal-mix) + 6%), var(--hcal-on));
+  box-shadow: 0 0 0 1.5px var(--hcal-on);
+  font-size: 13px;
+  line-height: 1.2;
+}
+
+.hcal-block::before {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 3px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--event);
+  content: '';
+}
+
+.hcal-block > * {
+  overflow: hidden;
+  flex: none;
+  text-overflow: ellipsis;
+}
+
+.hcal-block b {
+  font-weight: 600;
+}
+
+.hcal-block span {
+  color: var(--control-ink-2);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.hcal-block.is-past {
+  opacity: 0.6;
+}
+
+.hcal .hcal-block.is-short {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  padding-block: 1px;
+}
+
+.hcal-block.is-short b {
+  flex: 0 1 auto;
+  white-space: nowrap;
+}
+
+.hcal-now {
+  position: absolute;
+  z-index: 9;
+  right: 0;
+  left: -4px;
+  height: 2px;
+  background: var(--ui-accent);
+  pointer-events: none;
+}
+
+.hcal-now::before {
+  position: absolute;
+  top: -4px;
+  left: -1px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--ui-accent);
+  content: '';
+}
+
+.hcal-week-head,
+.hcal-week-whole {
+  flex: none;
+  margin-left: 42px;
+  padding-bottom: 6px;
+}
+
+.hcal-week-head .hcal-strip {
+  gap: 0;
+}
+
+.hcal .hcal-week-head .hcal-strip button {
+  height: 48px;
+  margin: 0 2px;
+  border-radius: 14px;
+  padding-top: 4px;
+}
+
+.hcal-week-whole {
+  display: grid;
+  border-bottom: 1px solid var(--hcal-line);
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.hcal-week-whole > div {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.hcal .hcal-week-whole .hcal-bar {
+  margin: 0 2px;
+  padding: 0 5px;
+}
+
+/* An event, its form, the list of the calendars. */
+.hcal-detail {
+  display: flex;
+  width: 100%;
+  max-width: 460px;
+  flex-direction: column;
+  gap: 14px;
+  margin: 0 auto;
+}
+
+.hcal-detail h4 {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.12;
+}
+
+.hcal-fact {
+  display: flex;
+  min-height: 50px;
+  align-items: center;
+  gap: 12px;
+  border-top: 1px solid var(--hcal-line);
+  font-size: 15px;
+}
+
+.hcal-group > .hcal-fact:first-child {
+  border-top: 0;
+}
+
+.hcal-fact > :is(dt, span:first-child) {
+  flex: none;
+  color: var(--control-ink-2);
+  font-weight: 500;
+}
+
+.hcal-fact dd {
+  min-width: 0;
+  margin: 0 0 0 auto;
+  padding: 8px 0;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+  text-align: right;
+}
+
+.hcal-fact dd .hcal-dot {
+  margin-right: 7px;
+}
+
+.hcal-fact > b {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+
+.hcal-fact > [role='switch'] {
+  flex: none;
+  margin-left: auto;
+}
+
+.hcal-fact input {
+  min-width: 0;
+  min-height: 44px;
+  margin-left: auto;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  /* 16 px: under it an iPhone zooms on the field. */
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  text-align: right;
+}
+
+.hcal-fact input[type='text'] {
+  flex: 1;
+}
+
+.hcal :is(.hcal-title, .hcal-fact input)::placeholder {
+  color: var(--control-ink-2);
+  opacity: 0.8;
+}
+
+.hcal-title {
+  width: 100%;
+  min-height: 54px;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 18px;
+  padding: 0 16px;
+  background: var(--hcal-surface);
+  box-shadow: var(--hcal-shadow, none);
+  color: inherit;
+  font: inherit;
+  font-size: 19px;
+  font-weight: 600;
+}
+
+.hcal-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.hcal .hcal-choices button {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 8px;
+  border-radius: 22px;
+  padding: 0 15px 0 12px;
+  background: var(--hcal-surface);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.hcal .hcal-choices button[aria-checked='true'] {
+  background: var(--control-on);
+  color: var(--control-on-ink);
+}
+
+.hcal .hcal-color {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  margin: 0 -8px 0 -14px;
+  place-items: center;
+}
+
+.hcal-color .hcal-dot {
+  width: 16px;
+  height: 16px;
+}
+
+.hcal-swatches {
+  padding-bottom: 6px;
+}
+
+.hcal-actions {
+  display: grid;
+  gap: 10px;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+}
+
+.hcal-actions .is-danger {
+  color: var(--state-error);
+}
+
+.hcal-note {
+  margin: 0;
+  color: var(--control-ink-2);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.hcal-note.is-error {
+  color: var(--state-error);
+  font-weight: 600;
+}
+
+/* The panel: the next event, the week, and the days that scroll between it and the way to the page. */
+.hcal-panel {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.hcal-panel-list {
+  overflow-y: auto;
+  min-height: 170px;
+  flex: 1;
+  overscroll-behavior: contain;
+}
+
+.hcal-panel > .glass-btn,
+.hcal-panel-side > .glass-btn {
+  flex: none;
+}
+
+/* The window of a tablet grows with what it holds: the way to the page stays in view, the days scroll. */
+.page-sheet-content .hcal-panel {
+  max-height: min(660px, calc(100dvh - 210px));
+}
+
+/* So does the one of Stanze: the calendar has a height of its own, and only the days scroll. */
+.hcal-panel.is-window {
+  display: grid;
+  height: min(580px, calc(100dvh - 190px));
+  flex: none;
+  gap: 20px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.hcal-panel-side {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.hcal-panel-side > .glass-btn {
+  margin-top: auto;
+}
+
+/*
+ * The page. It takes the height it has: the header, the views and the period stay, the days scroll.
+ * Under them the room of the bar of the phone.
+ */
+.page-wrap.hcal-page {
+  --hcal-surface: var(--dv-card);
+  --hcal-on: var(--dv-card);
+  --hcal-shadow: var(--dv-card-shadow);
+  height: 100%;
+  min-height: 600px;
+  gap: 14px;
+  padding-bottom: 0;
+}
+
+.hcal-page > * {
+  flex: none;
+}
+
+.hcal-period {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.hcal-period h2,
+.hcal-side-head h2 {
+  min-width: 0;
+  flex: 1;
+  margin: 0;
+  outline: 0;
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.hcal-page > .hcal-page-list,
+.hcal-page > .hcal-box {
+  min-height: 0;
+  flex: 1;
+}
+
+.hcal-page-list {
+  overflow-y: auto;
+  /* The shadow of the lists is not cut at the sides. */
+  margin: 0 -16px;
+  padding: 0 16px var(--page-bar-space);
+  overscroll-behavior: contain;
+}
+
+/* The hours, on the surface of a card. */
+.hcal-box {
+  display: flex;
+  overflow: hidden;
+  min-height: 0;
+  flex-direction: column;
+  gap: 8px;
+  border-radius: 22px 22px 0 0;
+  padding: 8px 8px 0 4px;
+  background: var(--hcal-surface);
+  box-shadow: var(--hcal-shadow);
+}
+
+.hcal-page:not(.is-wide) .hcal-hours {
+  padding-bottom: var(--page-bar-space);
+}
+
+.page-wrap.hcal-page.is-wide {
+  padding-bottom: 26px;
+}
+
+.hcal-page.is-wide .hcal-views {
+  width: 330px;
+  flex: none;
+}
+
+.hcal-page > .hcal-columns {
+  display: grid;
+  min-height: 0;
+  flex: 1;
+  gap: 22px;
+  grid-template-columns: minmax(0, 1.95fr) minmax(280px, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.hcal-page.is-wide .hcal-box {
+  border-radius: 24px;
+  padding: 10px 8px 8px 4px;
+}
+
+.hcal-box > .hcal-chips {
+  padding: 4px 4px 0 8px;
+}
+
+.hcal-side {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.hcal-side-head {
+  display: flex;
+  min-height: 44px;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+}
+
+.hcal-side > .hcal-page-list {
+  min-height: 0;
+  flex: 1;
+  margin: 0 -10px;
+  padding: 0 10px 10px;
+}

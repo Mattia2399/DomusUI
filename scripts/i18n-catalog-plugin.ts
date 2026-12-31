@@ -21,8 +21,9 @@ function isSupportedLocale(value: string): value is SupportedLocale {
  * `locales` lists the languages a build can show. Any other one stands for the
  * fallback catalog instead of shipping its own: the public website has Italian
  * and English pages only, so it never publishes the French catalog.
+ * `omit` lists the texts a build never shows, by the start of their key.
  */
-export function i18nCatalogPlugin({ locales = SUPPORTED_LOCALES }: { locales?: readonly SupportedLocale[] } = {}): Plugin {
+export function i18nCatalogPlugin({ locales = SUPPORTED_LOCALES, omit = [] }: { locales?: readonly SupportedLocale[]; omit?: readonly string[] } = {}): Plugin {
   const fallback: SupportedLocale = locales.includes(FALLBACK_LOCALE) ? FALLBACK_LOCALE : locales[0];
   return {
     name: 'domus-i18n-catalogs',
@@ -36,7 +37,10 @@ export function i18nCatalogPlugin({ locales = SUPPORTED_LOCALES }: { locales?: r
       const locale = id.slice(RESOLVED_PREFIX.length);
       if (!isSupportedLocale(locale)) return null;
       if (!locales.includes(locale)) return `export { default } from '${VIRTUAL_PREFIX}${fallback}';`;
-      const serialized = JSON.stringify(TRANSLATIONS[locale])
+      const shown = omit.length
+        ? Object.fromEntries(Object.entries(TRANSLATIONS[locale]).filter(([key]) => !omit.some((start) => key.startsWith(start))))
+        : TRANSLATIONS[locale];
+      const serialized = JSON.stringify(shown)
         .replaceAll('\u2028', '\\u2028')
         .replaceAll('\u2029', '\\u2029');
       return `export default ${serialized};`;

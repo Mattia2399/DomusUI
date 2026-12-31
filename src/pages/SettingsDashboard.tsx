@@ -82,8 +82,10 @@ import { GlassInvite } from '../components/ui/GlassInvite';
 import { GlassStatusBadge } from '../components/ui/GlassStatusBadge';
 import { functionLookOf } from '../navigation/functionIcons';
 import { isComingSoon } from '../navigation/comingSoon';
+import { useHouseFunctions } from './casa/useHouseFunctions';
 
 // Only the pages of This device need their controls; the overview needs none.
+const SettingsFunctionsPage = React.lazy(() => import('../components/settings/SettingsFunctionsPage'));
 const SettingsAppearancePage = React.lazy(() => import('../components/settings/SettingsAppearancePage'));
 const SettingsLanguagePage = React.lazy(() => import('../components/settings/SettingsLanguagePage'));
 const SettingsPanelPage = React.lazy(() => import('../components/settings/SettingsPanelPage'));
@@ -559,6 +561,7 @@ export default function SettingsDashboard({
   const isConnected = haStatus === 'connected';
   // The rows only follow Home Assistant; every device power command is checked there again.
   const access = useAccessControl();
+  const houseFunctions = useHouseFunctions(onCallApi, isConnected, haStates, access.can);
   const systemSensors = useMemo(() => pickSystemSensors(haStates), [haStates]);
   const updateEntities = useMemo(() => collectUpdateEntities(haStates), [haStates]);
   // Domus among the updates (installed from HACS), and where it stands (domusUpdate.ts).
@@ -791,6 +794,14 @@ export default function SettingsDashboard({
       : settingsPath.startsWith('/settings/access')
         ? '/settings/access'
         : settingsPath;
+  const functionsLabel = (() => {
+    const ready = houseFunctions.ready.length;
+    const missing = houseFunctions.toSetUp.length;
+    if (!ready && !missing) return undefined;
+    if (!missing) return t(ready === 1 ? 'settings.functions.readyOne' : 'settings.functions.readyMany', { count: ready });
+    const toSetUp = t('settings.functions.missing', { count: missing });
+    return ready ? `${t(ready === 1 ? 'settings.functions.readyOne' : 'settings.functions.readyMany', { count: ready })}, ${toSetUp}` : toSetUp;
+  })();
   // The list of Settings stays under every page of it: covered on a phone, beside the page on a wide screen.
   const withSub = (page: React.ReactElement | null) => (
     <PageFrame className="settings-page text-[color:var(--ui-text-primary)]" subPage={page ? React.cloneElement(page, { key: subPageKey }) : null}>
@@ -811,6 +822,7 @@ export default function SettingsDashboard({
         attentionLabel={attentionPreferences.enabled
           ? t('settings.attention.activeCategories', { count: Object.values(attentionPreferences.categories).filter(Boolean).length })
           : t('settings.attention.disabled')}
+        functionsLabel={functionsLabel}
         canOpen={(route) => canOpenRoute(route, access.can)}
         onNavigate={navigateTo}
         onSignOut={onSignOut}
@@ -843,6 +855,16 @@ export default function SettingsDashboard({
   }
   if (settingsPath === '/settings/floors' && floorsPage) {
     return withSub(floorsPage);
+  }
+
+  if (settingsPath === '/settings/functions') {
+    return withSub(
+      <SettingsDetailShell title={t('casa.all.title')} subtitle={t('settings.functions.detail')} onBack={() => navigateTo('/settings')}>
+        <LazyLoadBoundary mode="section" fallback={<DeferredGlassLoader />}>
+          <SettingsFunctionsPage functions={houseFunctions} connected={isConnected} onNavigate={navigateTo} />
+        </LazyLoadBoundary>
+      </SettingsDetailShell>
+    );
   }
 
   // Usare come pannello: one page for Kiosk, Screensaver and Alimentazione e ricarica.
@@ -1185,13 +1207,12 @@ export default function SettingsDashboard({
               value={{
                 openShare: new URLSearchParams(navigationRoute?.split('?')[1] ?? '').get('share') === '1',
                 haBackup: (
-                  <GlassList caption={t('settings.ha.data.haBackup')} ariaLabel={t('settings.ha.data.haBackup')} footer={actionFeedback ? <span role="status">{actionFeedback}</span> : undefined}>
+                  <GlassList caption={t('settings.ha.data.haBackup')} ariaLabel={t('settings.ha.data.haBackup')} footer={actionFeedback ? <span role="status">{actionFeedback}</span> : t('settings.ha.data.lastBackupNote')}>
                     <GlassListRow
                       title={t('settings.ha.data.lastBackup')}
-                      note={t('settings.ha.data.lastBackupNote')}
+                      note={[lastBackupLabel ?? t('settings.system.noBackupDetected'), backupSizeLabel].filter(Boolean).join(' · ')}
                       icon={<History size={17} />}
                       iconShape="square"
-                      value={[lastBackupLabel ?? t('settings.system.noBackupDetected'), backupSizeLabel].filter(Boolean).join(' · ')}
                     />
                     <GlassListRow
                       command

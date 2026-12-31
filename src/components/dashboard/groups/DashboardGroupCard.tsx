@@ -72,6 +72,9 @@ export type DashboardGroupCardProps = {
   scene?: Readonly<{ sceneId: SceneKey; label?: string; run: () => void }>;
 };
 
+/** The canvas selects what takes the focus: a group opened or closed must not empty the device panel that is open. */
+const keepSelection = (event: React.FocusEvent) => event.stopPropagation();
+
 type Box = Readonly<{ left: number; top: number; width: number; height: number }>;
 
 /** Around the cards inside the opened group, and from the edges of the screen. */
@@ -232,7 +235,7 @@ export default function DashboardGroupCard(props: DashboardGroupCardProps) {
   const expanded = phase === 'open';
 
   const sheet = shown && box ? createPortal(
-    <div className={`dashboard-group-layer ${themeClass ?? ''}`}>
+    <div className={`dashboard-group-layer ${themeClass ?? ''}`} onFocus={keepSelection}>
       <div
         className={`dashboard-group-veil${expanded ? ' is-on' : ''}`}
         ref={veilRef}
@@ -348,6 +351,7 @@ export default function DashboardGroupCard(props: DashboardGroupCardProps) {
         aria-expanded={expanded}
         aria-label={words('open', { name })}
         tabIndex={props.isEditMode ? -1 : undefined}
+        onFocus={props.isEditMode ? undefined : keepSelection}
         onClick={open}
       >
         <span className={`dashboard-group-folder${alert ? ' has-alert' : ''}`} aria-hidden="true">

@@ -1,3 +1,6 @@
+import type { DashboardStateShape } from '../../../hooks/useDashboardState';
+import type { DashboardRuntimeMode } from '../../../security/dashboardAccess';
+import type { Widget } from '../../../types/dashboardModels';
 import type { MockEntityState } from '../../../types/ha';
 import { toFiniteNumber, toTrimmedString } from './mainBoardValueUtils';
 import {
@@ -87,5 +90,188 @@ export function resolveClimateCapabilities(entity?: MockEntityState) {
     swingHorizontalMode: readClimateString(entity, 'swingHorizontalMode', 'swing_horizontal_mode'),
     swingHorizontalModes,
     precision: readClimateNumber(entity, 'precision', 'precision'),
+  };
+}
+
+/** Projects the selected device into the Dashboard panel's data. */
+export function resolveDashboardClimatePanel(
+  activeWidget: Widget | undefined,
+  liveEntity: MockEntityState | undefined,
+  effectiveRuntimeMode: DashboardRuntimeMode,
+  fallback: DashboardStateShape['climate'],
+) {
+  if (activeWidget?.kind !== 'climate') {
+    return fallback;
+  }
+  if (!liveEntity) {
+    if (effectiveRuntimeMode !== 'demo' || activeWidget.dataSource !== 'mock') {
+      return {
+        ...fallback,
+        name: activeWidget.title || 'Clima',
+        mode: 'off',
+        isOn: false,
+        status: 'Non disponibile',
+        currentTemp: Number.NaN,
+        targetTemp: Number.NaN,
+        minTemp: Number.NaN,
+        maxTemp: Number.NaN,
+        targetTempLow: undefined,
+        targetTempHigh: undefined,
+        hvacModes: [],
+        fanMode: undefined,
+        fanModes: [],
+        supportedFeatures: 0,
+        currentHumidity: undefined,
+        targetHumidity: undefined,
+        presetMode: undefined,
+        presetModes: [],
+        swingMode: undefined,
+        swingModes: [],
+        swingHorizontalMode: undefined,
+        swingHorizontalModes: [],
+        supportsTargetTemperature: false,
+        supportsTargetTemperatureRange: false,
+        supportsTargetHumidity: false,
+        supportsFanMode: false,
+        supportsPresetMode: false,
+        supportsSwingMode: false,
+        supportsSwingHorizontalMode: false,
+        supportsTurnOn: false,
+        supportsTurnOff: false,
+        temperatureUnit: '',
+        rawAttributes: {},
+      };
+    }
+    return {
+      ...fallback,
+      name: activeWidget.title || fallback.name,
+      rawAttributes: {
+        ...(fallback.rawAttributes ?? {}),
+        friendly_name: activeWidget.title || fallback.name,
+      },
+    };
+  }
+  const rawAttributes = liveEntity?.rawAttributes;
+  const capabilities = resolveClimateCapabilities(liveEntity);
+  const hvacMode =
+    toTrimmedString(liveEntity?.hvacMode) ??
+    toTrimmedString(rawAttributes?.hvac_mode) ??
+    toTrimmedString(liveEntity?.state) ??
+    '';
+  const hvacAction =
+    toTrimmedString(liveEntity?.hvacAction) ??
+    toTrimmedString(rawAttributes?.hvac_action) ??
+    '';
+  const hvacModes =
+    Array.isArray(liveEntity?.hvacModes) && liveEntity.hvacModes.length > 0
+      ? liveEntity.hvacModes
+      : Array.isArray(rawAttributes?.hvac_modes)
+        ? rawAttributes.hvac_modes.filter(
+            (entry): entry is string => typeof entry === 'string' && entry.trim().length > 0,
+          )
+        : [];
+  const fanMode =
+    toTrimmedString(liveEntity?.fanMode) ??
+    toTrimmedString(rawAttributes?.fan_mode) ??
+    '';
+  const fanModes =
+    Array.isArray(liveEntity?.fanModes) && liveEntity.fanModes.length > 0
+      ? liveEntity.fanModes
+      : Array.isArray(rawAttributes?.fan_modes)
+        ? rawAttributes.fan_modes.filter(
+            (entry): entry is string => typeof entry === 'string' && entry.trim().length > 0,
+          )
+        : [];
+  const presetModes =
+    Array.isArray(liveEntity?.presetModes) && liveEntity.presetModes.length > 0
+      ? liveEntity.presetModes
+      : capabilities.presetModes;
+  const swingModes =
+    Array.isArray(liveEntity?.swingModes) && liveEntity.swingModes.length > 0
+      ? liveEntity.swingModes
+      : capabilities.swingModes;
+  const swingHorizontalModes =
+    Array.isArray(liveEntity?.swingHorizontalModes) && liveEntity.swingHorizontalModes.length > 0
+      ? liveEntity.swingHorizontalModes
+      : capabilities.swingHorizontalModes;
+  const minTemp =
+    toFiniteNumber(liveEntity?.minTemp) ??
+    toFiniteNumber(rawAttributes?.min_temp) ??
+    Number.NaN;
+  const maxTemp =
+    toFiniteNumber(liveEntity?.maxTemp) ??
+    toFiniteNumber(rawAttributes?.max_temp) ??
+    Number.NaN;
+  const targetTempStep =
+    toFiniteNumber(liveEntity?.targetTempStep) ??
+    toFiniteNumber(rawAttributes?.target_temp_step);
+  const targetTempLow =
+    toFiniteNumber(liveEntity?.targetTempLow) ??
+    toFiniteNumber(rawAttributes?.target_temp_low);
+  const targetTempHigh =
+    toFiniteNumber(liveEntity?.targetTempHigh) ??
+    toFiniteNumber(rawAttributes?.target_temp_high);
+  const currentTempFromAttributes =
+    toFiniteNumber(rawAttributes?.current_temperature) ?? toFiniteNumber(rawAttributes?.temperature);
+  const currentTemp =
+    typeof liveEntity?.currentValue === 'number'
+      ? liveEntity.currentValue
+      : currentTempFromAttributes ?? Number.NaN;
+  const targetTemp =
+    typeof liveEntity?.targetValue === 'number'
+      ? liveEntity.targetValue
+      : toFiniteNumber(rawAttributes?.temperature) ?? Number.NaN;
+  const isOn =
+    hvacMode !== undefined
+      ? hvacMode.toLowerCase() !== 'off'
+      : typeof liveEntity?.state === 'string'
+        ? liveEntity.state !== 'off'
+        : false;
+  return {
+    name:
+      activeWidget.title ||
+      toTrimmedString(rawAttributes?.friendly_name) ||
+      fallback.name,
+    mode: hvacMode,
+    isOn,
+    status: hvacAction || liveEntity?.stateLabel || liveEntity?.state || '',
+    currentTemp,
+    targetTemp,
+    minTemp,
+    maxTemp,
+    targetTempLow,
+    targetTempHigh,
+    targetTempStep,
+    hvacModes,
+    hvacAction,
+    fanMode,
+    fanModes,
+    supportedFeatures: capabilities.supportedFeatures,
+    precision: capabilities.precision,
+    currentHumidity: capabilities.currentHumidity,
+    targetHumidity: capabilities.targetHumidity,
+    minHumidity: capabilities.minHumidity,
+    maxHumidity: capabilities.maxHumidity,
+    targetHumidityStep: capabilities.targetHumidityStep,
+    presetMode: capabilities.presetMode,
+    presetModes,
+    swingMode: capabilities.swingMode,
+    swingModes,
+    swingHorizontalMode: capabilities.swingHorizontalMode,
+    swingHorizontalModes,
+    supportsTargetTemperature: capabilities.supportsTargetTemperature,
+    supportsTargetTemperatureRange: capabilities.supportsTargetTemperatureRange,
+    supportsTargetHumidity: capabilities.supportsTargetHumidity,
+    supportsFanMode: capabilities.supportsFanMode,
+    supportsPresetMode: capabilities.supportsPresetMode,
+    supportsSwingMode: capabilities.supportsSwingMode,
+    supportsSwingHorizontalMode: capabilities.supportsSwingHorizontalMode,
+    supportsTurnOn: capabilities.supportsTurnOn,
+    supportsTurnOff: capabilities.supportsTurnOff,
+    temperatureUnit:
+      toTrimmedString(liveEntity?.unit) ??
+      toTrimmedString(rawAttributes?.temperature_unit) ??
+      '',
+    rawAttributes,
   };
 }

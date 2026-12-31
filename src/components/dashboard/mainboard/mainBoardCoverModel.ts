@@ -4,6 +4,9 @@ import {
 import {
   normalizeCoverState,
   resolveCoverPosition,
+  resolveCoverPositionAttribute,
+  resolveCoverTiltAttribute,
+  translateCoverState,
   resolveCoverTiltPosition,
   COVER_FEATURE_OPEN,
   COVER_FEATURE_CLOSE,
@@ -29,6 +32,7 @@ import {
 } from '../../../types/ha';
 import {
   toFiniteNumber,
+  toTrimmedString,
 } from './mainBoardValueUtils';
 
 export function buildFallbackCoverAttributes(widget: Widget) {
@@ -74,5 +78,66 @@ export function resolveCoverCapabilities(
     supportsCloseTilt: coverSupportsCloseTilt(supportedFeatures),
     supportsSetTiltPosition: coverSupportsSetTiltPosition(supportedFeatures) || coverSupportsTilt(supportedFeatures, rawAttributes),
     supportsStopTilt: coverSupportsStopTilt(supportedFeatures),
+  };
+}
+
+/** Projects the selected device into the Dashboard panel's data. */
+export function resolveDashboardCoverPanel(activeWidget: Widget | undefined, liveEntity: MockEntityState | undefined) {
+  if (activeWidget?.kind !== 'cover') {
+    return {
+      name: 'Tapparella',
+      state: 'unknown',
+      status: translateCoverState('unknown'),
+      position: 70,
+      tiltPosition: 50,
+      supportedFeatures: undefined as number | undefined,
+      supportsOpen: true,
+      supportsClose: true,
+      supportsStop: true,
+      supportsSetPosition: true,
+      supportsOpenTilt: false,
+      supportsCloseTilt: false,
+      supportsSetTiltPosition: false,
+      supportsStopTilt: false,
+      rawAttributes: undefined as Record<string, unknown> | undefined,
+    };
+  }
+
+  const rawAttributes = liveEntity?.rawAttributes ?? buildFallbackCoverAttributes(activeWidget);
+  const stateValue = normalizeCoverState(
+    toTrimmedString(liveEntity?.state) ??
+      toTrimmedString(liveEntity?.stateLabel) ??
+      activeWidget.status,
+  );
+  const position = resolveCoverPosition(
+    stateValue,
+    resolveCoverPositionAttribute(rawAttributes) ?? activeWidget.value,
+    typeof activeWidget.value === 'number' ? activeWidget.value : 70,
+  );
+  const tiltPosition = resolveCoverTiltPosition(
+    resolveCoverTiltAttribute(rawAttributes) ?? activeWidget.coverTiltPosition,
+    typeof activeWidget.coverTiltPosition === 'number' ? activeWidget.coverTiltPosition : 50,
+  );
+  const capabilities = resolveCoverCapabilities(liveEntity, rawAttributes);
+
+  return {
+    name:
+      activeWidget.title ||
+      toTrimmedString(rawAttributes?.friendly_name) ||
+      'Tapparella',
+    state: stateValue,
+    status: `${translateCoverState(stateValue)} ${position}%`,
+    position,
+    tiltPosition,
+    supportedFeatures: capabilities.supportedFeatures,
+    supportsOpen: capabilities.supportsOpen,
+    supportsClose: capabilities.supportsClose,
+    supportsStop: capabilities.supportsStop,
+    supportsSetPosition: capabilities.supportsSetPosition,
+    supportsOpenTilt: capabilities.supportsOpenTilt,
+    supportsCloseTilt: capabilities.supportsCloseTilt,
+    supportsSetTiltPosition: capabilities.supportsSetTiltPosition,
+    supportsStopTilt: capabilities.supportsStopTilt,
+    rawAttributes,
   };
 }

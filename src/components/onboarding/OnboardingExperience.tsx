@@ -387,10 +387,8 @@ export function OnboardingExperience({ journey, onJourneyChange, forceConfigurat
             <button
               type="button"
               className="sw-pick is-primary"
-              onClick={() => {
-                if (isEmbedded) persist({ phase: 'scan', mode: 'real', connectionMethod: 'panel' });
-                else persist({ phase: 'connect', mode: 'real', connectionMethod: 'direct' });
-              }}
+              // Only outside Home Assistant: inside it setup starts at the reading, with no choice.
+              onClick={() => persist({ phase: 'connect', mode: 'real', connectionMethod: 'direct' })}
             >
               <Circle icon={Network} tint="blue" />
               <span className="sw-pick-t"><b>{ot('choice.connect.title')}</b><span>{ot('choice.connect.description')}</span></span>
@@ -689,7 +687,12 @@ export function OnboardingExperience({ journey, onJourneyChange, forceConfigurat
                 </button>
               </>
             ) : (
-              <button type="button" className="sw-btn sw-btn-p sw-btn-xl" onClick={() => update({ phase: 'choice' })}>
+              <button
+                type="button"
+                className="sw-btn sw-btn-p sw-btn-xl"
+                // Inside Home Assistant there is nothing to choose: the Demo lives on the website.
+                onClick={() => update(isEmbedded ? { phase: 'scan', mode: 'real', connectionMethod: 'panel' } : { phase: 'choice' })}
+              >
                 {ot('intro.start')}
                 <ArrowRight size={19} aria-hidden="true" />
               </button>

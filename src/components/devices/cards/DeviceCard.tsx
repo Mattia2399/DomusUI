@@ -5,7 +5,7 @@ import { clsx } from 'clsx';
 import { useDevicesTranslations } from '../../../i18n/devicesTranslations';
 import { deviceHasPanel, fanLevel, iconActionOf, isStandby, type DeviceAction, type DeviceModel } from '../model/device';
 import { CardFrame, CardHead, CardIcon } from './CardFrame';
-import { panelKindOfDevice } from '../panels/registry';
+import { panelKindOfDevice } from '../panels/panelKinds';
 import { DeviceCardShell, deviceCardRows, deviceCardSize, type DeviceCardFormat } from './DeviceCardShell';
 import { LevelBar } from './LevelBar';
 import { deviceIconLabel, formatDeviceStatus } from './deviceText';

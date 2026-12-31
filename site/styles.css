@@ -11,5 +11,6 @@
 @source '../src/pages/BetaLandingPage.tsx';
 @source '../src/components/site';
 @source '../src/components/widgets';
+@source '../src/components/devices/cards';
 @source '../src/components/common';
 @source '../src/utils';

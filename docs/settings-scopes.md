@@ -24,7 +24,7 @@ Anche **dispositivo ≠ persona**: su un tablet a parete condiviso le
 impostazioni DEVICE (Alimentazione, Kiosk, Screensaver, in futuro la
 modalità pannello e il timeout della sessione personale) appartengono al
 tablet e non seguono chi lo usa; chi può cambiarle lo decide l'autorità della
-sessione ([pannello condiviso](shared-wall-panel-identity.md)).
+sessione.
 
 Ogni configurazione ha tre dimensioni indipendenti:
 
@@ -150,6 +150,7 @@ Si apre dalla card account in cima a Impostazioni (`/settings/profile`).
 
 | Voce | Owner | Route | Autorità | Visibile con |
 | --- | --- | --- | --- | --- |
+| Funzioni (elenco) | rimando | `/settings/functions` | Nessuno: legge le risposte delle funzioni, come Casa | `*.manage` di almeno una funzione |
 | Dashboard | CORE | `/settings/dashboard` | Casa condivisa HA | `edit_dashboard` |
 | Piani e stanze | CORE | `/settings/floors` | Registri HA | tutti (modifiche con `manage_rooms`) |
 | Persone e accessi | CORE | `/settings/access` | Registri HA | `manage_rooms` |

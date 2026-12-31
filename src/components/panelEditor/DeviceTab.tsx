@@ -1,6 +1,8 @@
 import React from 'react';
 import { usePanelEditorWords } from '../../i18n/panelEditorTranslations';
-import { isMeteredPower, SENSOR_ALERT_THRESHOLDS } from '../devices/model/sensorFamily';
+import { useChosenSensorKind } from '../devices/cards/sensorKindStore';
+import { isMeteredPower, resolveSensorFamily, SENSOR_ALERT_THRESHOLDS } from '../devices/model/sensorFamily';
+import { resolveSensorKind, type SensorKindInput } from '../devices/model/sensorKind';
 import { useDashboardSecurity } from '../../security/dashboardAccess';
 import { resolveCardDataSource } from '../../security/mockSourcePolicy';
 import { useSensitiveActionGate } from '../../security/SensitiveActionGate';
@@ -18,6 +20,7 @@ import { GlassStepper } from '../ui/GlassStepper';
 import { GlassToggleRow } from '../ui/GlassToggleRow';
 import { cardEntityIdsOf, fitsRole, pickerEntitiesOf, sameDeviceEntity, type ExtraRole } from './deviceEntities';
 import { ExtraEntityRow } from './ExtraEntityRow';
+import { SensorKindRow } from './SensorKindRow';
 import type { PanelEditorProps } from './panelEditorTypes';
 import type { DashboardHouseContext } from '../../services/dashboardHouseContext';
 
@@ -25,11 +28,31 @@ export const ACTIVITY_LIMITS = { entries: { min: 1, max: 30, standard: 6 }, hour
 
 const storage = () => (typeof window === 'undefined' ? undefined : window.localStorage);
 
-type DeviceProps = Pick<PanelEditorProps, 'widget' | 'haStates' | 'entityRegistry' | 'areas' | 'entityOptions' | 'haEntityIds' | 'onUpdateWidget'> & { houseContext?: DashboardHouseContext | null };
-type FoldKey = 'entity' | ExtraRole | 'decimals' | 'meter' | 'entries' | 'hours';
+type DeviceProps = Pick<PanelEditorProps, 'widget' | 'haStates' | 'entityRegistry' | 'areas' | 'entityOptions' | 'haEntityIds' | 'onUpdateWidget'> & Partial<Pick<PanelEditorProps, 'cardPreview' | 'compact'>> & { houseContext?: DashboardHouseContext | null };
+
+/** What the type of a sensor is read from: the same as its card (SensorFamilyCard). */
+function sensorOf(widget: Widget, haStates: DeviceProps['haStates']): SensorKindInput | null {
+  if (widget.kind !== 'sensor') return null;
+  const entity = haStates[widget.entityId];
+  const attributes = entity?.rawAttributes ?? {};
+  const deviceClass = `${attributes.device_class ?? ''}`.trim().toLowerCase();
+  const unit = `${attributes.unit_of_measurement ?? ''}`.trim();
+  const state = `${entity?.state ?? ''}`.trim();
+  const family = resolveSensorFamily({ entityId: widget.entityId, deviceClass, unit, state });
+  if (!family) return null;
+  const value = Number(state.replace(',', '.'));
+  return {
+    entityId: widget.entityId, family, deviceClass, unit, name: widget.title,
+    friendlyName: typeof attributes.friendly_name === 'string' ? attributes.friendly_name : null,
+    value: state !== '' && Number.isFinite(value) ? value : null,
+    hasMeter: widget.sensorMeterKw !== undefined,
+  };
+}
+
+type FoldKey = 'entity' | 'type' | ExtraRole | 'decimals' | 'meter' | 'entries' | 'hours';
 
 /* What the card commands, chosen by name; what tells more about it; its security; the few options of its kind, in words. */
-export function DeviceTab({ widget, haStates, entityRegistry = [], areas = [], houseContext, entityOptions, haEntityIds = [], onUpdateWidget }: DeviceProps) {
+export function DeviceTab({ widget, haStates, entityRegistry = [], areas = [], houseContext, entityOptions, haEntityIds = [], onUpdateWidget, cardPreview, compact = false }: DeviceProps) {
   const words = usePanelEditorWords();
   const fold = useOneOpen<FoldKey>();
   const security = useDashboardSecurity();
@@ -65,11 +88,15 @@ export function DeviceTab({ widget, haStates, entityRegistry = [], areas = [], h
   const fromAttributes = (keys: readonly string[]) => (keys.some((key) => attributes[key] !== undefined && attributes[key] !== null && attributes[key] !== '') ? words('fromAttributes') : undefined);
   const decimals = [{ value: 'auto', label: words('decimalsAuto') }, ...Array.from({ length: MAX_SENSOR_DISPLAY_PRECISION + 1 }, (_, count) => ({ value: String(count), label: words(count === 1 ? 'decimalOne' : 'decimalMany', { n: count }) }))];
   const secured = widget.kind === 'alarm' || widget.kind === 'lock';
+  const sensor = sensorOf(widget, haStates);
+  const chosenKind = useChosenSensorKind(sensor ? widget.entityId : null);
 
   return (
     <div className="panel-editor-tab">
+      {/* On a phone the sheet hides the Dashboard: the card shows here what its type changes. */}
+      {sensor && compact && cardPreview ? <div className="panel-editor-card-preview">{cardPreview}</div> : null}
       <section>
-        <h4 className="panel-editor-heading">{words('commands')}</h4>
+        <h4 className="panel-editor-heading">{words(widget.kind === 'sensor' ? 'measures' : 'commands')}</h4>
         <FoldRow label={words('entity')} value={nameOf(widget.entityId) || words('none')} open={fold.isOpen('entity')} onToggle={() => fold.toggle('entity')}>
           <EntityPicker
             entities={entities}
@@ -82,6 +109,7 @@ export function DeviceTab({ widget, haStates, entityRegistry = [], areas = [], h
             }
           />
         </FoldRow>
+        {sensor ? <SensorKindRow sensor={sensor} open={fold.isOpen('type')} onToggle={() => fold.toggle('type')} /> : null}
       </section>
 
       {widget.kind === 'sensor' || widget.kind === 'lock' || widget.kind === 'switch' ? (
@@ -171,7 +199,7 @@ export function DeviceTab({ widget, haStates, entityRegistry = [], areas = [], h
               />
             </FoldRow>
           ) : null}
-          {widget.kind === 'sensor' && isMeteredPower(attributes.device_class, attributes.unit_of_measurement ?? widget.unit) ? (
+          {sensor && isMeteredPower(attributes.device_class, attributes.unit_of_measurement ?? widget.unit) && resolveSensorKind(sensor, chosenKind) === 'house' ? (
             <FoldRow label={words('meter')} value={`${widget.sensorMeterKw ?? SENSOR_ALERT_THRESHOLDS.energy.meterKw} kW`} open={fold.isOpen('meter')} onToggle={() => fold.toggle('meter')}>
               <GlassNumberInput
                 label={words('meter')}

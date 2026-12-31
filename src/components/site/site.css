@@ -416,14 +416,27 @@
 
 .s-board-grid {
   display: grid;
-  grid-auto-rows: 48px; /* production grid engine row unit */
-  gap: 16px; /* production grid engine gap */
+  /* The Dashboard's grid (Grid Engine 2, gridMetrics.ts): 36px rows, 10px between rows, 16px between columns. */
+  grid-auto-rows: 36px;
+  gap: 10px 16px;
 }
 
 .s-board-cell {
   position: relative;
   min-width: 0;
   min-height: 0;
+}
+
+/* A real screen of the app over the photograph of a feature (Home section). */
+.s-app-screen {
+  width: auto;
+  max-width: none;
+  aspect-ratio: 600 / 1298;
+  object-fit: cover;
+  object-position: top;
+  border-radius: 1.6rem;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  box-shadow: 0 30px 80px -20px rgb(0 0 0 / 0.85), 0 0 0 6px rgb(12 15 22 / 0.9);
 }
 
 /* Scroll cue in the hero. */

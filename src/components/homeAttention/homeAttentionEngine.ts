@@ -4,6 +4,7 @@ import type { Widget } from '../../types/dashboardModels';
 import { buildDeviceHealthSnapshots } from '../settings/deviceHealthModel';
 import { dashboardHouseLookups, type DashboardHouseContext } from '../../services/dashboardHouseContext';
 import { translateForLocale, type AppLocale } from '../../i18n/I18nProvider';
+import { chosenSensorKind, isQuietBattery, resolveSensorKind } from '../devices/model/sensorKind';
 import { buildIrrigationAttention, type IrrigationAttentionSnapshot } from './irrigationAttention';
 
 export type HomeAttentionSeverity = 'critical' | 'warning' | 'info';
@@ -208,6 +209,12 @@ export function createDemoHomeAttentionItems(now = Date.now(), locale: AppLocale
   ];
 }
 
+/** The battery of the house, or one asked to show only its value: its charge going down is no news. */
+function isQuiet(entityId: string, name: string, attributes: Record<string, unknown> | undefined, registryEntry: HaEntityRegistryEntry | undefined) {
+  const sensor = { entityId, family: 'battery' as const, deviceClass: 'battery', unit: '%', name, friendlyName: typeof attributes?.friendly_name === 'string' ? attributes.friendly_name : null, value: null };
+  return isQuietBattery(resolveSensorKind(sensor, chosenSensorKind(registryEntry?.options)));
+}
+
 export function buildHomeAttentionItems({
   runtimeMode,
   connected,
@@ -284,7 +291,7 @@ export function buildHomeAttentionItems({
       const name = resolveEntityName(entityId, entity?.rawAttributes, registryEntry);
       const room = resolveContext(entityId, registryByEntityId, deviceById, areaById, houseContext, house);
       processedBatteryEntityIds.add(entityId.toLowerCase());
-      emit(createItem({
+      if (!isQuiet(entityId, name, entity?.rawAttributes, registryEntry)) emit(createItem({
         severity: device.batteryLevel <= 10 ? 'warning' : 'info',
         category: 'battery',
         title: t('attention.batteryTitle', { name }),
@@ -462,7 +469,7 @@ export function buildHomeAttentionItems({
       && !processedBatteryEntityIds.has(normalizedEntityId)
     ) {
       const batteryLevel = toFiniteNumber(entity.numericValue ?? entity.state);
-      if (batteryLevel !== undefined && batteryLevel <= batteryWarningThreshold) {
+      if (batteryLevel !== undefined && batteryLevel <= batteryWarningThreshold && !isQuiet(entityId, name, attributes, registryEntry)) {
         const roundedLevel = Math.max(0, Math.min(100, Math.round(batteryLevel)));
         emit(createItem({
           ...base,
@@ -486,7 +493,10 @@ export function buildHomeAttentionItems({
     }
   });
 
+  // Connected, but Home Assistant has not sent its states yet: nothing can be called missing.
+  const hasStates = Object.keys(states).length > 0;
   monitoredWidgets.forEach((widget) => {
+    if (!hasStates) return;
     const entityId = widget.entityId.trim();
     if (states[entityId] || states[entityId.toLowerCase()]) {
       return;

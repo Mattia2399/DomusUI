@@ -6,6 +6,8 @@
 
 .energy-page,
 .energy-period,
+.energy-settings,
+.energy-settings-sheet,
 .climate-setup[data-fn='energy'] {
   /* The parts of the plant: the sun and the house in the colour of Energy, the grid blue, the battery green, the car indigo. */
   --energy-sun: var(--fn-energy);

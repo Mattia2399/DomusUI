@@ -24,13 +24,12 @@ import {
   alarmModesOf,
   alarmTriggerZone,
   camerasInArea,
-  entityChangedAt,
   findAlarmEntityId,
-  formatPanelSpan,
   secondsLeft,
   type AlarmModeId,
   type HouseEntity,
 } from '../model/panelRules';
+import { entityChangedAt, formatPanelSpan } from '../model/panelTime';
 import { useEntityRegistry } from './panelData';
 import { usePanelServices } from './panelServicesContext';
 import { PanelFrame } from './shell/PanelFrame';

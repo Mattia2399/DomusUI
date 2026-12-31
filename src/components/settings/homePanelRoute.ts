@@ -4,9 +4,7 @@ import { resolveDeviceKind, type DeviceKind } from '../devices/model/entityKind'
 import { resolvePanel } from '../devices/panels/resolvePanel';
 import type { AlarmPanelCommands, AlarmPanelModel } from '../devices/panels/AlarmPanel';
 import type { VacuumPanelCommands, VacuumPanelModel } from '../devices/panels/entries/vacuum';
-import type { CalendarAgendaController } from '../../hooks/useCalendarAgenda';
 import type { WeatherPanelInput } from '../devices/panels/entries/weather';
-import type { WasteTypeStyleMap } from '../../services/calendarClient';
 import type { VacuumMappedArea } from '../widgets/vacuumDeviceModel';
 import type { LockPanelData } from './lockPanelTypes';
 import type { CameraPanelModel, CameraRelatedAction } from '../devices/panels/entries/camera';
@@ -155,11 +153,12 @@ export type HomePanelProps = {
   vacuum: VacuumPanelModel;
   vacuumCommands: VacuumPanelCommands;
   vacuumAreas?: VacuumMappedArea[];
-  calendarAgenda: CalendarAgendaController;
   weather: WeatherPanelInput['weather'];
   weatherConfig?: Pick<WeatherPanelInput, 'unit' | 'forecastDays' | 'forecastType' | 'conditionOverride' | 'showWind'>;
-  calendarWasteTypes?: WasteTypeStyleMap;
-  onConfigureWaste?: () => void;
+  /** From the panel of the calendar: its page, and the functions that write in it. */
+  onOpenCalendar?: () => void;
+  onOpenWaste?: () => void;
+  onOpenIrrigation?: () => void;
   /** Opens the Security page from the alarm panel. */
   onOpenSecurity?: () => void;
   /** Commands are hidden while the real editor is configuring the card. */

@@ -932,7 +932,7 @@
   left: 50%;
   z-index: 500;
   min-height: 2.75rem;
-  transform: translate(-50%, calc(-100% - 1rem));
+  transform: translate(-50%, calc(-100% - 1rem - env(safe-area-inset-top)));
   border: 1px solid var(--ui-border-strong, rgb(255 255 255 / 0.2));
   border-radius: 999px;
   padding: 0.7rem 1rem;
@@ -1254,6 +1254,33 @@ body {
   isolation: isolate;
   --selection-ring-primary-width: 1px;
   --selection-ring-outer-width: 1px;
+}
+
+/*
+ * Every page starts under the status bar of the phone or the tablet: its own margin (the p-* of
+ * MainBoard) and the room of the bar. The Dashboard with its three buttons, and the Kiosk, already count it.
+ */
+.dashboard-shell:not([class*='env(safe-area-inset-top)'], .onboarding-backdrop) {
+  padding-top: calc(var(--shell-top) + env(safe-area-inset-top));
+}
+
+.dashboard-shell { --shell-top: 0.375rem; }
+.dashboard-shell.p-0 { --shell-top: 0px; }
+
+@media (min-width: 640px) {
+  .dashboard-shell:not(.p-0) { --shell-top: 0.5rem; }
+}
+
+@media (min-width: 768px) {
+  .dashboard-shell:not(.p-0) { --shell-top: 0.625rem; }
+}
+
+@media (min-width: 1024px) {
+  .dashboard-shell:not(.p-0) { --shell-top: 1rem; }
+}
+
+@media (min-width: 1280px) {
+  .dashboard-shell:not(.p-0) { --shell-top: 1.25rem; }
 }
 
 .dashboard-theme-light {

@@ -12,8 +12,8 @@ import { DURATION, EASE_OUT, SECTION_IDS, SITE_LINKS } from '../tokens';
 type Status = 'ok' | 'beta' | 'later' | 'preview';
 
 // Status per area, in the same order as copy.install.areas (docs/feature-status.md).
-// 1.6.0: Consumption, Climate, Automations and the Energy Core are coming soon; waste collection is operational.
-const STATUS: Status[] = ['ok', 'ok', 'ok', 'later', 'later', 'ok', 'ok', 'beta', 'later', 'later', 'later', 'ok', 'later', 'ok', 'later'];
+// Version 1.6.2: Climate, Irrigation and Energy are in beta; Automations, Lists, Water and Gas come later.
+const STATUS: Status[] = ['ok', 'ok', 'ok', 'beta', 'beta', 'beta', 'ok', 'ok', 'ok', 'ok', 'ok', 'later', 'later', 'later'];
 
 const STATUS_COLOR: Record<Status, string> = {
   ok: 'var(--s-ok)',

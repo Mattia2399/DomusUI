@@ -406,9 +406,11 @@ const isValidDeviceTimerMessage = (message) => {
     hasExactKeys(message, ["type", "entity_id", "minutes"]) && isDevice(message.entity_id) &&
     Number.isInteger(message.minutes) && message.minutes >= 1 && message.minutes <= 1440;
 };
-// Long-term statistics are read only: a few sensors, the periods and units of a meter.
+// Long-term statistics are read only: a few sensors, the periods and units of a meter,
+// and the mean, lowest and highest value that the chart of a sensor draws.
 const STATISTICS_KEYS = ["type", "start_time", "end_time", "statistic_ids", "period", "types", "units"];
 const STATISTICS_PERIODS = ["5minute", "hour", "day", "week", "month"];
+const STATISTICS_TYPES = ["change", "mean", "min", "max"];
 const STATISTICS_UNITS = { energy: ["Wh", "kWh", "MWh"], power: ["W", "kW"] };
 const isValidStatisticsMessage = (message) =>
   hasExactKeys(message, STATISTICS_KEYS) &&
@@ -417,8 +419,9 @@ const isValidStatisticsMessage = (message) =>
   Array.isArray(message.statistic_ids) && message.statistic_ids.length >= 1 && message.statistic_ids.length <= 10 &&
   message.statistic_ids.every((id) => typeof id === "string" && /^sensor\.[a-z0-9_]+$/.test(id)) &&
   STATISTICS_PERIODS.includes(message.period) &&
-  Array.isArray(message.types) && message.types.length >= 1 && message.types.length <= 2 &&
-  message.types.every((type) => type === "change" || type === "mean") &&
+  Array.isArray(message.types) && message.types.length >= 1 && message.types.length <= STATISTICS_TYPES.length &&
+  message.types.every((type) => STATISTICS_TYPES.includes(type)) &&
+  new Set(message.types).size === message.types.length &&
   isRecord(message.units) && Object.entries(message.units).every(([kind, unit]) =>
     Object.prototype.hasOwnProperty.call(STATISTICS_UNITS, kind) && STATISTICS_UNITS[kind].includes(unit));
 // Only the words for entity states, in one language: no integration or config flow text.
@@ -1207,7 +1210,7 @@ Le traduzioni degli stati (capability `state_translations_v1`) sono `frontend/ge
 
 I timer dispositivi (capability `device_timers_v1`, e `device_timer_schedule_v1` per la programmazione) usano `get_state`, `subscribe`, `set_timer`, `schedule_timer` e `cancel_timer`. `set_timer` avvia subito per `minutes` interi da 1 a 1440. `schedule_timer` richiede `entity_id`, `starts_at` ISO 8601 con fuso orario esplicito, nel futuro entro 30 giorni, e `minutes` da 1 a 1440. Sono ammessi switch, fan, humidifier e light. `get_state` distingue `timers` attivi da `scheduled` in attesa; entrambi hanno `started_at` (inizio effettivo o previsto) e `ends_at`. Un timer programmato resta salvato dopo il riavvio: se l'intera finestra è passata, viene eliminato senza accendere il dispositivo. Home Assistant verifica il permesso di controllo; `cancel_timer` annulla anche la programmazione e lascia invariato lo stato del dispositivo.
 
-Le statistiche a lungo termine (capability `statistics_v1`) sono `recorder/statistics_during_period` in sola lettura, con esattamente `start_time`, `end_time`, da 1 a 10 `statistic_ids` di tipo `sensor.*`, un `period` tra `5minute`, `hour`, `day`, `week` e `month`, `types` tra `change` e `mean`, e `units` solo per `energy` (Wh, kWh, MWh) e `power` (W, kW). Servono al consumo di una presa nella pagina Stanze.
+Le statistiche a lungo termine (capability `statistics_v1`) sono `recorder/statistics_during_period` in sola lettura, con esattamente `start_time`, `end_time`, da 1 a 10 `statistic_ids` di tipo `sensor.*`, un `period` tra `5minute`, `hour`, `day`, `week` e `month`, `types` distinti tra `change`, `mean`, `min` e `max`, e `units` (anche vuoto) solo per `energy` (Wh, kWh, MWh) e `power` (W, kW). Servono al consumo di una presa nella pagina Stanze e al grafico di 7 e 30 giorni nel pannello dei sensori.
 
 La gestione dell'alimentazione dei dispositivi (capability `device_power_v1`) usa quattro comandi, tutti riservati agli amministratori: `domusos/device_power/get_state` (solo `type`), `save_policy` (una `policy` con esattamente `client_id`, `label`, `enabled`, `battery_entity_id` di tipo `sensor.*`, `switch_entity_id` di tipo `switch.*`, `start_threshold` e `stop_threshold` interi con inizio minore della fine; senza `policy_id` né `expected_revision` per una nuova policy, con entrambi per modificarne una), `bind_policy` (`policy_id`, `expected_revision`, `client_id`) e `delete_policy` (`policy_id`, `expected_revision`). Non esiste un comando che accenda o spenga uno switch: i controller girano in Home Assistant, che ripete ogni controllo. Vedi [Device Power Management](device-power-management.md).
 
@@ -1250,3 +1253,7 @@ La dashboard usa `ha-panel-request-sync` anche come heartbeat same-origin. Se il
 - il primo nuovo snapshot riporta lo stato a `connected` senza riaprire il setup.
 
 Il bridge non trasforma mai una perdita di collegamento in un errore OAuth: l'autenticazione resta responsabilita della sessione Home Assistant che ospita il pannello.
+
+## Barra di stato e barra dei gesti
+
+Il pannello è registrato con `handle_safe_area`: Home Assistant non lascia più margini e chiede a Domus di rispettare la barra di stato. Nell'iframe però `env(safe-area-inset-*)` vale sempre zero, e la misura c'è solo sulla pagina di Home Assistant (`--safe-area-inset-*`). `src/services/hostSafeArea.ts` la copia dall'elemento iframe e la segue quando cambia; `scripts/host-safe-area-plugin.ts` fa leggere quella copia a ogni `env(safe-area-inset-*)` scritto nei CSS e nelle classi Tailwind. Negli stili in linea va scritto per intero: `var(--safe-area-inset-top, env(safe-area-inset-top))`. Il margine in alto di tutte le pagine è in `src/assets/index.css` (`--shell-top`).

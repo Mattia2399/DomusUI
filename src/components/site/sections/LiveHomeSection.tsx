@@ -21,13 +21,14 @@ import { DURATION, EASE_OUT, SECTION_IDS } from '../tokens';
 
 type Placement = { id: DemoCardId; col: number; row: number; span: CardSpan };
 
-const WIDE_CARDS: Placement[] = [
-  { id: 'light', col: 1, row: 1, span: { w: 3, h: 2 } },
-  { id: 'cover', col: 4, row: 1, span: { w: 2, h: 3 } },
-  { id: 'climate', col: 6, row: 1, span: { w: 3, h: 3 } },
+// The Dashboard's sizes on 8 columns (U is 2 columns, W is 4) and on the 2 columns of a phone.
+export const WIDE_CARDS: Placement[] = [
+  { id: 'light', col: 1, row: 1, span: { w: 4, h: 2 } },
+  { id: 'cover', col: 1, row: 3, span: { w: 4, h: 2 } },
+  { id: 'climate', col: 5, row: 1, span: { w: 4, h: 4 } },
 ];
 
-const NARROW_CARDS: Placement[] = [
+export const NARROW_CARDS: Placement[] = [
   { id: 'light', col: 1, row: 1, span: { w: 2, h: 2 } },
   { id: 'cover', col: 1, row: 3, span: { w: 1, h: 3 } },
   { id: 'climate', col: 2, row: 3, span: { w: 1, h: 3 } },

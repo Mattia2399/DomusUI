@@ -1,12 +1,12 @@
 # HACS installation
 
-Updated: 2026-12-01
+Updated: 2026-12-31 (v1.6.2)
 
 HACS is the supported installation channel for Domus UI. The future official app will become the second supported method. Previous manual `/www` and `panel_custom` installations are considered legacy and are not part of the public installation path.
 
 ## Requirements
 
-- Home Assistant 2025.1.0 or newer;
+- Home Assistant 2025.12 or newer;
 - a recent browser on every device that opens Domus UI: Chrome or Android System WebView 111+, Safari 16.4+ (iOS/iPadOS 16.4+), or Firefox 128+. Wall tablets and kiosk apps such as Fully Kiosk Browser use the Android System WebView;
 - HACS configured;
 - Owner/Admin access to install and add the integration;
@@ -42,7 +42,7 @@ Each Home Assistant user can open **Domus UI -> Profile -> Preferences** and ena
 ## First launch
 
 1. The welcome screen with `Get started` must appear.
-2. Choose between Demo mode and connecting your home.
+2. Inside Home Assistant there is no Demo: Domus UI goes straight to reading your home. The Demo is on the website, at https://domusui.pages.dev/demo/.
 3. In the HACS panel, Domus UI discovers the home through the already authenticated Home Assistant session.
 4. Even when the home is detected automatically, complete Analysis, Layout, and Organize.
 5. At the end, choose whether to keep the guided-demo layout or start from an empty canvas when that option is available in the installed release.
@@ -76,7 +76,7 @@ Check these in order:
 3. **Restart Home Assistant completely** from **Settings -> System -> Restart**. Reloading YAML is not enough, and HACS shows a pending restart until you do it.
 4. **Hard-refresh the browser**, or fully close and reopen the Home Assistant app: the list of integrations is cached.
 5. **Search for `Domus`** in **Add integration**. The integration is called **Domus UI**.
-6. **Home Assistant must be 2025.1.0 or newer.** HACS does not offer the download on older versions.
+6. **Home Assistant must be 2025.12 or newer.** On older versions HACS does not install Domus UI 1.6.2.
 7. If it still does not appear, check **Settings -> System -> Logs** for `domusos` or `custom integration` errors and include them in a bug report.
 
 ### Domus UI does not open on a wall tablet or in Fully Kiosk Browser

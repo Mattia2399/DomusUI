@@ -21,15 +21,18 @@ export type GlassIntroSheetProps = {
   title: ReactNode;
   /** One sentence under the title. */
   text: ReactNode;
-  /** Three points, each with its icon in the colour of the function. */
+  /** Three points, each with its icon in the colour of the function; none when the sheet asks a choice instead. */
   points: readonly GlassIntroPoint[];
-  configureLabel: ReactNode;
-  onConfigure: () => void;
+  /** Without it the sheet has no main button: the choice is in its content (consumi-configura.html). */
+  configureLabel?: ReactNode;
+  onConfigure?: () => void;
   /** Nothing to set up yet (the engine of the function does not exist): the button is drawn, and off. */
   configureDisabled?: boolean;
   laterLabel: ReactNode;
   /** Under the points: what else can be done (for example «Ripristina» after «Ricomincia da zero»). */
   children?: ReactNode;
+  /** A step back inside the sheet: the ‹ at the left of the head. */
+  back?: { label: string; onPress: () => void };
 };
 
 /**
@@ -37,7 +40,7 @@ export type GlassIntroSheetProps = {
  * three points, then "Configura" and "Non ora". docs/design/app/casa.html ("Funzioni: Clima e Rifiuti da
  * configurare", introSheet), REGOLE-app.md §6.
  */
-export function GlassIntroSheet({ isOpen, onClose, fn, icon, title, text, points, configureLabel, onConfigure, configureDisabled = false, laterLabel, children }: GlassIntroSheetProps) {
+export function GlassIntroSheet({ isOpen, onClose, fn, icon, title, text, points, configureLabel, onConfigure, configureDisabled = false, laterLabel, children, back }: GlassIntroSheetProps) {
   return (
     <GlassSheet
       isOpen={isOpen}
@@ -45,7 +48,8 @@ export function GlassIntroSheet({ isOpen, onClose, fn, icon, title, text, points
       fn={fn}
       // The title is the big one below; the head of the sheet keeps only its X.
       title={<span className="sr-only">{title}</span>}
-      action={{ label: configureLabel, onPress: onConfigure, disabled: configureDisabled }}
+      action={configureLabel && onConfigure ? { label: configureLabel, onPress: onConfigure, disabled: configureDisabled } : undefined}
+      back={back}
       note={
         <GlassButton variant="text" className="glass-intro-later" onClick={onClose}>
           {laterLabel}
@@ -60,19 +64,21 @@ export function GlassIntroSheet({ isOpen, onClose, fn, icon, title, text, points
           <h3>{title}</h3>
           <p>{text}</p>
         </div>
-        <ul className="glass-intro-points">
-          {points.map((point) => (
-            <li key={point.key}>
-              <span className="glass-intro-point-icon" aria-hidden="true">
-                {point.icon}
-              </span>
-              <div>
-                <b>{point.title}</b>
-                <span>{point.text}</span>
-              </div>
-            </li>
-          ))}
-        </ul>
+        {points.length ? (
+          <ul className="glass-intro-points">
+            {points.map((point) => (
+              <li key={point.key}>
+                <span className="glass-intro-point-icon" aria-hidden="true">
+                  {point.icon}
+                </span>
+                <div>
+                  <b>{point.title}</b>
+                  <span>{point.text}</span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : null}
         {children}
       </div>
     </GlassSheet>

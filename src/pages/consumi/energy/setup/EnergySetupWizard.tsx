@@ -2,23 +2,21 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import clsx from 'clsx';
 import {
-  ArrowDown, ArrowUp, BatteryMedium, Bell, Car, Check, ChevronLeft, Clock, Euro, Gauge, House, Moon, Plug, Sun, Thermometer, UtilityPole, X, Zap,
+  ArrowDown, ArrowUp, BatteryMedium, Car, Check, ChevronLeft, Euro, Gauge, House, Sun, Thermometer, UtilityPole, X, Zap,
 } from 'lucide-react';
 import { GlassButton } from '../../../../components/ui/GlassButton';
 import { GlassChoiceRows, GlassListRow } from '../../../../components/ui/GlassListRow';
 import { GlassList } from '../../../../components/ui/GlassList';
-import { GlassSegmented } from '../../../../components/ui/GlassSegmented';
-import { GlassStepper } from '../../../../components/ui/GlassStepper';
-import { GlassSwitch } from '../../../../components/ui/GlassSwitch';
 import { resolveOverlayThemeClass } from '../../../../components/ui/portalTheme';
 import { useI18n } from '../../../../i18n/I18nProvider';
-import type { EnergyContract, EnergyPlant, EnergyTariff, EnergyTariffScheme } from '../../../../services/energyCoreClient';
+import type { EnergyContract, EnergyPlant, EnergyTariff } from '../../../../services/energyCoreClient';
 import {
-  CONTRACT_CHOICES, PLANT_PARTS, PRICE_KEYS,
+  PLANT_PARTS, PRICE_KEYS,
   buildEnergyProfile, readEnergySetupDraft, sensorChoices, sensorName, slotsOf, stepBlocked, stepsOf, suggestAnswers, writeEnergySetupDraft,
   type EnergySetupAnswers, type EnergySetupHome, type EnergySetupStep, type PlantPart, type SensorSlot,
 } from './energySetupModel';
-import { useEnergySetupCopy, type EnergySetupCopy, type EnergySetupCopyKey } from './energySetupCopy';
+import { useEnergySetupCopy, type EnergySetupCopyKey } from './energySetupCopy';
+import { BatteryFields, MeterFields, TariffFields } from './EnergySetupFields';
 import '../../../climate/setup/climateSetup.css';
 import '../energyPage.css';
 
@@ -226,122 +224,26 @@ export default function EnergySetupWizard({ home, busy, onSave, onClose }: Energ
         <GlassList caption={s('sensors.history')} footer={s('sensors.historyNote')}>
           {meters.map(row)}
         </GlassList>
+        {answers.has.wallbox ? (
+          <p className="climate-setup-callout">
+            <Car size={20} strokeWidth={2.2} aria-hidden="true" />
+            <span>{s('sensors.wallboxLater')}</span>
+          </p>
+        ) : null}
       </div>
     );
   } else if (stepId === 'battery') {
     title = s('battery.title');
     text = s('battery.text');
-    content = (
-      <div className="climate-setup-stack">
-        <GlassList ariaLabel={title}>
-          <GlassListRow
-            title={s('battery.capacity')}
-            note={s('battery.capacityNote')}
-            icon={<BatteryMedium size={17} strokeWidth={2.2} />}
-            {...SQUARE}
-            iconColor="var(--energy-battery)"
-            trailing={<GlassStepper value={answers.usableKwh} min={0.5} max={200} step={0.5} className="climate-setup-stepper" label={s('battery.capacity')} decreaseLabel={s('minus')} increaseLabel={s('plus')} format={(value) => `${fmt.one(value)} kWh`} onValueChange={(value) => change((target) => void (target.usableKwh = value))} />}
-          />
-          <GlassListRow
-            title={s('battery.reserve')}
-            note={s('battery.reserveNote')}
-            icon={<Plug size={17} strokeWidth={2.2} />}
-            {...SQUARE}
-            iconColor="var(--energy-battery)"
-            trailing={<GlassStepper value={answers.reservePercent} min={0} max={90} step={5} className="climate-setup-stepper" label={s('battery.reserve')} decreaseLabel={s('minus')} increaseLabel={s('plus')} format={(value) => `${value}%`} onValueChange={(value) => change((target) => void (target.reservePercent = value))} />}
-          />
-          <SoonRow s={s} icon={<Moon size={17} strokeWidth={2.2} />} title={s('battery.night')} note={s('battery.nightNote')} onPress={soon} />
-        </GlassList>
-      </div>
-    );
+    content = <div className="climate-setup-stack"><BatteryFields value={answers} change={change} onSoon={soon} label={title} /></div>;
   } else if (stepId === 'tariff') {
     title = s('tariff.title');
     text = s('tariff.text');
-    const price = (key: (typeof PRICE_KEYS)[EnergyTariffScheme][number]) => (
-      <GlassListRow
-        key={key}
-        title={s(`price.${key}` as EnergySetupCopyKey)}
-        note={s(`price.${key}Note` as EnergySetupCopyKey)}
-        icon={<Euro size={17} strokeWidth={2.2} />}
-        {...SQUARE}
-        tone="energy"
-        trailing={<GlassStepper value={answers.prices[key]} min={0.01} max={2} step={0.01} className="climate-setup-stepper" label={s(`price.${key}` as EnergySetupCopyKey)} decreaseLabel={s('minus')} increaseLabel={s('plus')} format={(value) => `${fmt.two(value)} €`} onValueChange={(value) => change((target) => void (target.prices[key] = Math.round(value * 100) / 100))} />}
-      />
-    );
-    content = (
-      <div className="climate-setup-stack">
-        <GlassChoiceRows<EnergyTariffScheme>
-          ariaLabel={title}
-          value={answers.scheme}
-          onChange={(value) => change((target) => void (target.scheme = value))}
-          options={(['single', 'two_band', 'three_band'] as const).map((scheme) => ({ value: scheme, label: s(`tariff.${scheme}` as EnergySetupCopyKey), note: s(`tariff.${scheme}Note` as EnergySetupCopyKey) }))}
-        />
-        <GlassList caption={s('tariff.prices')}>
-          {PRICE_KEYS[answers.scheme].map(price)}
-          {answers.has.solar ? (
-            <GlassListRow
-              title={s('price.export')}
-              note={s('price.exportNote')}
-              icon={<ArrowUp size={17} strokeWidth={2.2} />}
-              {...SQUARE}
-              iconColor="var(--energy-sun)"
-              trailing={<GlassStepper value={answers.exportPrice} min={0} max={1} step={0.01} className="climate-setup-stepper" label={s('price.export')} decreaseLabel={s('minus')} increaseLabel={s('plus')} format={(value) => `${fmt.two(value)} €`} onValueChange={(value) => change((target) => void (target.exportPrice = Math.round(value * 100) / 100))} />}
-            />
-          ) : null}
-          <SoonRow s={s} icon={<Clock size={17} strokeWidth={2.2} />} title={s('price.hourly')} note={s('price.hourlyNote')} onPress={soon} />
-        </GlassList>
-        {answers.scheme !== 'single' ? <BandStrip scheme={answers.scheme} s={s} /> : null}
-      </div>
-    );
+    content = <TariffFields value={answers} change={change} onSoon={soon} label={title} withExport={answers.has.solar} />;
   } else if (stepId === 'meter') {
     title = s('meter.title');
     text = s('meter.text');
-    const choice = answers.contractOther ? 'other' : String(answers.contractKw);
-    const near = Math.round(answers.contractKw * 0.8 * 10) / 10;
-    content = (
-      <div className="climate-setup-stack">
-        <GlassSegmented<string>
-          ariaLabel={title}
-          value={choice}
-          onChange={(value) => change((target) => {
-            if (value === 'other') {
-              target.contractOther = true;
-            } else {
-              target.contractOther = false;
-              target.contractKw = Number(value);
-            }
-          })}
-          options={[...CONTRACT_CHOICES.map((kw) => ({ value: String(kw), label: `${fmt.one(kw).replace(/[,.]0$/, '')} kW` })), { value: 'other', label: s('meter.other') }]}
-        />
-        {answers.contractOther ? (
-          <GlassList ariaLabel={s('meter.power')}>
-            <GlassListRow
-              title={s('meter.power')}
-              note={s('meter.powerNote')}
-              icon={<Gauge size={17} strokeWidth={2.2} />}
-              {...SQUARE}
-              tone="energy"
-              trailing={<GlassStepper value={answers.contractKw} min={0.5} max={100} step={0.5} className="climate-setup-stepper" label={s('meter.power')} decreaseLabel={s('minus')} increaseLabel={s('plus')} format={(value) => `${fmt.one(value)} kW`} onValueChange={(value) => change((target) => void (target.contractKw = value))} />}
-            />
-          </GlassList>
-        ) : null}
-        <GlassList ariaLabel={s('meter.warn')}>
-          <GlassListRow
-            title={s('meter.warn')}
-            note={s('meter.warnNote')}
-            icon={<Bell size={17} strokeWidth={2.2} />}
-            {...SQUARE}
-            tone="warning"
-            trailing={<GlassSwitch label={s('meter.warn')} checked={answers.warn} onChange={(on: boolean) => change((target) => void (target.warn = on))} />}
-          />
-          <SoonRow s={s} icon={<Plug size={17} strokeWidth={2.2} />} title={s('meter.auto')} note={s('meter.autoNote')} onPress={soon} />
-        </GlassList>
-        <p className="climate-setup-callout">
-          <Gauge size={20} strokeWidth={2.2} aria-hidden="true" />
-          <span>{s(answers.contractKw <= 3 ? 'meter.hintLow' : 'meter.hint', { kw: fmt.one(answers.contractKw), near: fmt.one(near) })}</span>
-        </p>
-      </div>
-    );
+    content = <MeterFields value={answers} change={change} onSoon={soon} label={title} />;
   } else {
     title = s('sum.title');
     text = s('sum.text');
@@ -422,41 +324,5 @@ export default function EnergySetupWizard({ home, busy, onSave, onClose }: Energ
       </div>
     </div>,
     document.body,
-  );
-}
-
-/** When each band applies on weekdays, hour by hour (ARERA: F1 8–19, F2 7–8 and 19–23, F3 the rest). */
-function BandStrip({ scheme, s }: { scheme: EnergyTariffScheme; s: EnergySetupCopy }) {
-  const band = (hour: number) => (hour >= 8 && hour < 19 ? 'f1' : hour === 7 || (hour >= 19 && hour < 23) ? 'f2' : 'f3');
-  return (
-    <div className="energy-bands-box">
-      <p className="climate-setup-note">{s('tariff.weekdays')}</p>
-      <div className="energy-bands" aria-hidden="true">
-        {Array.from({ length: 24 }, (_, hour) => {
-          const own = band(hour);
-          const shown = scheme === 'two_band' && own !== 'f1' ? 'f23' : own;
-          return <i key={hour} data-band={shown} />;
-        })}
-      </div>
-      <div className="energy-axis" aria-hidden="true"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></div>
-      <p className="climate-setup-note">{s(scheme === 'two_band' ? 'tariff.weekend2' : 'tariff.weekend3')}</p>
-    </div>
-  );
-}
-
-function SoonRow({ s, icon, title, note, onPress }: { s: EnergySetupCopy; icon: React.ReactNode; title: string; note: string; onPress: () => void }) {
-  return (
-    <GlassListRow
-      className="climate-setup-soon"
-      title={title}
-      note={note}
-      icon={icon}
-      iconShape="square"
-      tone="tool"
-      muted
-      value={<span className="climate-setup-tag">{s('soon')}</span>}
-      onPress={onPress}
-      ariaLabel={`${title}: ${s('soonToast')}`}
-    />
   );
 }

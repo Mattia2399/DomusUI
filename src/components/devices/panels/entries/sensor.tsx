@@ -9,13 +9,15 @@ import { GlassSegmented } from '../../../ui/GlassSegmented';
 import { GlassSkeleton } from '../../../ui/GlassSkeleton';
 import { GlassValueRows, type GlassValueRow } from '../../../ui/GlassListRow';
 import { usePanelSpecTranslations } from '../../../../i18n/panelSpecTranslations';
-import { describeFamilySensor, toFamilySensorModel } from '../../cards/SensorFamilyCard';
+import { describeFamilySensor, temperatureKindWords, toFamilySensorModel } from '../../cards/SensorFamilyCard';
+import { useChosenSensorKind } from '../../cards/sensorKindStore';
+import { sensorKindsOf, type SensorKind } from '../../model/sensorKind';
+import { sensorKindWord, useSensorKindWords } from '../../../../i18n/sensorKindTranslations';
 import { buildSensorHouse, houseBatteries, houseConnections, houseDetectors, housePowers, sensorPeers } from '../../cards/sensorHouse';
 import type { StateChange } from '../../model/security';
 import { findBatterySensor, seriesStats, type SeriesPoint } from '../../model/sensor';
-import { formatPanelSpan } from '../../model/panelRules';
+import { formatPanelSpan } from '../../model/panelTime';
 import { batteryBand, type SensorAlertReason, type SensorFamily } from '../../model/sensorFamily';
-import { isRoomTemperature } from '../../model/roomAir';
 import { changeOver, hourlyIncrease, hourlyMeans, hourlyYes, startOfDay, yesSpans } from '../../model/sensorFigures';
 import {
   chartOf,
@@ -102,7 +104,15 @@ const ALERT_WORDS: Partial<Record<SensorAlertReason, AlertWords>> = {
   offline: { title: 'ssOffline', panelTip: 'snOfflineTip' },
 };
 
+/** The words that change with the type: the soil asks for water, a phone for its charger. */
+function kindAlertWords(kind: SensorKind | null, reason: SensorAlertReason): AlertWords | null {
+  if (kind === 'soil' && reason === 'dry') return { title: 'ssSoilDry', tip: 'ssSoilDryTip' };
+  if (kind === 'phone' && (reason === 'batteryLow' || reason === 'batteryEmpty')) return { title: 'ssBattCharge', panelTip: 'snChargeTip' };
+  return null;
+}
+
 // Where the word under the value says that all is well.
+const SILENT_KINDS = new Set<SensorKind | null>(['other', 'store']);
 const GOOD_WORD_FAMILIES = new Set<SensorFamily>(['temperature', 'humidity', 'air', 'battery']);
 
 const SHADING_COVERS = new Set(['blind', 'shutter', 'shade', 'curtain', 'awning']);
@@ -155,6 +165,8 @@ function useSensorSpec({ entityId, name, history, givenSeries, givenChanges, giv
   const batteryValue = batteryId ? Number(haStates[batteryId]?.state) : Number.NaN;
   const battery = Number.isFinite(batteryValue) ? batteryValue : givenBattery ?? null;
   const model = toFamilySensorModel(entityId, entity, { name, battery, fallbackFamily: entityId.startsWith('binary_sensor.') ? 'device' : 'measure' });
+  const chosenKind = useChosenSensorKind(model && sensorKindsOf(model).length > 0 ? entityId : null);
+  const kindWords = useSensorKindWords();
   const [period, setPeriod] = useState<SensorPanelPeriod>(() =>
     model ? periodsOf(model.family, model.attributes, false)[0] ?? '24h' : '24h',
   );
@@ -190,7 +202,8 @@ function useSensorSpec({ entityId, name, history, givenSeries, givenChanges, giv
   }
   const changes = series.changes.length > 0 ? series.changes : givenChanges ?? [];
 
-  const { alert, face, reading } = describeFamilySensor(model, {
+  const { alert, face, kind, reading } = describeFamilySensor(model, {
+    chosenKind,
     history: series.points,
     changes: changes,
     house,
@@ -202,8 +215,8 @@ function useSensorSpec({ entityId, name, history, givenSeries, givenChanges, giv
   const tint = FAMILY_RGB[model.family];
   const Icon = face?.icon ?? Gauge;
   // A boiler or a freezer has no ideal of a room behind its line.
-  const roomAir = model.family !== 'temperature' || isRoomTemperature({ name: model.name, value: model.value, unit: model.unit, history: series.points });
-  const shape = chartOf({ family: model.family, deviceClass: model.deviceClass, stateClass: model.attributes.state_class, unit: model.unit, value: model.value, roomAir });
+  const roomAir = model.family !== 'temperature' || kind === 'room';
+  const shape = chartOf({ family: model.family, deviceClass: model.deviceClass, stateClass: model.attributes.state_class, unit: model.unit, value: model.value, roomAir, kind });
   // The way the chart is read: a line and what grows from it, bars, a strip, a rose, or nothing.
   const chart = shape.shape === 'bars' || shape.shape === 'price' ? 'bars' : shape.shape === 'strip' || shape.shape === 'none' || shape.shape === 'rose' ? shape.shape : 'line';
   const isWord = !model.available || model.value === null || chart === 'strip' || chart === 'none' || model.family === 'motion';
@@ -224,7 +237,8 @@ function useSensorSpec({ entityId, name, history, givenSeries, givenChanges, giv
     area ? Object.keys(haStates).filter((id) => id !== entityId && id.startsWith(prefix) && roomIdOf(id) === area) : [];
 
   /* ---- The alert ---- */
-  const words = alert ? ALERT_WORDS[alert.reason] : undefined;
+  // A freezer that warms up, a boiler that cools down: the words of its kind, not those of a room.
+  const words: AlertWords | undefined = alert ? (alert.kind ? temperatureKindWords(alert.kind, alert.reason) ?? undefined : kindAlertWords(kind, alert.reason) ?? ALERT_WORDS[alert.reason]) : undefined;
   const showAlert = Boolean(words && alert && alert.level !== 'notice');
   const alertColor = alert?.level === 'critical' ? 'var(--dv-red)' : 'var(--dv-amber)';
   const climates = inSameRoom('climate.');
@@ -232,10 +246,10 @@ function useSensorSpec({ entityId, name, history, givenSeries, givenChanges, giv
   const covers = inSameRoom('cover.').filter((id) => SHADING_COVERS.has(String(haStates[id]?.rawAttributes?.device_class ?? '')));
   const run = (domain: string, service: string, ids: string[]) => void services?.callService(domain, service, { entity_id: ids });
   const actions: Array<{ key: string; label: string; onPress: () => void }> = [];
-  if (services && (alert?.reason === 'hot' || alert?.reason === 'cold') && climates.length > 0) {
+  if (services && !alert?.kind && (alert?.reason === 'hot' || alert?.reason === 'cold') && climates.length > 0) {
     actions.push({ key: 'climate', label: pt('snOnClimate'), onPress: () => run('climate', 'turn_on', climates) });
   }
-  if (services && alert?.reason === 'hot' && covers.length > 0) {
+  if (services && !alert?.kind && alert?.reason === 'hot' && covers.length > 0) {
     actions.push({ key: 'covers', label: pt('snCloseCovers'), onPress: () => run('cover', 'close_cover', covers) });
   }
   if (services && alert?.reason === 'humid' && fans.length > 0) {
@@ -374,7 +388,7 @@ function useSensorSpec({ entityId, name, history, givenSeries, givenChanges, giv
         : [];
 
   /* ---- Where it sits, and the block of the family ---- */
-  const scale = scaleOf(model.family, model.deviceClass, model.unit, model.value, 3.3);
+  const scale = scaleOf(model.family, model.deviceClass, model.unit, model.value, 3.3, kind);
 
   const rowsOf = (): { title: string; word: string; rows: BlockRow[] } | null => {
     const currentRegistry = technicalEntities.find((entry) => entry.entityId === entityId);
@@ -678,13 +692,15 @@ function useSensorSpec({ entityId, name, history, givenSeries, givenChanges, giv
           </div>
         ) : null}
         <div className={clsx('dv-pn-value', isWord && 'is-word', stale && 'is-stale')}>
+          {/* What it measures, to read: it is chosen in the edit mode of a card. */}
+          {kind ? <em className="dv-pn-kind" data-testid="sensor-kind">{kindWords(sensorKindWord(kind, model.family))}</em> : null}
           <span>
             {/* The degree stays on the number, as in 21,5°; a word of a unit stands beside it. */}
             <b style={showAlert ? { color: alertColor } : undefined}>{bigWord ?? reading.value}{!isWord && reading.unit === '°' ? '°' : null}</b>
             {!isWord && reading.unit && reading.unit !== '°' ? <i>{reading.unit}</i> : null}
           </span>
           {shownNote ? (
-            <span className="dv-pn-note" style={{ color: showAlert ? alertColor : GOOD_WORD_FAMILIES.has(model.family) ? '#30d158' : undefined }}>{shownNote}</span>
+            <span className="dv-pn-note" style={{ color: showAlert ? alertColor : GOOD_WORD_FAMILIES.has(model.family) && !SILENT_KINDS.has(kind) ? '#30d158' : undefined }}>{shownNote}</span>
           ) : null}
           {trend !== 0 ? (
             <span className="dv-pn-trend inline-flex items-center gap-1">

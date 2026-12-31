@@ -14,7 +14,7 @@ import type { MembersPanelInput } from '../devices/panels/entries/members';
 import type { SensorPanelInput } from '../devices/panels/entries/sensor';
 import type { VacuumPanelInput } from '../devices/panels/entries/vacuum';
 import type { WeatherPanelInput } from '../devices/panels/entries/weather';
-import { entityChangedAt } from '../devices/model/panelRules';
+import { entityChangedAt } from '../devices/model/panelTime';
 import { SecurityPanel } from '../devices/panels/SecurityPanel';
 import type { MockEntityState } from '../../types/ha';
 import { resolveDeviceKind } from '../devices/model/entityKind';
@@ -286,12 +286,13 @@ export function HomePanel(props: HomePanelProps) {
     const input: CalendarPanelInput = {
       name: activeDevice.name,
       entityId: owner,
-      supportedFeatures: activeDevice.calendarSupportedFeatures ?? 0,
-      agenda: props.calendarAgenda,
-      wasteTypes: props.calendarWasteTypes,
-      onConfigureWaste: props.onConfigureWaste,
+      haStates: props.haStates,
+      onOpenCalendar: props.onOpenCalendar,
+      onOpenWaste: props.onOpenWaste,
+      onOpenIrrigation: props.onOpenIrrigation,
     };
-    return <Panel kind="calendar" input={input} live={live} closeLabel={closeLabel} onClose={onClose} related={related} />;
+    // It shows every calendar of the house: the one of the card that does not answer is said in it, the others stay.
+    return <Panel kind="calendar" input={input} closeLabel={closeLabel} onClose={onClose} related={related} />;
   }
   if (panel === 'sensor' && activeDevice.sensorEntityId) {
     const input: SensorPanelInput = {

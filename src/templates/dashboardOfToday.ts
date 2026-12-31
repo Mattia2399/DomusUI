@@ -12,7 +12,7 @@ import { createStarterDashboardTemplate } from './starterDashboardTemplate';
 /*
  * The Dashboard of today: the Grid Engine 2 arrangement with the v2 sizes. It is the only Dashboard there
  * is (point 22, 09/12/2026): the first setup, "Ripristina" and a Dashboard saved with the old grid all start
- * from here. The old Dashboards were public for a short time; the owner agreed they start over.
+ * from here. A Dashboard saved by 1.6.0 or before keeps its cards: only their places and sizes change.
  */
 
 /** Whether a saved Dashboard is already of today: the new arrangement and the new sizes. */
@@ -43,7 +43,23 @@ export async function toDashboardOfToday(
     import('../components/dashboard/gridEngine2/gridEngine2Activation'),
     import('../components/dashboard/gridEngine2/gridV2Conversion'),
   ]);
-  return createGridV2DashboardConfiguration(createGridEngine2HomeConfiguration(dashboard), gridV2CapabilityIn(states));
+  // Already in the new arrangement, with the old sizes: the order chosen there is the one to keep.
+  const arranged = dashboard.layoutEngine === GRID_ENGINE_2_LAYOUT_ENGINE ? dashboard : createGridEngine2HomeConfiguration(dashboard);
+  return createGridV2DashboardConfiguration(arranged, gridV2CapabilityIn(states));
+}
+
+/**
+ * A Dashboard of the old grid, brought to today with all its cards. Only one whose places cannot be read starts
+ * again from the recommended one; what was saved stays in the versions either way.
+ */
+export async function bringDashboardToToday(dashboard: DashboardLayoutConfiguration, states: MockEntityStateMap) {
+  if (dashboard.sections.length === 0 && dashboard.widgets.length === 0) return { dashboard: emptyDashboardOfToday(), kept: true };
+  try {
+    return { dashboard: await toDashboardOfToday(dashboard, states), kept: true };
+  } catch (error) {
+    console.warn('[DomusUI:dashboard] the old Dashboard cannot be converted', error);
+    return { dashboard: await createDashboardOfToday('real', states), kept: false };
+  }
 }
 
 /** An empty Dashboard of today (the choice "Inizia da zero"). */
