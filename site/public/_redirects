@@ -4,9 +4,25 @@
 /beta/en /en/ 301
 /beta/en/ /en/ 301
 # The Demo is the app itself at /demo/: its pages reload on the app, not on the presentation.
+# One line per page: a rule for all of /demo/ would also catch its files. The target is /demo/, because Pages
+# answers /demo/index.html with a redirect and the page would be lost (src/navigation/demoReload.test.ts).
 /demo /demo/ 301
-/demo/home /demo/index.html 200
-/demo/home/* /demo/index.html 200
-/demo/rooms /demo/index.html 200
-/demo/rooms/* /demo/index.html 200
-/demo/setup /demo/index.html 200
+/demo/home /demo/ 200
+/demo/rooms /demo/ 200
+/demo/casa /demo/ 200
+/demo/calendar /demo/ 200
+/demo/security /demo/ 200
+/demo/automations /demo/ 200
+/demo/consumi /demo/ 200
+/demo/irrigation /demo/ 200
+/demo/settings /demo/ 200
+/demo/support /demo/ 200
+/demo/setup /demo/ 200
+/demo/home/* /demo/ 200
+/demo/rooms/* /demo/ 200
+/demo/security/* /demo/ 200
+/demo/automations/* /demo/ 200
+/demo/consumi/* /demo/ 200
+/demo/irrigation/* /demo/ 200
+/demo/settings/* /demo/ 200
+/demo/setup/* /demo/ 200
