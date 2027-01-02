@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+## 1.6.3 - 2027-01-02
+
+A single correction. Nothing else changes from 1.6.2, and your Dashboard and settings stay as they are.
+
+### Login blocks
+
+- **Who is affected:** homes where a long-lived token was once typed into Domus UI on a device, and Home Assistant limits failed logins (`ip_ban_enabled` with `login_attempts_threshold`).
+- **What happened:** Domus UI sent that token on its own to load the charts of the processor and, when the normal request failed, the camera history and the Irrigation consumption. If the token had expired, Home Assistant counted each refusal and could block the address. When that address is your router, every device using the external address at home is shut out.
+- **Now:** these requests use only the connection that is already open. The saved token is no longer sent for them.
+
+### If you are blocked
+
+1. Use the mobile network, or the local address of Home Assistant.
+2. In the Home Assistant configuration folder, open `ip_bans.yaml` and remove only the address of your router.
+3. Close Domus UI on every device, restart Home Assistant, then install this version before opening Domus UI again.
+
+
 ## 1.6.2 - 2026-12-31
 
 The first stable release after 1.6.0. It brings together the 1.6.1 and 1.6.2 previews and what came after beta 6.
