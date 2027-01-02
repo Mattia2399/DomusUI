@@ -877,7 +877,6 @@ function IrrigationDashboardView({
   haStates = {},
   haEntityIds = [],
   haUrl = '',
-  haToken = '',
   onCallService,
   onCallApi,
   onSubscribeApi,
@@ -1104,27 +1103,6 @@ function IrrigationDashboardView({
         payload = null;
       }
 
-      if (payload === null) {
-        const normalizedUrl = normalizeHassUrl(haUrl);
-        const token = haToken.trim();
-        if (normalizedUrl && token) {
-          try {
-            const endpoint = new URL(`${normalizedUrl}/api/history/period/${encodeURIComponent(startTime.toISOString())}`);
-            endpoint.searchParams.set('filter_entity_id', entityId);
-            endpoint.searchParams.set('end_time', endTime.toISOString());
-            endpoint.searchParams.set('minimal_response', '1');
-            endpoint.searchParams.set('no_attributes', '1');
-            endpoint.searchParams.set('significant_changes_only', '0');
-            const response = await fetch(endpoint.toString(), {
-              headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
-            });
-            if (response.ok) payload = await response.json();
-          } catch {
-            payload = null;
-          }
-        }
-      }
-
       if (cancelled) return;
       if (payload === null) {
         setConsumptionHistory(cached
@@ -1150,7 +1128,7 @@ function IrrigationDashboardView({
     return () => {
       cancelled = true;
     };
-  }, [activeWorkspaceSection, configuredConsumptionEntityId, Boolean(configuredConsumptionEntity), configuredConsumptionUnit, consumptionPeriod, currentUserId, haConnected, haToken, haUrl, onCallApi, runtimeMode]);
+  }, [activeWorkspaceSection, configuredConsumptionEntityId, Boolean(configuredConsumptionEntity), configuredConsumptionUnit, consumptionPeriod, currentUserId, haConnected, haUrl, onCallApi, runtimeMode]);
   const appConfigurationsRepository = React.useMemo(
     () => typeof onCallApi === 'function'
       ? createHaAppConfigurationsRepository({

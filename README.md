@@ -27,6 +27,8 @@ Domus UI replaces the default Home Assistant dashboard with an interface built a
 - **Settings › Functions**: what is set up, what is not, and how to start again.
 - Back stays inside Domus UI, and pages can be bookmarked.
 
+**1.6.3** corrects one problem: a saved token that had expired could make Home Assistant block the address of your home router. [Details](CHANGELOG.md#163---2027-01-02).
+
 **Updating from 1.6.0?** Read [Before you update](CHANGELOG.md#162---2026-12-31). The full list is in the [changelog](CHANGELOG.md).
 
 ## A tour of Domus UI

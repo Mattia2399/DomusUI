@@ -2911,7 +2911,7 @@ export function MainBoard() {
     const endTime = new Date();
     const startTime = new Date(endTime.getTime() - 24 * 60 * 60 * 1000);
     const loadHistory = async () => {
-      let payload = await callHaApi<unknown>(
+      const payload = await callHaApi<unknown>(
         {
           type: 'history/history_during_period',
           start_time: startTime.toISOString(),
@@ -2924,32 +2924,6 @@ export function MainBoard() {
         },
         { reportError: false },
       );
-
-      if (payload === null) {
-        const normalizedUrl = normalizeHassUrl(haUrl);
-        const token = haToken.trim();
-        if (normalizedUrl && token) {
-          try {
-            const endpoint = new URL(`${normalizedUrl}/api/history/period/${encodeURIComponent(startTime.toISOString())}`);
-            endpoint.searchParams.set('filter_entity_id', cameraHistoryEntityIds.join(','));
-            endpoint.searchParams.set('end_time', endTime.toISOString());
-            endpoint.searchParams.set('minimal_response', '0');
-            endpoint.searchParams.set('no_attributes', '0');
-            endpoint.searchParams.set('significant_changes_only', '0');
-            const response = await fetch(endpoint.toString(), {
-              headers: {
-                Accept: 'application/json',
-                Authorization: `Bearer ${token}`,
-              },
-            });
-            if (response.ok) {
-              payload = (await response.json()) as unknown;
-            }
-          } catch {
-            payload = null;
-          }
-        }
-      }
 
       if (cameraHistoryRequestRef.current !== requestId) {
         return;
@@ -2978,8 +2952,6 @@ export function MainBoard() {
     cameraHistoryRefreshNonce,
     contextCamera.entityId,
     contextCamera.isOffline,
-    haToken,
-    haUrl,
     isHaConnected,
     isActiveCameraMock,
   ]);
@@ -6406,59 +6378,6 @@ export function MainBoard() {
     [callHaApi, isHaConnected],
   );
 
-  const loadSensorHistoryFromRest = useCallback(
-    async (entityId: string) => {
-      const normalizedEntityId = entityId.trim();
-      const normalizedUrl = normalizeHassUrl(haUrl);
-      const token = haToken.trim();
-      if (!normalizedEntityId || !normalizedUrl || !token || !isHaConnected) {
-        return null;
-      }
-
-      const requestKey = `${normalizedEntityId}:rest`;
-      if (sensorHistoryInFlightRef.current[requestKey]) {
-        return null;
-      }
-
-      sensorHistoryInFlightRef.current[requestKey] = true;
-      try {
-        const endTime = new Date();
-        const startTime = new Date(endTime.getTime() - SENSOR_HISTORY_WINDOW_HOURS * 60 * 60 * 1000);
-        const endpoint = new URL(`${normalizedUrl}/api/history/period/${encodeURIComponent(startTime.toISOString())}`);
-        endpoint.searchParams.set('filter_entity_id', normalizedEntityId);
-        endpoint.searchParams.set('end_time', endTime.toISOString());
-        endpoint.searchParams.set('minimal_response', '1');
-        endpoint.searchParams.set('no_attributes', '1');
-        endpoint.searchParams.set('significant_changes_only', '0');
-
-        const response = await fetch(endpoint.toString(), {
-          method: 'GET',
-          headers: {
-            Accept: 'application/json',
-            Authorization: `Bearer ${token}`,
-          },
-        });
-        if (!response.ok) {
-          return null;
-        }
-
-        const payload = (await response.json()) as unknown;
-        const nextHistory = extractSensorHistoryValues(payload, normalizedEntityId, SENSOR_HISTORY_MAX_POINTS);
-        setSensorHistoryByEntity((current) =>
-          sameNumberSeries(current[normalizedEntityId], nextHistory)
-            ? current
-            : { ...current, [normalizedEntityId]: nextHistory },
-        );
-        return nextHistory;
-      } catch {
-        return null;
-      } finally {
-        delete sensorHistoryInFlightRef.current[requestKey];
-      }
-    },
-    [haToken, haUrl, isHaConnected],
-  );
-
   const serverPerformanceHistoryEntityIds = useMemo(
     () =>
       Object.entries(haStatesForUi)
@@ -6510,21 +6429,11 @@ export function MainBoard() {
       if (cached && cached.length >= 3) {
         return;
       }
-      if (serverPerformanceHistoryEntityIds.includes(entityId)) {
-        void loadSensorHistoryFromRest(entityId).then((nextHistory) => {
-          if (nextHistory && nextHistory.length >= 2) {
-            return;
-          }
-          void loadSensorHistory(entityId);
-        });
-        return;
-      }
       void loadSensorHistory(entityId);
     });
   }, [
     isHaConnected,
     loadSensorHistory,
-    loadSensorHistoryFromRest,
     sensorHistoryByEntity,
     serverPerformanceHistoryEntityIds,
     widgets,
